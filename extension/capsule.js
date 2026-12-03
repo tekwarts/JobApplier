@@ -303,9 +303,9 @@ button{font:inherit;color:inherit;margin:0}
       if (kind === 'offer') {
         // Just the résumé and one button. The shortcut lives in the tooltip; other résumés live in ⋯.
         kids.push(h('span', { class: 'glyph' }, glyphs.accent()), label(state.version || state.who || 'Your résumé', state.best ? '' : '· ready to fill'));
-        if (state.best) kids.push(h('span', { class: 'best', title: 'This résumé matches the job title best. Pick another from ⋯.', text: '✦ Best match' }));
+        if (state.best) kids.push(h('span', { class: 'best', title: (state.why || 'This résumé matches the job title best.') + ' Pick another from ⋯.', text: state.badge || '✦ Best match' }));
         const fillBtn = btn('Fill', () => handlers.fill?.()); fillBtn.title = 'Fill this page (⌥⇧F)'; kids.push(fillBtn);
-        text = `Fill with ${state.who || 'your profile'}${state.version ? ', ' + state.version : ''}${state.best ? ', the best match for this job' : ''}. Press Option Shift F.`;
+        text = `Fill with ${state.who || 'your profile'}${state.version ? ', ' + state.version : ''}${state.best ? ', ' + (state.why ? state.why.toLowerCase() : 'the best match for this job') : ''}. Press Option Shift F.`;
       } else if (kind === 'filling') {
         const p = state.total ? state.done / state.total : 0;
         kids.push(h('span', { class: 'glyph' }, progress(p, !state.total)), label(state.text || 'Filling…', state.total ? `${Math.min(state.done, state.total)} of ${state.total}` : ''));

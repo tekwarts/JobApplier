@@ -1,5 +1,5 @@
 // UI pages are authenticated by their extension URL, including when opened in a tab.
-importScripts('resume-store.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js');
+importScripts('resume-store.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js');
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(error => console.error('ApplyKit storage:', error.message));
 const scripts = ['rules.js', 'history-rules.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'page-context.js', 'language-model.js', 'history-platforms.js', 'form-engine.js', 'application-tracker.js', 'content.js'];
 // A popup fill lets that tab report its application to the dashboard for a while, even without automatic access.
@@ -108,7 +108,7 @@ chrome.webNavigation?.onCommitted?.addListener(details => {
   if (details.frameId !== 0) return;
   getSession(details.tabId).then(async session => { if (session && new URL(details.url).origin !== session.origin) await chrome.storage.session.remove(sessionKey(details.tabId)); }).catch(() => {});
 });
-chrome.tabs.onRemoved?.addListener(tabId => { chrome.storage.session?.remove([sessionKey(tabId), manualTrackKey(tabId)]).catch(() => {}); });
+chrome.tabs.onRemoved?.addListener(tabId => { chrome.storage.session?.remove([sessionKey(tabId), manualTrackKey(tabId), tabJobKey(tabId), pickKey(tabId)]).catch(() => {}); });
 // Dashboard context for a tab the user filled from the popup: same origin, not expired.
 async function manualTrackContext(sender) {
   if (sender.id !== chrome.runtime.id || !sender.tab?.id || !/^https?:/.test(sender.url || '') || !chrome.storage.session) return null;
@@ -177,15 +177,40 @@ async function registerAutomaticScripts() {
   // react-select-bridge.js runs in the page's MAIN world so React dropdowns can be selected through their own API.
   if(origins.length)await chrome.scripting.registerContentScripts([{id:'applykit-react-select',matches:origins,js:['react-select-bridge.js'],world:'MAIN',runAt:'document_idle',allFrames:true,persistAcrossSessions:true},{id:'applykit-automatic',matches:origins,js:automaticScripts,runAt:'document_idle',allFrames:true,persistAcrossSessions:true}]);
 }
-async function automaticContext(sender,key) {
+// Which résumé version fills this tab's job (profile-match.js decides; see docs/3.1-profiles-history.md).
+// The job a tab is on (key + title) comes from its top page; embedded frames (an ATS form inside a company site) use
+// the same job and therefore the same version. A version you pick is kept for that job in that tab, never globally.
+const tabJobKey=tabId=>`applykit:tabjob:${tabId}`,pickKey=tabId=>`applykit:pick:${tabId}`;
+async function tabJob(sender,job){
+  if(!chrome.storage.session||!sender.tab?.id)return job||null;
+  const k=tabJobKey(sender.tab.id);
+  if(sender.frameId===0&&job?.key){const clean={key:String(job.key).slice(0,600),title:String(job.title||job.jobTitle||'').slice(0,300)};await chrome.storage.session.set({[k]:clean});return clean;}
+  return (await chrome.storage.session.get(k))[k]||null;
+}
+async function tabPick(sender,job){
+  if(!chrome.storage.session||!sender.tab?.id)return '';
+  const k=pickKey(sender.tab.id),p=(await chrome.storage.session.get(k))[k];
+  if(!p)return '';
+  // A pick belongs to one job: another job opened in the same tab decides afresh.
+  if(job?.key&&p.jobKey&&p.jobKey!==job.key)return '';
+  return p.profileId||'';
+}
+async function chooseProfile(sender,job,saved){
+  const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);
+  return ApplyKitProfileMatch.decide({profiles:saved.profiles||[],defaultId:saved.selectedProfile,title:job?.title||'',jobKey:job?.key||'',pick:await tabPick(sender,job),
+    applications:saved.applications||[],picks:saved.profilePicks||[],automatic:preferences.automatic.chooseResume!==false});
+}
+async function automaticContext(sender,key,message={}) {
   if(sender.id!==chrome.runtime.id||!sender.tab?.id||!/^https?:/.test(sender.url||''))throw Error('Untrusted automatic-fill request.');
   const origin=new URL(sender.url).origin;
   if(!await chrome.permissions?.contains({origins:[origin+'/*']}))throw Error('Enable ApplyKit access for this application website first.');
-  const saved=await chrome.storage.local.get(['profiles','selectedProfile','applicationPreferences','resumeSelections']);
+  const saved=await chrome.storage.local.get(['profiles','selectedProfile','applicationPreferences','resumeSelections','applications','profilePicks']);
   const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);
   // A paused site shows the Capsule's Paused state; "Fill automatically" off means every site asks first.
   if((preferences.automatic.disabledSites||[]).includes(new URL(sender.url).hostname))return {enabled:false,reason:'site'};
-  const profile=(saved.profiles||[]).find(profile=>profile.id===saved.selectedProfile)||((saved.profiles||[]).length===1?saved.profiles[0]:null);
+  const job=await tabJob(sender,message.job||null);
+  const choice=(saved.profiles||[]).length?await chooseProfile(sender,job,saved):{profile:null};
+  const profile=choice.profile;
   if(!profile)throw Error('Choose an application profile in ApplyKit once to enable automatic filling.');
   const effective=ApplyKitPolicy.effective(saved.applicationPreferences,profile);
   const selected={...profile};
@@ -194,7 +219,7 @@ async function automaticContext(sender,key) {
   const resume=resumeId?await ApplyKitResumeStore.get(resumeId):null;
   // Only the selected profile/file is disclosed to an enabled application context.
   const policy=await fillPolicy(trustKeyFor(sender,key),preferences);
-  return {enabled:true,auto:policy.auto,policy,profile:selected,resume,preferences:effective};
+  return {enabled:true,auto:policy.auto,policy,profile:selected,resume,preferences:effective,choice:{reason:choice.reason,detail:choice.detail,defaultId:saved.selectedProfile||''}};
 }
 // Tap to fill: each ATS platform (or, for company sites, each host) asks first. After three accepted fills the Capsule
 // offers to fill that platform automatically from then on. "Fill automatically on every site" skips the asking.
@@ -231,7 +256,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     if(message.type==='application:capsule-detent'){const host=new URL(sender.url).hostname,{capsuleDetents={}}=await chrome.storage.local.get('capsuleDetents');
       if(message.detent===undefined)return {detent:capsuleDetents[host]||'center'};
       const d=['left','right'].includes(message.detent)?message.detent:'center';if(d==='center')delete capsuleDetents[host];else capsuleDetents[host]=d;await chrome.storage.local.set({capsuleDetents});return {detent:d};}
-    let current;try{current=await automaticContext(sender,message.key);}catch(error){const manual=message.type==='application:track'&&await manualTrackContext(sender);if(manual)return trackApplication(message.job,manual);throw error;}
+    let current;try{current=await automaticContext(sender,message.key,message);}catch(error){const manual=message.type==='application:track'&&await manualTrackContext(sender);if(manual)return trackApplication(message.job,manual);throw error;}
     if(!current.enabled){const manual=message.type==='application:track'&&await manualTrackContext(sender);return manual?trackApplication(message.job,manual):current;}
     if(message.type==='application:auto-profile')return current;
     // The salary you gave the same company last time, for the Hold to Submit summary. Read locally; nothing is sent anywhere.
@@ -258,7 +283,12 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       return {count:applications.filter(a=>a.appliedAt&&a.appliedAt>=start&&a.status!=='In progress'&&a.status!=='Withdrawn').length,goal:Number(weeklyGoal)||10};}
     // The floating ball lists profile names (only) and can switch the selected profile.
     if(message.type==='application:profiles'){const saved=await chrome.storage.local.get(['profiles']);return {profiles:(saved.profiles||[]).map(p=>({id:p.id,name:p.name})),selected:current.profile.id};}
-    if(message.type==='application:select-profile'){const saved=await chrome.storage.local.get(['profiles']);if(!(saved.profiles||[]).some(p=>p.id===message.profileId))throw Error('That profile no longer exists.');await chrome.storage.local.set({selectedProfile:message.profileId});return {selected:message.profileId};}
+    // Choosing a version on a page applies to this job in this tab and teaches the matcher; the default is unchanged.
+    if(message.type==='application:select-profile'){const saved=await chrome.storage.local.get(['profiles','profilePicks']);if(!(saved.profiles||[]).some(p=>p.id===message.profileId))throw Error('That profile no longer exists.');
+      const job=await tabJob(sender,null);
+      if(chrome.storage.session)await chrome.storage.session.set({[pickKey(sender.tab.id)]:{profileId:message.profileId,jobKey:job?.key||'',at:Date.now()}});
+      if(job?.title&&message.learn!==false){const picks=[{title:job.title,profileId:message.profileId,at:new Date().toISOString()},...(saved.profilePicks||[]).filter(p=>p.title!==job.title)].slice(0,200);await chrome.storage.local.set({profilePicks:picks});}
+      return {selected:message.profileId};}
     if(message.type==='application:track')return trackApplication(message.job,current);
     // The job-site login goes only to a Workday or SuccessFactors host's own content script, never with profile data.
     // The same saved job-site login serves SuccessFactors career sites (career*.sapsf.com/.eu).

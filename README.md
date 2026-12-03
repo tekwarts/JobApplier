@@ -1,3 +1,16 @@
+# ApplyKit 3.0
+
+## What's new in 3.0: Now, Up next, and a pipeline
+
+The redesign is specified in [docs/3.0-1-product.md](docs/3.0-1-product.md), [docs/3.0-2-ux.md](docs/3.0-2-ux.md) and [docs/3.0-3-engineering.md](docs/3.0-3-engineering.md). The fill engine and stored data are unchanged.
+
+- **The side panel is one column, with no tabs.**
+  - **Find** sits at the top (⌘K or /). It searches your details, résumé facts, saved answers and applications. Return copies a result or opens it.
+  - **Now** shows this page's application: what needs you, which résumé, and auto-fill. When it's ready, Hold to Submit.
+  - **Up next** is one ranked list: other tabs that need you, applications ready to send, follow-ups due (7 days without a reply: *Done* or *Snooze*), applications started but not sent (*Finish* or *Discard*), and answers to keep. Each row has one button, and every action can be undone.
+  - **Pipeline** shows counts per stage and your weekly goal. Tap a stage to open the board on that column.
+- **Applications is a board.** Columns are Started → Applied → Interviewing → Offer. Closed and withdrawn applications fold underneath. Move a card by dragging it, with ⌥← / ⌥→, or from its ⋯ menu. **List** keeps the dense table and CSV export.
+
 # ApplyKit 2.2
 
 ## What's new in 2.2: fewer clicks, one window

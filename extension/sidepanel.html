@@ -1,32 +1,30 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ApplyKit</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="tiles.css"><link rel="stylesheet" href="sidepanel.css"></head>
 <body>
-<!-- The Companion: Chrome's side panel. Two places, Today and Applications; everything else opens the ApplyKit window. -->
+<!-- ApplyKit 3.0 Companion: one column ordered by distance from the task. Now (this page) · Up next · Pipeline · Quick copy.
+     Find replaces the column while you type. See docs/3.0-2-ux.md §3. -->
 <header class="top">
-  <div class="seg" role="tablist" aria-label="ApplyKit">
-    <button type="button" role="tab" id="tab-today" data-view="today" aria-selected="true" aria-controls="view-today">Today</button>
-    <button type="button" role="tab" id="tab-applications" data-view="applications" aria-selected="false" aria-controls="view-applications">Applications</button>
+  <div class="find" role="search">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.2 3.2"/></svg>
+    <input id="q" type="search" placeholder="Find details, answers, jobs" autocomplete="off" spellcheck="false"
+      role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" aria-label="Find details, answers and applications">
+    <kbd class="hint" aria-hidden="true">/</kbd>
   </div>
-  <button type="button" class="open-app" id="open-app" title="Open ApplyKit: résumés, answers and settings" aria-label="Open ApplyKit"></button>
+  <button type="button" class="icon-btn" id="open-app" title="Open ApplyKit: résumés, answers, applications and settings" aria-label="Open ApplyKit"></button>
 </header>
 
-<main>
-  <section class="view" id="view-today" role="tabpanel" aria-labelledby="tab-today">
-    <h1 class="lt">Today</h1>
-    <div id="page-card"></div>
-    <div id="glance"></div>
-    <div id="setup"></div>
-    <div class="block" id="tabs-block" hidden><h2 class="wk" id="tabs-head">Open applications</h2><div class="grp" id="tabs-list"></div></div>
-    <div class="block" id="follow-block" hidden><h2 class="wk">Follow up</h2><div class="grp" id="follow-list"></div></div>
-    <div class="block" id="copy-block" hidden><h2 class="wk">Quick copy</h2><div class="chips" id="chips"></div></div>
-  </section>
-
-  <section class="view" id="view-applications" role="tabpanel" aria-labelledby="tab-applications" hidden>
-    <h1 class="lt">Applications</h1>
-    <div id="apps"></div>
-  </section>
-
+<main id="home">
+  <section id="now" aria-labelledby="now-h"><h2 class="sh" id="now-h">Now</h2><div id="now-body"></div></section>
+  <section id="next" aria-labelledby="next-h"><h2 class="sh" id="next-h">Up next</h2><ul class="grp list" id="next-list" role="list"></ul></section>
+  <section id="pipe" aria-labelledby="pipe-h"><div class="sh-row"><h2 class="sh" id="pipe-h">Pipeline</h2><button type="button" class="link" id="pipe-open">Open board</button></div><div id="pipe-body"></div></section>
+  <section id="copy" aria-labelledby="copy-h" hidden><h2 class="sh" id="copy-h">Quick copy</h2><div class="chips" id="chips"></div></section>
 </main>
+
+<main id="find" hidden>
+  <div id="results" role="listbox" aria-label="Results"></div>
+</main>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="resume-store.js"></script><script src="client.js"></script><script src="adapters.js"></script><script src="profile-match.js"></script><script src="icons.js"></script><script src="sidepanel.js"></script>
+<div id="live" class="sr" aria-live="polite"></div>
+<script src="resume-store.js"></script><script src="client.js"></script><script src="pipeline.js"></script><script src="icons.js"></script><script src="sidepanel.js"></script>
 </body></html>

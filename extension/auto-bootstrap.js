@@ -38,7 +38,7 @@
   }
   // ── The Capsule (capsule.js draws it; this wires it to the engine) ─────────────────────────────────────────
   // One element on the page, one primary action per state: offer → filling → review / ready → submitted → learn.
-  let ui=null,profileList=[],activeProfile='',switching='',offerNext=null,paused=false,policy=null,trustAsked=false,progressTimer=0,progressTotal=0,learnTimer=0,suggested=new Set();
+  let choice=null,ui=null,profileList=[],activeProfile='',switching='',offerNext=null,paused=false,policy=null,trustAsked=false,progressTimer=0,progressTotal=0,learnTimer=0,suggested=new Set();
   const confirmed=new Set(),remembered=new Set(),flashed=new WeakSet(),resolutionsById=new Map();
   // Later passes only report new fields, so answers are kept per field for the whole page.
   const allResolutions=()=>[...resolutionsById.values()];
@@ -88,8 +88,23 @@
     catch{profileList=[];}
     suggestProfile();
   }
-  // "Using Backend. This role looks like Data / ML. Switch?" Suggested once per page, never switched silently.
+  // The job this page belongs to (top page only): its key and title choose the résumé version in the worker.
+  function topJob(){
+    if(window.top!==window)return null;
+    try{const T=globalThis.ApplyKitTracker,j=T.info(document,location);return {key:j.key,title:T.isJobTitle(j.jobTitle)?j.jobTitle:''};}catch{return null;}
+  }
+  // Why this version: shown on the offer ("✦ Best match", "✦ Your usual", "↺ Same as before") and in the side panel.
+  function choiceBadge(){
+    const r=choice?.reason;
+    if(r==='match')return {best:true,badge:'✦ Best match',why:choice.detail};
+    if(r==='learned')return {best:true,badge:'✦ Your usual',why:choice.detail};
+    if(r==='same-job')return {best:true,badge:'↺ Same as before',why:choice.detail};
+    return {best:false,badge:'',why:''};
+  }
+  // "Using Backend. This role looks like Data / ML. Switch?" Suggested once per page, never switched silently. Only when
+  // the worker had no title to go on (it already matched, or you picked, otherwise).
   function suggestProfile(){
+    if(choice&&choice.reason!=='default')return;
     const M=globalThis.ApplyKitProfileMatch,title=context?.jobTitle||ApplyKitPageContext?.fromDocument?.(document,location,document.referrer)?.jobTitle;
     if(!ui||!M||!title||profileList.length<2||suggested.has(location.pathname))return;
     const match=M.best(profileList,title);if(!match||match.profile.id===activeProfile)return;
@@ -111,6 +126,7 @@
     if(switching)return;switching=id;
     try{
       if(id!==activeProfile||!selection)await send({type:'application:select-profile',profileId:id});
+      choice={reason:'picked',detail:'You chose it for this job'};
       if(selection&&selection.profile.id!==id){
         for(const [el] of state.expected){
           if(!el.isConnected||state.manual.has(el)||state.manualKeys.has(E.identity(el)))continue;
@@ -429,7 +445,8 @@
     if(!formDetected()){if(ui&&ui.state.kind==='filling'&&!running){if(primaryAction())showReady(true);else ui.set({kind:'hidden'});}return;}
     running=true;const currentGeneration=generation;
     try{
-      const next=selection||offerNext||await send({type:'application:auto-profile',key:trustKey()});
+      const next=selection||offerNext||await send({type:'application:auto-profile',key:trustKey(),job:topJob()});
+      if(next?.choice)choice=next.choice;
       if(!next?.enabled){stop();if(next?.reason==='site'){paused=true;capsule().set({kind:'paused'});}return;}
       if(currentGeneration!==generation)return;
       if(next.policy)policy=next.policy;
@@ -437,7 +454,8 @@
       if(!selection&&!next.auto&&!wasAccepted()){
         offerNext=next;activeProfile=next.profile.id;
         context=context||{...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
-        if(capsule().state.kind!=='offer'&&!paused)ui.set({kind:'offer',who:firstName(next.profile),version:versionName(next.profile)});
+        const st=capsule().state,badge=choiceBadge();
+        if(!paused&&(st.kind!=='offer'||st.version!==versionName(next.profile)||st.badge!==badge.badge))ui.set({kind:'offer',who:firstName(next.profile),version:versionName(next.profile),...badge});
         suggestProfile();return;
       }
       offerNext=null;
@@ -559,7 +577,7 @@
       items:ui?.state.kind==='review'?reviewModel().filter(i=>!ui.isResolved(i.id)).map(({id,question,level,value,provenance})=>({id,label:question,level,value:value||'',provenance:provenance||''})):[],
       phase:friendly(lastPhase||''),ready:/^READY_FOR_REVIEW/.test(lastPhase||''),enabled,
       company:context?.company||'',jobTitle:context?.jobTitle||'',country:context?.country||'',platform:lastReport?.platform||ApplyKitAdapters.detect(location.hostname,document,location),
-      profile:who?{id:who.id,name:who.name}:null,resume:selection?.resume?.name||'',upload:upload?.status||'',
+      profile:who?{id:who.id,name:who.name}:null,choice,resume:selection?.resume?.name||'',upload:upload?.status||'',
       filled:counts.size,kept:fields().filter(el=>(state.manual.has(el)||state.manualKeys.has(E.identity(el)))&&E.visible(el)&&(['radio','checkbox'].includes(el.type)?el.checked:Boolean(E.displayValue(el)))).length,questions:lastReport?.questions||0,remaining:lastReport?.remaining||0,failed:lastReport?.failed||0,
       review:reviewItems().map(({label,required},index)=>({index,label,required})),answers:answeredItems().slice(0,60).map(({label,value,source,rememberable},index)=>({index,label,value,source,rememberable})),url:location.href,title:document.title};
   }

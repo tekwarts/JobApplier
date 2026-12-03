@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ApplyKit \u2014 Profiles & Resumes",
-  "version": "2.2.0",
+  "version": "3.0.0",
   "description": "Local-first automatic application filling, original PDF uploads, and editable answer preferences. Final submission stays manual.",
   "icons": {
     "16": "icons/icon16.png",

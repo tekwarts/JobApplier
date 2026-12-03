@@ -79,3 +79,26 @@ test('seed v10 moves the unchanged old default address and keeps an edited one',
   const r=await h.request({type:'application:auto-profile'});assert.equal(r.result.profile.address,expected);
  }
 });
+// 3.1: the résumé version is chosen per job, per tab, and never changes the global default.
+test('profile choice: title match, per-tab picks, frames share the tab, tracking records what was used',async()=>{
+ const h=harness();h.state.profiles=[{id:'java',name:'Backend Engineer-Alex',resumeId:'java-pdf'},{id:'ml',name:'AI Engineer-Alex',resumeId:'ml-pdf'}];h.state.resumeSelections={};h.state.applications=[];
+ const top={...h.sender,frameId:0},frame={...h.sender,frameId:3,url:'https://jobs.ashbyhq.com/embed/form'},other={...h.sender,frameId:0,tab:{id:8}};
+ let r=(await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/1',title:'LLM Engineer'}},top)).result;
+ assert.equal(r.profile.id,'ml');assert.equal(r.choice.reason,'match');assert.equal(r.resume.id,'ml-pdf');
+ assert.equal((await h.request({type:'application:auto-profile'},frame)).result.profile.id,'ml','an embedded frame uses its tab\'s job');
+ assert.equal((await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/2',title:'Software Developer'}},other)).result.choice.reason,'default');
+ // Picking on tab 7 affects tab 7 only and keeps the default.
+ assert.equal((await h.request({type:'application:select-profile',profileId:'java'},top)).ok,true);
+ assert.equal(h.state.selectedProfile,'java');
+ r=(await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/1',title:'LLM Engineer'}},top)).result;assert.equal(r.profile.id,'java');assert.equal(r.choice.reason,'picked');
+ h.state.selectedProfile='ml';
+ assert.equal((await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/1',title:'LLM Engineer'}},top)).result.profile.id,'java','a pick outlives a default change');
+ assert.equal(h.state.profilePicks[0].title,'LLM Engineer');assert.equal(h.state.profilePicks[0].profileId,'java');
+ // Tracking records the version this tab used, and a later visit to the same job keeps it.
+ await h.request({type:'application:track',job:{key:'jobs.ashbyhq.com/acme/1',jobTitle:'LLM Engineer',company:'Acme'}},top);
+ assert.equal(h.state.applications[0].profileId,'java');
+ const fresh={...h.sender,frameId:0,tab:{id:9}};
+ r=(await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/1',title:'LLM Engineer'}},fresh)).result;assert.equal(r.profile.id,'java');assert.equal(r.choice.reason,'same-job');
+ // Another job in the same tab decides afresh.
+ r=(await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/3',title:'Machine Learning Engineer'}},top)).result;assert.equal(r.profile.id,'ml');
+});

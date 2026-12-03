@@ -467,14 +467,14 @@ async function restore(file, KEEP) {
 }
 
 // ── Applications: a list in You, with each application opening in place (#application/<id>) ──
-const APP_STATUSES = [['Submitted', 'Applied', 's-sub'], ['Interview', 'Interview', 's-int'], ['Offer', 'Offer', 's-int'], ['Rejected', 'Closed', 's-rej'], ['Withdrawn', 'Withdrawn', 's-rej'], ['In progress', 'Started', 's-prog']];
+const APP_STATUSES = [['Submitted', 'Applied', 's-sub'], ['Interview', 'Interviewing', 's-int'], ['Offer', 'Offer', 's-int'], ['Rejected', 'Closed', 's-rej'], ['Withdrawn', 'Withdrawn', 's-rej'], ['In progress', 'Started', 's-prog']];
 const NOT_A_JOB = /^(?:recaptcha|hcaptcha|warmup page|are you still with us\??|session (?:expired|timeout)|(?:career opportunities: )?(?:create (?:an )?account|sign in|log in|login|register)|enter your information|verify (?:your )?(?:email|identity))$/i;
 let appQuery = '', appFilter = 'all';
 const MONO = ['#2d6a4f', '#6e56cf', '#b45309', '#0e7490', '#be185d', '#1d4ed8', '#7c2d12', '#4d7c0f', '#9333ea', '#0f766e'];
 const monogram = (name, big) => h('span', { class: 'mono' + (big ? ' xl' : ''), 'aria-hidden': 'true', style: `background:${MONO[[...String(name || '?')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % MONO.length]}`, text: (String(name || '?').trim()[0] || '?').toUpperCase() });
 // Status reads as a progression (Started → Applied → Interview → Offer); Closed and Withdrawn end it.
 function statusTrack(a, set) {
-  const flow = [['In progress', 'Started'], ['Submitted', 'Applied'], ['Interview', 'Interview'], ['Offer', 'Offer']], at = flow.findIndex(([k]) => k === a.status), ended = ['Rejected', 'Withdrawn'].includes(a.status);
+  const flow = [['In progress', 'Started'], ['Submitted', 'Applied'], ['Interview', 'Interviewing'], ['Offer', 'Offer']], at = flow.findIndex(([k]) => k === a.status), ended = ['Rejected', 'Withdrawn'].includes(a.status);
   return h('div', { class: 'track-wrap' }, h('div', { class: 'track' + (ended ? ' ended' : ''), role: 'group', 'aria-label': 'Status' }, ...flow.map(([k, label], i) => h('button', { type: 'button', class: i < at ? 'done' : i === at ? 'now' : '', 'aria-pressed': String(i === at), text: label, onclick: () => set(k) }))),
     h('div', { class: 'ends' }, ...[['Rejected', 'Closed'], ['Withdrawn', 'Withdrawn']].map(([k, label]) => h('button', { type: 'button', class: 'btn ' + (a.status === k ? '' : 'quiet'), 'aria-pressed': String(a.status === k), text: label, onclick: () => set(k) }))));
 }
@@ -496,37 +496,108 @@ function statusSelect(a) {
   sel.dataset.tone = (APP_STATUSES.find(([k]) => k === a.status) || APP_STATUSES[0])[2];
   return sel;
 }
-let addingApp = false;
+// ── Applications: the 3.0 pipeline board (docs/3.0-2-ux.md §4). Board | List, filter, Add, Export. ──
+// Cards move by drag, by ⌥← / ⌥→, or by their ⋯ menu; every move has Undo. Rules live in pipeline.js.
+let addingApp = false, appView = (() => { try { return localStorage.getItem('applykit:apps-view') || 'board'; } catch { return 'board'; } })(), focusStage = '', dragId = '', focusCard = '';
+const PL = globalThis.ApplyKitPipeline;
+async function writeApps(change, message) {
+  const { applications = [] } = await chrome.storage.local.get('applications'), next = change(applications);
+  await chrome.storage.local.set({ applications: next }); if (message) toast(message, () => chrome.storage.local.set({ applications }));
+}
+function moveApp(id, status) {
+  const a = S.applications.find(x => x.id === id); if (!a || a.status === status) return;
+  focusCard = id;
+  writeApps(apps => PL.move(apps, id, status), `Moved ${a.company || 'application'} to ${PL.label(status)}`);
+  const live = document.getElementById('apps-live'); if (live) live.textContent = `Moved ${a.company || 'application'} to ${PL.label(status)}`;
+}
+let cardMenuClose = null;
+document.addEventListener('click', () => cardMenuClose?.());
+function cardMenu(a) {
+  const wrap = h('div', { class: 'cmore' }), btn = h('button', { type: 'button', class: 'cmore-b', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': `Actions for ${a.company || 'application'}`, text: '⋯' });
+  const close = () => { wrap.querySelector('.cmenu')?.remove(); btn.setAttribute('aria-expanded', 'false'); if (cardMenuClose === close) cardMenuClose = null; };
+  btn.onclick = e => {
+    e.stopPropagation(); e.preventDefault(); if (btn.getAttribute('aria-expanded') === 'true') return close();
+    cardMenuClose?.(); cardMenuClose = close;
+    const due = PL.followUpDue(a), item = (text, run, on) => h('button', { type: 'button', role: 'menuitem', class: on ? 'on' : '', text: (on ? '✓ ' : '') + text, onclick: ev => { ev.stopPropagation(); close(); run(); } });
+    const menu = h('div', { class: 'cmenu', role: 'menu' }, ...PL.ALL.map(st => item(st.label, () => moveApp(a.id, st.status), st.status === a.status)),
+      due ? h('hr') : null, due ? item('Followed up', () => writeApps(apps => PL.markFollowedUp(apps, a.id), `Followed up with ${a.company}`)) : null,
+      due ? item('Snooze 3 days', () => writeApps(apps => PL.snooze(apps, a.id), `Snoozed ${a.company}`)) : null);
+    menu.addEventListener('keydown', ev => { const list = [...menu.querySelectorAll('button')], i = list.indexOf(document.activeElement);
+      if (ev.key === 'Escape') { close(); btn.focus(); } if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); list[(i + (ev.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); } });
+    // Fixed to the viewport so the column's scroll area never clips it.
+    const r = btn.getBoundingClientRect(); menu.style.position = 'fixed'; menu.style.top = Math.min(r.bottom + 4, innerHeight - 300) + 'px'; menu.style.left = Math.max(8, r.right - 170) + 'px'; menu.style.right = 'auto';
+    wrap.append(menu); btn.setAttribute('aria-expanded', 'true'); menu.querySelector('button')?.focus({ preventScroll: true });
+  };
+  wrap.append(btn); return wrap;
+}
+addEventListener('scroll', () => cardMenuClose?.(), true);
+function boardCard(a) {
+  const due = PL.followUpDue(a), stale = PL.staleStart(a), when = PL.relative(a.appliedAt || a.startedAt);
+  const card = h('a', { class: 'card', role: 'listitem', href: '#application/' + encodeURIComponent(a.id), draggable: 'true', 'data-id': a.id, id: 'card-' + a.id,
+    'aria-label': `${a.company || 'Application'}, ${a.jobTitle || ''}, ${PL.label(a.status)}${due ? ', follow-up due' : ''}. Option arrow keys move it.` },
+    h('div', { class: 'ctop' }, monogram(a.company), h('b', { text: a.company || 'Application' }), cardMenu(a)),
+    a.jobTitle ? h('span', { class: 'role', text: a.jobTitle }) : null,
+    h('div', { class: 'cfoot' }, h('small', { text: [when, a.platform && a.platform !== 'Standard form' ? a.platform : ''].filter(Boolean).join(' · ') }),
+      due ? h('span', { class: 'badge due', text: 'Follow up' }) : stale ? h('span', { class: 'badge', text: 'Not sent' }) : null));
+  card.addEventListener('dragstart', e => { dragId = a.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', a.id); requestAnimationFrame(() => card.classList.add('dragging')); });
+  card.addEventListener('dragend', () => { dragId = ''; card.classList.remove('dragging'); for (const c of document.querySelectorAll('.col.over')) c.classList.remove('over'); });
+  card.addEventListener('keydown', e => {
+    if (!e.altKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); const next = PL.step(a.status, e.key === 'ArrowRight' ? 1 : -1); if (next) moveApp(a.id, next);
+  });
+  return card;
+}
+function boardColumn(st, list) {
+  const col = h('section', { class: 'col' + (focusStage === st.id ? ' focus' : ''), 'data-stage': st.id, 'aria-labelledby': 'col-' + st.id },
+    h('h3', { id: 'col-' + st.id }, h('span', { text: st.label }), h('em', { text: String(list.length) })),
+    h('div', { class: 'cards', role: 'list', 'aria-label': st.label }, ...(list.length ? list.map(boardCard) : [h('div', { class: 'drop-here', text: 'Drop here' })])));
+  col.addEventListener('dragover', e => { if (!dragId) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.classList.add('over'); });
+  col.addEventListener('dragleave', e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+  col.addEventListener('drop', e => { e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain') || dragId; if (id) moveApp(id, st.status); });
+  return col;
+}
 function renderApplications() {
-  const all = S.applications.filter(a => !NOT_A_JOB.test(String(a.jobTitle || '').trim()));
-  const q = appQuery.trim().toLowerCase();
-  const tests = { all: () => true, started: a => a.status === 'In progress', waiting: a => a.status === 'Submitted', talking: a => ['Interview', 'Offer'].includes(a.status), closed: a => ['Rejected', 'Withdrawn'].includes(a.status) }, test = tests[appFilter] || tests.all;
-  const filters = [['all', 'All'], ['started', 'Started'], ['waiting', 'Waiting'], ['talking', 'Interviews'], ['closed', 'Closed']].map(([id, label]) => [id, `${label} ${all.filter(tests[id]).length}`]);
-  const list = all.filter(test).filter(a => !q || [a.company, a.jobTitle, a.platform].join(' ').toLowerCase().includes(q)).sort((a, b) => String(appDay(b)).localeCompare(String(appDay(a))));
-  const goal = Number(S.weeklyGoal) || 10, week = all.filter(a => a.appliedAt && a.appliedAt >= weekStart() && !['In progress', 'Withdrawn'].includes(a.status)).length;
+  const all = S.applications.filter(PL.isJob);
+  const q = appQuery.trim().toLowerCase(), match = a => !q || [a.company, a.jobTitle, a.platform, a.location].join(' ').toLowerCase().includes(q);
+  const order = (a, b) => String(appDay(b)).localeCompare(String(appDay(a)));
+  const shown = all.filter(match).sort(order), c = PL.counts(all);
+  const goal = Number(S.weeklyGoal) || 10;
   const setGoal = n => chrome.storage.local.set({ weeklyGoal: Math.max(1, Math.min(50, n)) });
-  const ring = h('span', { class: 'ring-goal', style: `--p:${Math.min(1, week / goal)}`, 'aria-hidden': 'true' });
-  const search = h('input', { type: 'search', id: 'apps-q', placeholder: 'Search company or role', value: appQuery, 'aria-label': 'Search applications', oninput: e => { appQuery = e.target.value; keepFocus(renderApplications); } });
+  const search = h('input', { type: 'search', id: 'apps-q', placeholder: 'Filter company or role', value: appQuery, 'aria-label': 'Filter applications', oninput: e => { appQuery = e.target.value; keepFocus(renderApplications); } });
+  const viewSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'View' }, ...[['board', 'Board'], ['list', 'List']].map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(appView === id), text: label,
+    onclick: () => { appView = id; try { localStorage.setItem('applykit:apps-view', id); } catch {} renderApplications(); } })));
   const add = addingApp ? h('form', { class: 'grp editor', onsubmit: async e => {
       e.preventDefault(); const f = new FormData(e.target), company = String(f.get('company') || '').trim(), jobTitle = String(f.get('role') || '').trim(); let url = String(f.get('url') || '').trim();
       if (!company || !jobTitle) { toast('Add the company and the role'); return; }
       if (url) { try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw 0; url = u.href; } catch { toast('The link should start with https://'); return; } }
-      const { applications = [] } = await chrome.storage.local.get('applications'), now = new Date().toISOString();
-      applications.unshift({ id: crypto.randomUUID(), key: 'manual:' + crypto.randomUUID(), company, jobTitle, url, status: 'Submitted', appliedAt: todayKey(), startedAt: now, updatedAt: now, source: 'manual', notes: '' });
-      addingApp = false; await chrome.storage.local.set({ applications }); toast(`Added ${company}`);
+      const now = new Date().toISOString();
+      addingApp = false; await writeApps(apps => [{ id: crypto.randomUUID(), key: 'manual:' + crypto.randomUUID(), company, jobTitle, url, status: 'Submitted', appliedAt: todayKey(), startedAt: now, updatedAt: now, source: 'manual', notes: '' }, ...apps], `Added ${company}`);
     } }, h('div', { class: 'row2' }, h('label', { class: 'field' }, h('span', { text: 'Company' }), h('input', { name: 'company', id: 'add-company', autocomplete: 'off' })), h('label', { class: 'field' }, h('span', { text: 'Role' }), h('input', { name: 'role', autocomplete: 'off' }))),
     h('label', { class: 'field' }, h('span', { text: 'Link (optional)' }), h('input', { name: 'url', type: 'url', placeholder: 'https://', autocomplete: 'off' })),
     h('div', { class: 'row2', style: 'justify-content:flex-end' }, h('button', { type: 'button', class: 'btn quiet', text: 'Cancel', onclick: () => { addingApp = false; renderApplications(); } }), h('button', { type: 'submit', class: 'btn', text: 'Add as applied today' }))) : null;
-  $('applications').replaceChildren(...[head('Applications', link('Export CSV', () => exportCsv(list))),
-    h('div', { class: 'grp' }, h('div', { class: 'li' }, ring, h('span', { class: 't' }, h('b', { text: `${week} of ${goal} this week` }), h('span', { text: `${all.filter(a => a.status === 'Submitted').length} waiting to hear back · ${all.filter(a => ['Interview', 'Offer'].includes(a.status)).length} interviewing` })),
-      h('label', { class: 'goal' }, 'Goal', h('select', { 'aria-label': 'Weekly goal', onchange: e => setGoal(Number(e.target.value)) }, ...[3, 5, 8, 10, 15, 20, 25, 30].concat([goal]).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).map(v => { const o = h('option', { value: String(v), text: `${v} a week` }); o.selected = v === goal; return o; }))))),
-    add,
-    h('div', { class: 'apps-tools' }, search, h('div', { class: 'seg', role: 'group', 'aria-label': 'Show' }, ...filters.map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(appFilter === id), text: label, onclick: () => { appFilter = id; renderApplications(); } })))),
-    h('div', { class: 'grp' }, addingApp ? null : addRow('Add an application', () => { addingApp = true; renderApplications(); setTimeout(() => $('add-company')?.focus(), 0); }), ...(list.length ? list.slice(0, 150).map(appRow)
-      : [h('div', { class: 'empty', text: all.length ? 'Nothing matches.' : 'No applications yet. Each application you fill appears here, with exactly what you sent.' })]))].filter(Boolean));
+  const pct = Math.min(100, Math.round(100 * c.week / goal));
+  const summary = h('div', { class: 'pipe-sum' },
+    h('div', { class: 'gl' }, h('b', { text: `${c.week} of ${goal} this week` }),
+      h('label', { class: 'goal' }, h('span', { class: 'sr', text: 'Weekly goal' }), h('select', { 'aria-label': 'Weekly goal', onchange: e => setGoal(Number(e.target.value)) }, ...[3, 5, 8, 10, 15, 20, 25, 30].concat([goal]).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).map(v => { const o = h('option', { value: String(v), text: `Goal ${v}` }); o.selected = v === goal; return o; }))),
+      c.followUps ? h('span', { class: 'badge due', text: `${c.followUps} follow-up${c.followUps === 1 ? '' : 's'} due` }) : null),
+    h('div', { class: 'goalbar' + (c.week >= goal ? ' done' : ''), role: 'progressbar', 'aria-label': 'Weekly goal', 'aria-valuemin': '0', 'aria-valuemax': String(goal), 'aria-valuenow': String(c.week) }, h('i', { style: `width:${pct}%` })));
+  const tools = h('div', { class: 'apps-tools' }, search, viewSeg, h('button', { type: 'button', class: 'btn', text: '+ Add', onclick: () => { addingApp = true; renderApplications(); setTimeout(() => $('add-company')?.focus(), 0); } }));
+  let body;
+  if (!all.length) body = h('div', { class: 'grp' }, h('div', { class: 'empty', text: 'No applications yet. Each application you fill appears here, with exactly what you sent.' }));
+  else if (appView === 'list') body = h('div', { class: 'grp' }, ...(shown.length ? shown.slice(0, 200).map(appRow) : [h('div', { class: 'empty', text: 'Nothing matches.' })]));
+  else {
+    const ended = shown.filter(a => !PL.isOpen(a));
+    body = h('div', { class: 'boardwrap' },
+      h('div', { class: 'board' }, ...PL.STAGES.map(st => boardColumn(st, shown.filter(a => a.status === st.status)))),
+      ended.length ? h('details', { class: 'ended', open: focusStage === 'closed' || focusStage === 'withdrawn' ? true : undefined }, h('summary', {}, `Closed & withdrawn · ${ended.length}`),
+        h('div', { class: 'grp' }, ...ended.map(appRow))) : null);
+  }
+  $('applications').replaceChildren(...[head('Applications', link('Export CSV', () => exportCsv(shown))), summary, add, tools, body, h('div', { id: 'apps-live', class: 'sr', 'aria-live': 'polite' })].filter(Boolean));
+  if (focusCard) { const el = document.getElementById('card-' + focusCard); if (el && document.activeElement === document.body) el.focus({ preventScroll: true }); if (el) { el.classList.add('moved'); setTimeout(() => el.classList.remove('moved'), 700); } focusCard = el ? '' : focusCard; }
+  if (focusStage) { const col = document.querySelector(`.col[data-stage="${focusStage}"]`); col?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); setTimeout(() => { focusStage = ''; col?.classList.remove('focus'); }, 1600); }
 }
 const appRow = a => h('div', { class: 'li' }, monogram(a.company), h('a', { class: 't', href: '#application/' + encodeURIComponent(a.id), style: 'color:inherit' }, h('b', { text: a.company || 'Application' }), h('span', { text: [a.jobTitle, prettyDay(appDay(a)), a.platform].filter(Boolean).join(' · ') })),
-  statusSelect(a), h('a', { class: 'chev', href: '#application/' + encodeURIComponent(a.id), 'aria-label': 'Open ' + (a.company || 'application'), text: '›' }));
+  PL.followUpDue(a) ? h('span', { class: 'badge due', text: 'Follow up' }) : null, statusSelect(a), h('a', { class: 'chev', href: '#application/' + encodeURIComponent(a.id), 'aria-label': 'Open ' + (a.company || 'application'), text: '›' }));
 function exportCsv(list) {
   const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [['Company', 'Role', 'Status', 'Applied', 'Platform', 'Location', 'Link', 'Notes'], ...list.map(a => [a.company, a.jobTitle, a.status, a.appliedAt, a.platform, a.location, a.url, a.notes])];
@@ -545,7 +616,11 @@ function renderAppDetail(id) {
     h('div', { class: 'id' }, monogram(a.company, true), h('div', { class: 't' }, h('h1', { text: a.company || 'Application' }), h('div', { text: a.jobTitle || '' }),
       h('small', { text: [appDay(a) ? (a.appliedAt ? 'Applied ' : 'Started ') + prettyDay(appDay(a)) : '', a.platform, a.location].filter(Boolean).join(' · ') })),
       a.url ? h('a', { class: 'btn quiet', href: a.url, target: '_blank', rel: 'noopener', text: 'Open posting ↗' }) : null),
-    h('section', { class: 'sec' }, head('Status'), statusTrack(a, set)),
+    h('section', { class: 'sec' }, head('Status'), statusTrack(a, set),
+      PL.followUpDue(a) ? h('div', { class: 'grp' }, h('div', { class: 'li' }, h('span', { class: 'badge due', text: 'Follow up' }),
+        h('span', { class: 't' }, h('b', { text: `No reply for ${PL.daysSince([a.appliedAt, a.followedUpAt].filter(Boolean).sort().pop())} days` }), h('span', { text: 'A short note to the recruiter often helps.' })),
+        h('button', { type: 'button', class: 'btn quiet', text: 'Snooze 3 days', onclick: () => writeApps(apps => PL.snooze(apps, id), `Snoozed ${a.company}`) }),
+        h('button', { type: 'button', class: 'btn', text: 'Followed up', onclick: () => writeApps(apps => PL.markFollowedUp(apps, id), `Followed up with ${a.company}`) }))) : null),
     h('section', { class: 'sec' }, head('Notes'), h('div', { class: 'grp pad' }, notesBox)),
     h('section', { class: 'sec' }, head('What you sent'), h('div', { class: 'grp' },
       h('div', { class: 'kvrow' }, h('span', { text: 'Résumé' }), h('b', { text: [a.profileName ? role({ name: a.profileName }) : '', snap?.resume || a.resumeName].filter(Boolean).join(' · ') || '—' })),
@@ -599,7 +674,7 @@ function keepFocus(fn) {
 let lastRoute = '', lastPane = '', lastTarget = '';
 // Old section links (#work, #private, #sites…) open the pane that now holds them and scroll to that section.
 const PANE_OF = { home: 'home', overview: 'home', applications: 'applications', resumes: 'resumes', story: 'resumes', about: 'about', work: 'about', looking: 'about', private: 'about', facts: 'about', answers: 'answers', settings: 'settings', sites: 'settings', data: 'settings' };
-const paneOf = () => PANE_OF[location.hash.slice(1)] || 'home';
+const paneOf = () => PANE_OF[location.hash.slice(1).split('/')[0]] || 'home';
 // Never redraw under the user's cursor: while typing in an inline editor, saves land in storage and the redraw waits
 // until focus leaves that editor (so nothing typed in the next field is lost).
 let deferred = false;
@@ -631,7 +706,9 @@ function render(force) {
   }
   lastRoute = key;
 }
-addEventListener('hashchange', () => render(true));
+// #applications/<stage> (from the Companion's pipeline meter) opens the board on that column.
+function stageFromHash() { const m = /^#applications\/([a-z]+)$/.exec(location.hash); if (m) { focusStage = m[1]; if (appView !== 'board' && PL.STAGES.some(s => s.id === m[1])) appView = 'board'; } }
+addEventListener('hashchange', () => { stageFromHash(); render(true); });
 
 // ── Add a résumé: an in-page sheet. Read a file, copy the default, or start blank. ──
 function openAdd() {
@@ -671,5 +748,5 @@ async function load() {
 }
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && ['profiles', 'selectedProfile', 'applicationPreferences', 'applications', 'pendingAnswers', 'fillTrust', 'workdayAccount', 'resumeSelections', 'weeklyGoal'].some(k => changes[k])) load().then(render); });
 (async () => {
-  await load(); render();
+  await load(); stageFromHash(); render();
 })();
