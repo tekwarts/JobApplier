@@ -58,15 +58,17 @@
     // ── header ──
     const avatar = h('div', { class: 'avatar', 'aria-hidden': 'true', text: p.photo ? '' : (([p.firstName, p.lastName].filter(Boolean).map(n => n[0]).join('')) || label[0] || '?').toUpperCase() });
     if (p.photo) avatar.style.backgroundImage = `url("${p.photo}")`;
-    const nameIn = h('input', { id: 'rf-name', type: 'text', class: 'vname', value: p.name || '', 'aria-label': 'Name of this résumé', placeholder: 'e.g. Backend Engineer (Backend)' });
-    nameIn.addEventListener('change', () => { const v = nameIn.value.trim(); if (!v) { nameIn.value = p.name || ''; toast('Give this résumé a name'); return; } if (v !== p.name) save({ name: v }, 'Renamed'); });
+    // The one name this résumé goes by everywhere (panel, Capsule, History). Empty means "use the name read from the file".
+    const derived = ApplyKitProfileMatch.label({ ...p, displayName: '' });
+    const nameIn = h('input', { id: 'rf-name', type: 'text', class: 'vname', value: p.displayName || '', 'aria-label': 'Name of this résumé, shown everywhere', placeholder: derived });
+    nameIn.addEventListener('change', () => { const v = nameIn.value.trim(); if (v === (p.displayName || '')) return; save({ displayName: v }, v ? `Renamed to ${v}` : `Named ${derived} again`); });
     const def = h('input', { type: 'checkbox', class: 'sw', checked: isDefault, disabled: isDefault, 'aria-label': 'Default for new applications' });
     def.onchange = async () => { const before = S.selectedProfile; await chrome.storage.local.set({ selectedProfile: p.id }); toast(`${label} is now the default`, () => chrome.storage.local.set({ selectedProfile: before })); };
     // The page is about the résumé, not about you: its name is the title, and its controls sit beside it.
     const used = (S.applications || []).filter(a => a.profileId === p.id && a.status !== 'In progress').length;
     const doc = globalThis.ApplyKitIcons ? ApplyKitIcons.tile('resumes', 'xl') : null;
     const header = h('div', { class: 'rhead' }, doc, h('div', { class: 't' }, nameIn,
-        h('small', { text: [isDefault ? 'Default for new applications' : 'Not the default', `used ${used} time${used === 1 ? '' : 's'}`].join(' · ') })),
+        h('small', { text: [isDefault ? 'Default for new applications' : 'Not the default', `sent ${used} time${used === 1 ? '' : 's'}`, 'This name appears everywhere ApplyKit shows the résumé'].join(' · ') })),
       h('label', { class: 'inline', title: isDefault ? 'ApplyKit fills with this résumé unless you pick another.' : 'Fill with this résumé by default' }, def, 'Default'),
       h('button', { type: 'button', class: 'btn quiet', text: 'Duplicate', onclick: duplicate }),
       h('button', { type: 'button', class: 'btn danger', text: 'Delete…', onclick: () => { confirmDelete = true; ctx.rerender(); } }));
@@ -157,6 +159,7 @@
     box.replaceChildren(...[
       h('button', { type: 'button', class: 'back', text: '‹ Résumés', onclick: () => go('resumes') }),
       header, importNote, top,
+      h('div', { class: 'ed-split' }, h('div', { class: 'ed-left' }, ...[
       h('div', { class: 'sec' }, h('div', { class: 'sh' }, h('h2', { text: 'Résumé file' })), fileCard),
       group('Contact', sharedTag(SHARED.contact.map(([k]) => k)), h('div', { class: 'frow pair' }, h('span', { class: 'fl', text: 'Name' }), field('firstName', 'First name', { shared: true, placeholder: 'First' }).lastChild, field('lastName', 'Last name', { shared: true, placeholder: 'Last' }).lastChild),
         field('preferredName', 'Preferred name', { shared: true, placeholder: 'Optional' }), field('email', 'Email', { shared: true, type: 'email' }),
@@ -169,7 +172,8 @@
       group('Summary', { text: 'Only in this résumé' }, h('div', { class: 'frow wide' }, summary)),
       group('Experience', { text: 'Only in this résumé' }, ...historyRows('work', work, WORK)),
       group('Education', { text: 'Only in this résumé' }, ...historyRows('education', edu, EDU)),
-      group('Skills', { text: 'Only in this résumé' }, h('div', { class: 'frow wide' }, skills), h('div', { class: 'li' }, h('span', { class: 't' }, h('span', { class: 'wrap', text: 'Separate skills with commas. Years of professional use are set in You → Story.' })))),
+      group('Skills', { text: 'Only in this résumé' }, h('div', { class: 'frow wide' }, skills), h('div', { class: 'li' }, h('span', { class: 't' }, h('span', { class: 'wrap', text: 'Separate skills with commas. Years of professional use are set in Profile → Story.' })))),
+      ].filter(Boolean)), preview(file)),
     ].filter(Boolean));
 
     async function duplicate() {
@@ -187,6 +191,21 @@
       toast(`Deleted ${label}`, () => chrome.storage.local.set({ profiles, selectedProfile }));
       go('resumes');
     }
+  }
+  // The real file, page by page, kept beside the form while you edit. Built once per file so saving never makes it flicker.
+  let shown = { id: null, el: null };
+  function preview(file) {
+    const id = file && /\.pdf$/i.test(file.name) ? file.id : '';
+    if (shown.id === id && shown.el) return shown.el;
+    const el = document.createElement('aside'); el.className = 'ed-preview'; el.setAttribute('aria-label', 'What employers receive');
+    const head = document.createElement('p'); head.className = 'small'; head.textContent = id ? 'What employers receive' : file ? 'Preview is available for PDF files' : 'No file attached yet';
+    el.append(head);
+    if (id) {
+      const pages = document.createElement('div'); pages.className = 'pages loading'; el.append(pages);
+      ApplyKitThumbs.pages(id).then(urls => { pages.classList.remove('loading'); if (!urls.length) { head.textContent = 'This PDF could not be previewed'; return; }
+        urls.forEach((u, i) => { const im = document.createElement('img'); im.src = u; im.alt = `Page ${i + 1}`; pages.append(im); }); });
+    }
+    shown = { id, el }; return el;
   }
   globalThis.ApplyKitResumeEditor = { render, reset() { expanded = ''; confirmDelete = false; adding = ''; } };
 })();

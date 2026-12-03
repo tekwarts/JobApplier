@@ -7,4 +7,4 @@
 .t-teal{background:linear-gradient(#4ccfe4,#2aa8bf)}.t-purple{background:linear-gradient(#c78fff,#a94fdc)}.t-hand{background:linear-gradient(#66a3ff,#2f73f0)}
 .t-green{background:linear-gradient(#52db6b,#2fb24a)}.t-orange{background:linear-gradient(#ffb547,#ff9300)}.t-graphite{background:linear-gradient(#7e7e83,#5a5a5f)}
 .t-indigo{background:linear-gradient(#8380ff,#5856d6)}
-@media (prefers-color-scheme:dark){.tile{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12)}}
+@media not all /* light only: dark mode is off by design */{.tile{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12)}}

@@ -110,7 +110,16 @@
     return { profile: fallback, reason: 'default', detail: 'Your default résumé' };
   }
 
-  const api = { best, rank, decide, families, role };
+  // The one name a résumé goes by, everywhere (panel, Capsule, window, History): the name you gave it, or one read from
+  // its file name ("Backend Engineer-Alex-Canada.pdf" → "Backend Engineer"; "(Data/ML)" → "Data/ML"; a bare person name → its job title).
+  function displayName(p) {
+    const own = String(p?.displayName || '').trim(); if (own) return own;
+    const name = String(p?.name || '').replace(/\.(pdf|docx?)$/i, ''), code = name.match(/\(([^)]{2,24})\)/)?.[1]; if (code) return code;
+    const r = name.split(/\s*[-–—|·:(]\s*/)[0].trim();
+    if (!r || r.length < 5 || (p?.firstName && r.toLowerCase().includes(String(p.firstName).toLowerCase()))) return String(p?.jobTitle || r || 'Résumé');
+    return r;
+  }
+  const api = { best, rank, decide, families, role, label: displayName };
   globalThis.ApplyKitProfileMatch = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

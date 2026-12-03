@@ -121,7 +121,7 @@ async function manualTrackContext(sender) {
 }
 
 // Automatic execution is installed only for origins the user has granted to ApplyKit.
-const automaticScripts = ['rules.js','history-rules.js','adapters.js','application-policy.js','question-engine.js','page-context.js','language-model.js','history-platforms.js','form-engine.js','upload-manager.js','workday-auth.js','successfactors-auth.js','application-tracker.js','profile-match.js','capsule.js','auto-bootstrap.js'];
+const automaticScripts = ['rules.js','history-rules.js','adapters.js','application-policy.js','question-engine.js','page-context.js','language-model.js','history-platforms.js','form-engine.js','upload-manager.js','workday-auth.js','successfactors-auth.js','application-tracker.js','profile-match.js','flags.js','capsule.js','auto-bootstrap.js'];
 let automaticRegistration=Promise.resolve();
 function syncAutomaticScripts(){
   const next=automaticRegistration.then(registerAutomaticScripts);
@@ -237,7 +237,7 @@ async function updateTrust(key,change){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
-  const allowed=['application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile'];
+  const allowed=['application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.frameId===0&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
@@ -254,8 +254,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       preferences.automatic.disabledSites=(preferences.automatic.disabledSites||[]).filter(h=>h!==host);await chrome.storage.local.set({applicationPreferences:preferences});return {enabled:true};}
     // Where the Capsule sits on this site: left, centre or right of the bottom edge.
     if(message.type==='application:capsule-detent'){const host=new URL(sender.url).hostname,{capsuleDetents={}}=await chrome.storage.local.get('capsuleDetents');
-      if(message.detent===undefined)return {detent:capsuleDetents[host]||'center'};
-      const d=['left','right'].includes(message.detent)?message.detent:'center';if(d==='center')delete capsuleDetents[host];else capsuleDetents[host]=d;await chrome.storage.local.set({capsuleDetents});return {detent:d};}
+      if(message.detent===undefined)return {detent:capsuleDetents[host]||'right'};
+      const d=['left','center','right'].includes(message.detent)?message.detent:'right';if(d==='right')delete capsuleDetents[host];else capsuleDetents[host]=d;await chrome.storage.local.set({capsuleDetents});return {detent:d};}
     let current;try{current=await automaticContext(sender,message.key,message);}catch(error){const manual=message.type==='application:track'&&await manualTrackContext(sender);if(manual)return trackApplication(message.job,manual);throw error;}
     if(!current.enabled){const manual=message.type==='application:track'&&await manualTrackContext(sender);return manual?trackApplication(message.job,manual):current;}
     if(message.type==='application:auto-profile')return current;
@@ -282,7 +282,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       const start=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
       return {count:applications.filter(a=>a.appliedAt&&a.appliedAt>=start&&a.status!=='In progress'&&a.status!=='Withdrawn').length,goal:Number(weeklyGoal)||10};}
     // The floating ball lists profile names (only) and can switch the selected profile.
-    if(message.type==='application:profiles'){const saved=await chrome.storage.local.get(['profiles']);return {profiles:(saved.profiles||[]).map(p=>({id:p.id,name:p.name})),selected:current.profile.id};}
+    if(message.type==='application:open-panel'){if(!sender.tab?.id)throw Error('No tab');await chrome.sidePanel.open({tabId:sender.tab.id});return {ok:true};}
+    if(message.type==='application:profiles'){const saved=await chrome.storage.local.get(['profiles']);return {profiles:(saved.profiles||[]).map(p=>({id:p.id,name:p.name,displayName:p.displayName||'',jobTitle:p.jobTitle||'',firstName:p.firstName||'',preferredName:p.preferredName||'',lastName:p.lastName||'',email:p.email||'',city:p.city||'',country:p.country||''})),selected:current.profile.id};}
     // Choosing a version on a page applies to this job in this tab and teaches the matcher; the default is unchanged.
     if(message.type==='application:select-profile'){const saved=await chrome.storage.local.get(['profiles','profilePicks']);if(!(saved.profiles||[]).some(p=>p.id===message.profileId))throw Error('That profile no longer exists.');
       const job=await tabJob(sender,null);

@@ -1,16 +1,24 @@
-// ApplyKit 3.0 Companion (side panel). One column ordered by distance from the task:
-//   Now       — the active tab's application, mirroring its Capsule (fill, what needs you, hold to submit)
-//   Up next   — one ranked list: other tabs that need you, follow-ups, unfinished starts, answers to keep
-//   Pipeline  — counts per stage and the weekly goal; tapping opens the Library board
-//   Quick copy, and Find (replaces the column while you type).
-// Rules (ranking, follow-ups, stages, search) live in pipeline.js; this file only draws and dispatches.
-// Spec: docs/3.0-1-product.md (R-UN, R-TR, R-FD) and docs/3.0-2-ux.md §3.
+// ApplyKit side panel: filling progress only. Everything you do on an application (profile, Fill, questions, Submit)
+// happens in the dock on the page; this panel shows the progress and every field with where its value came from.
+// (Earlier design notes below describe the previous panel and are kept for history.)
+// ApplyKit Fill panel (side panel). Calm, exact, dense enough to be useful.
+//   Bar        — the site's favicon, company, role · platform; search and ⋯ as icons. Steps as a real progress bar.
+//   Résumé     — the real first page of the PDF you're sending, its name (the one you chose), its file, and one factual line on fit.
+//                "Change…" lists your résumés in your own order (✦ marks the recommended one). On a filled page, switching first
+//                shows a before → after table of what changes.
+//   Summary    — "18 filled · 2 need you · 1 to check" and the same numbers on the button. Then only what needs you;
+//                "All 18 fields" opens a two-column table with the source of each value.
+//   Footer     — one 44px button that is always the next step, and "Fill again · keeps your edits".
+// The page script tells the panel the moment something changes (applykit:changed); a slow poll is only a fallback.
+// Rules live in fill-model.js and profile-match.js; this file draws and dispatches.
 const $ = id => document.getElementById(id);
-const P = globalThis.ApplyKitPipeline;
+const P = globalThis.ApplyKitPipeline, F = globalThis.ApplyKitFillModel, Match = globalThis.ApplyKitProfileMatch, T = globalThis.ApplyKitThumbs;
 const NS = 'http://www.w3.org/2000/svg';
-let tab = null, status = null, otherTabs = [], data = { profiles: [], selectedProfile: '', applications: [], pendingAnswers: [], applicationPreferences: {}, weeklyGoal: 10 }, timer = 0;
+let tab = null, status = null, otherTabs = [], files = [], timer = 0, loaded = false;
+let data = { profiles: [], selectedProfile: '', applications: [], applicationPreferences: {}, resumeSelections: {} };
+const ui = { change: false, preview: '', pick: '', all: false, why: false, confirm: false, search: false, menu: false };
 
-// ── small DOM helpers ──
+// ── helpers ──
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -26,55 +34,36 @@ function svg(viewBox, paths, cls) {
   for (const d of paths) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); }
   return s;
 }
-const put = (el, ...kids) => { el.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return el; };
-const okmark = () => h('span', { class: 'okmark', 'aria-hidden': 'true' }, svg('0 0 10 10', ['M2 5.2l2 2 4-4.4']));
-const copyGlyph = () => svg('0 0 12 12', ['M3.5 3.5h7v7h-7z', 'M8 2H3a1 1 0 00-1 1v5']);
-const coTile = (name, lg) => h('span', { class: 'co' + (lg ? ' lg' : ''), style: `background:${P.tileColor(name)}`, 'aria-hidden': 'true', text: (String(name || '?').trim()[0] || '?').toUpperCase() });
-const role = p => { const name = String(p?.name || 'Résumé').replace(/\.(pdf|docx?)$/i, ''); return name.split(/\s*[-–—|·]\s*/)[0] || name; };
-const profile = () => data.profiles.find(p => p.id === data.selectedProfile) || data.profiles[0] || null;
+const name = p => Match.label(p);
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const defaultProfile = () => data.profiles.find(p => p.id === data.selectedProfile) || data.profiles[0] || null;
 const send = (tabId, message) => chrome.tabs.sendMessage(tabId, message).catch(() => null);
-const hostName = url => P.host(url);
 const say = text => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = text; }, 30); };
+const fileIdOf = p => data.resumeSelections?.[p?.id] ?? p?.resumeId ?? '';
+const fileOf = p => files.find(f => f.id === fileIdOf(p)) || null;
+// Middle truncation keeps the end of a file name visible: "Backend Engineer-Ed…Canada PR.pdf".
+const middle = (s, n = 34) => { s = String(s || ''); return s.length <= n ? s : s.slice(0, Math.ceil(n * .55)) + '…' + s.slice(-Math.floor(n * .45 - 1)); };
+const history = () => data.applications.filter(a => a.profileId && a.jobTitle && a.status && !['In progress', 'Withdrawn'].includes(a.status)).map(a => ({ title: a.jobTitle, profileId: a.profileId, kind: 'sent', at: a.appliedAt || a.updatedAt }));
+// The site's own icon, or a grey monogram. Never a coloured tile.
+function favicon(url, company, cls = '') {
+  const box = h('span', { class: 'fav ' + cls, 'aria-hidden': 'true', text: (String(company || '?').trim()[0] || '?').toUpperCase() });
+  if (url && /^(https?:|data:image)/.test(url)) { const im = h('img', { src: url, alt: '' }); im.onload = () => { box.textContent = ''; box.append(im); }; }
+  return box;
+}
 
+// Toast: top of the panel, never over the button. 10 s with Undo, and it waits while you hover it.
 let toastTimer;
 function toast(text, undo) {
   const t = $('toast');
   t.replaceChildren(h('span', { text }), undo ? h('button', { type: 'button', text: 'Undo', onclick: async () => { t.classList.remove('show'); await undo(); toast('Undone'); } }) : null);
-  t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 1800);
+  t.classList.add('show'); say(text);
+  const arm = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 10000 : 2500); };
+  t.onmouseenter = () => clearTimeout(toastTimer); t.onmouseleave = arm; arm();
 }
-async function copy(value, el, label) {
-  try { await navigator.clipboard.writeText(String(value)); }
-  catch { toast(`Couldn't copy ${label || 'that'}`); return; }
-  say(`Copied ${label || ''}`.trim());
-  if (el) { el.classList.add('copied'); const act = el.querySelector('.act'); const before = act?.textContent; if (act) act.textContent = 'Copied'; setTimeout(() => { el.classList.remove('copied'); if (act) act.textContent = before; }, 1200); }
-  else toast('Copied');
-}
-// A ⋯ menu: one at a time, closes on Escape, outside click or after choosing.
-let openMenu = null;
-function moreMenu(label, items) {
-  const wrap = h('div', { class: 'more' }), btn = h('button', { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': label, text: '⋯' });
-  const close = () => { wrap.querySelector('.menu')?.remove(); btn.setAttribute('aria-expanded', 'false'); if (openMenu === close) openMenu = null; };
-  btn.onclick = e => {
-    e.stopPropagation(); if (btn.getAttribute('aria-expanded') === 'true') return close();
-    openMenu?.(); openMenu = close;
-    const menu = h('div', { class: 'menu', role: 'menu' }, ...items.filter(Boolean).map(([text, run]) => h('button', { type: 'button', role: 'menuitem', text, onclick: ev => { ev.stopPropagation(); close(); run(); } })));
-    menu.addEventListener('keydown', ev => {
-      const list = [...menu.querySelectorAll('button')], i = list.indexOf(document.activeElement);
-      if (ev.key === 'Escape') { close(); btn.focus(); }
-      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); list[(i + (ev.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); }
-    });
-    put(wrap, menu); btn.setAttribute('aria-expanded', 'true'); menu.querySelector('button')?.focus();
-  };
-  put(wrap, btn); return wrap;
-}
-document.addEventListener('click', () => openMenu?.());
-
-// ── storage writes (every change can be undone) ──
-async function writeApps(change, message) {
-  const { applications = [] } = await chrome.storage.local.get('applications');
-  const next = change(applications);
-  await chrome.storage.local.set({ applications: next });
-  if (message) toast(message, () => chrome.storage.local.set({ applications }));
+async function copy(value, label, row) {
+  try { await navigator.clipboard.writeText(String(value)); } catch { toast(`Couldn't copy ${label || 'that'}`); return; }
+  toast(`Copied ${label || ''}`.trim());
+  if (row) { row.classList.add('copied'); const a = row.querySelector('.act'); const before = a?.textContent; if (a) a.textContent = 'Copied'; setTimeout(() => { row.classList.remove('copied'); if (a) a.textContent = before; }, 1400); }
 }
 async function openLibrary(hash) {
   const base = chrome.runtime.getURL('you.html'), url = base + (hash ? '#' + hash : '');
@@ -83,204 +72,279 @@ async function openLibrary(hash) {
   else await chrome.tabs.create({ url });
 }
 async function focusTab(tabId, windowId) { await chrome.tabs.update(tabId, { active: true }).catch(() => {}); if (windowId) await chrome.windows.update(windowId, { focused: true }).catch(() => {}); }
-async function openUrl(url) {
-  if (!url) return;
-  const all = await chrome.tabs.query({}).catch(() => []), strip = u => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '');
-  const found = all.find(t => strip(t.url).startsWith(strip(url)));
-  if (found) return focusTab(found.id, found.windowId);
-  await chrome.tabs.create({ url });
+
+// ── render ──
+function render() {
+  const web = /^https?:/.test(tab?.url || '');
+  renderBar(web);
+  if (ui.search) { $('home').hidden = true; $('find').hidden = false; $('foot').hidden = true; renderFind(); return; }
+  $('home').hidden = false; $('find').hidden = true;
+  if (!loaded) { renderSkeleton(); return; }
+  if (!web || !status) renderIdle(web); else renderFill();
+  renderOthers(); renderFollowUps();
 }
 
-// ── Now: the active tab's application ──
-function renderNow() {
-  const box = $('now-body'), web = /^https?:/.test(tab?.url || '');
-  if (!web || !status) {
-    box.replaceChildren(h('div', { class: 'quietline' }, h('span', { class: 'dot off' }), h('span', { text: web ? 'No application on this page' : 'Open a job application to fill it' }),
-      web ? h('button', { type: 'button', class: 'link', text: 'Fill anyway', onclick: fillPage }) : null));
-    return;
-  }
-  const s = status, company = s.company || hostName(tab.url), items = s.items || [], filled = s.filled || 0;
-  const card = h('div', { class: 'grp now' });
-  put(card, h('div', { class: 'head' }, coTile(company, true),
-    h('div', { class: 't' }, h('b', { text: company, title: company }), h('span', { text: [s.jobTitle, s.platform && s.platform !== 'Standard form' ? s.platform : ''].filter(Boolean).join(' · ') || hostName(tab.url) })),
-    moreMenu('More actions for this page', [
-      s.kind !== 'offer' ? ['Fill again', fillPage] : null,
-      s.resume ? ['Attach résumé again', async () => { const r = await send(tab.id, { type: 'applykit:reattach' }); toast(r?.ok ? 'Attaching again…' : 'No résumé file is selected'); }] : null,
-      ['Open in Library', () => openLibrary('applications')]
-    ])));
-  if (s.step && s.step.total > 1) put(card, h('div', { class: 'stepbar', role: 'img', 'aria-label': `Step ${s.step.index + 1} of ${s.step.total}${s.step.name ? ', ' + s.step.name : ''}` },
-    h('div', { class: 'bars' }, ...Array.from({ length: s.step.total }, (_, i) => h('i', { class: i < s.step.index ? 'd' : i === s.step.index ? 'n' : '' }))),
-    h('span', { text: `Step ${s.step.index + 1} of ${s.step.total}${s.step.name ? ' · ' + s.step.name : ''}` })));
-
-  if (s.kind === 'offer') {
-    put(card, h('div', { class: 'state' }, h('span', { class: 'dot' }), h('b', { text: 'Ready to fill' }), h('span', { class: 'muted', text: '· as ' + role(s.profile || profile()) })),
-      h('button', { type: 'button', class: 'btn wide', text: 'Fill this page', onclick: fillPage }));
-  } else if (s.kind === 'paused') {
-    put(card, h('div', { class: 'state' }, h('span', { class: 'dot off' }), h('span', { class: 'muted', text: 'Paused on this site' })),
-      h('button', { type: 'button', class: 'btn wide tinted', text: 'Resume', onclick: resumeSite }));
-  } else if (s.kind === 'filling') {
-    const total = s.total || 0, done = s.done || 0;
-    put(card, h('div', { class: 'state' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), h('b', { text: s.phase || 'Filling…' })),
-      total ? h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(done) }, h('i', { style: `width:${Math.round(100 * done / total)}%` })) : null);
-  } else if (s.kind === 'submitted' || s.kind === 'saved' || s.kind === 'learn') {
-    put(card, h('div', { class: 'state' }, okmark(), h('b', { text: `Sent to ${company}` })),
-      h('div', { class: 'muted', text: 'Saved to your pipeline as Applied today.' }),
-      h('button', { type: 'button', class: 'btn wide quiet', text: 'View in Pipeline', onclick: () => openLibrary('applications') }));
-  } else if (items.length) {
-    const needs = items.filter(i => i.level === 'needs').length, checks = items.length - needs;
-    put(card, h('div', { class: 'state' }, h('span', { class: needs ? 'dot needs' : 'dot check' }),
-      h('b', { text: [needs ? `${needs} need${needs === 1 ? 's' : ''} you` : '', checks ? `${checks} to check` : ''].filter(Boolean).join(' · ') }), h('span', { class: 'muted', text: `· ${filled} filled` })));
-    put(card, h('div', { class: 'items' }, ...items.slice(0, 5).map(item => h('button', { type: 'button', class: 'item', title: item.label, 'aria-label': `${item.level === 'needs' ? 'Needs you' : 'Check'}: ${item.label}. Show on the page.`, onclick: () => focusItem(item.id) },
-      h('span', { class: item.level === 'needs' ? 'dot needs' : 'dot check' }), h('span', { class: 'q', text: item.label }), item.level !== 'needs' && item.value ? h('small', { text: item.value }) : null, h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }))),
-      items.length > 5 ? h('button', { type: 'button', class: 'item', onclick: () => send(tab.id, { type: 'applykit:open-review' }) }, h('span', { class: 'q', style: 'color:var(--accent)', text: `Review all ${items.length}` })) : null));
-  } else if (s.kind === 'best-effort') {
-    put(card, h('div', { class: 'state' }, h('span', { class: 'dot off' }), h('b', { text: 'Filled what it could' }), h('span', { class: 'muted', text: `· ${filled} filled` })),
-      h('div', { class: 'muted', text: 'This page isn\'t a known application form. Check it before sending.' }));
-  } else {
-    put(card, h('div', { class: 'state' }, okmark(), h('b', { text: s.primary?.final ? 'Ready to send' : s.primary ? 'Ready' : 'Looks complete' }), h('span', { class: 'muted', text: `· ${filled} filled` })));
-    if (s.primary?.final) put(card, sendSummary(s.summary, company), holdButton(s.primary));
-    else if (s.primary) put(card, h('button', { type: 'button', class: 'btn wide', text: s.primary.label, onclick: press }));
-    else put(card, h('div', { class: 'muted', text: 'Submit on the page when you\'re ready.' }));
-  }
-  put(card, settingsRows(s));
-  box.replaceChildren(card);
+// The bar: where you are, in one line, and two icons.
+function renderBar(web) {
+  const s = status, company = s?.company || (web ? P.host(tab.url) : '');
+  const icon = (label, paths, onclick, pressed) => h('button', { type: 'button', class: 'icon', 'aria-label': label, title: label, 'aria-expanded': pressed === undefined ? null : String(pressed), onclick }, svg('0 0 16 16', paths));
+  const searchBtn = icon('Search details and answers', ['M7 11.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9z', 'M10.4 10.4l3.2 3.2'], () => { ui.search = true; ui.menu = false; render(); setTimeout(() => $('q').focus(), 0); });
+  const moreBtn = icon('More', ['M3.5 8h.01M8 8h.01M12.5 8h.01'], e => { e.stopPropagation(); ui.menu = !ui.menu; render(); }, ui.menu);
+  let bar;
+  if (ui.search) bar = h('div', { class: 'bar searching' }, $('q-wrap'), h('button', { type: 'button', class: 'link', text: 'Cancel', onclick: closeSearch }));
+  else if (s && web) bar = h('div', { class: 'bar' }, favicon(tab.favIconUrl, company), h('div', { class: 'where' }, h('b', { text: company, title: company }),
+    h('span', { text: [s.jobTitle, s.platform && s.platform !== 'Standard form' ? s.platform : ''].filter(Boolean).join(' · ') || P.host(tab.url), title: s.jobTitle || '' })), searchBtn, moreBtn);
+  else bar = h('div', { class: 'bar' }, h('div', { class: 'where' }, h('b', { text: 'ApplyKit' })), searchBtn, moreBtn);
+  const parts = [bar];
+  if (!ui.search && s?.step && s.step.total > 1) parts.push(h('div', { class: 'steps' }, h('div', { class: 'track', role: 'progressbar', 'aria-label': 'Application steps', 'aria-valuemin': '1', 'aria-valuemax': String(s.step.total), 'aria-valuenow': String(s.step.index + 1) },
+    h('i', { style: `width:${Math.round(100 * (s.step.index + 1) / s.step.total)}%` })), h('span', { text: `Step ${s.step.index + 1} of ${s.step.total}${s.step.name ? ' · ' + s.step.name : ''}` })));
+  if (ui.menu && !ui.search) parts.push(menu(s));
+  $('top').replaceChildren(...parts);
 }
-// The two settings people change while applying: which résumé, and whether this platform fills by itself.
-function settingsRows(s) {
-  // The version this page fills with (chosen per job; see profile-match.js), and why. Changing it affects this job only.
-  const p = data.profiles.find(x => x.id === s.profile?.id) || profile(); if (!p) return null;
-  const rows = h('div', { class: 'settings' });
-  const pick = h('select', { id: 'sp-resume', 'aria-label': 'Résumé for this job', onchange: e => choose(data.profiles.find(x => x.id === e.target.value)) },
-    ...data.profiles.map(q => { const o = h('option', { value: q.id, text: role(q) + (q.id === data.selectedProfile ? ' (default)' : '') }); o.selected = q.id === p.id; return o; }));
-  const why = s.choice?.detail || '', mark = { match: '✦ ', learned: '✦ ', 'same-job': '↺ ', picked: '' }[s.choice?.reason] ?? '';
-  put(rows, h('label', { class: 'setting', for: 'sp-resume' }, h('span', { class: 't' }, h('b', { text: 'Résumé' }),
-    why ? h('small', { class: s.choice?.reason === 'match' || s.choice?.reason === 'learned' ? 'why best' : 'why', text: mark + why }) : null, s.resume ? h('small', { text: s.resume }) : null), pick));
-  const trust = s.trust;
-  if (trust?.key) {
-    const sw = h('input', { type: 'checkbox', class: 'sw', id: 'sp-auto', role: 'switch' }); sw.checked = Boolean(trust.auto);
-    sw.onchange = async () => { try { await ApplyKitClient.request({ type: 'application:fill-trust', key: trust.key, auto: sw.checked }); toast(sw.checked ? 'Fills automatically here' : 'Asks first here'); } catch (e) { toast(e.message); sw.checked = !sw.checked; } };
-    put(rows, h('label', { class: 'setting', for: 'sp-auto' }, h('span', { class: 't' }, h('b', { text: 'Fill automatically' }), h('small', { text: trust.platform && trust.platform !== 'Standard form' ? `on ${trust.platform} forms` : `on ${trust.key}` })), sw));
-  }
-  return rows;
-}
-function sendSummary(m, company) {
-  if (!m) return null;
-  return h('div', { class: 'send' }, h('b', { text: `Send to ${m.company || company}?` }),
-    ...(m.rows || []).map(([k, v]) => h('div', { class: 'kv' }, h('span', { text: k }), h('em', { text: v, title: v }))), m.warn ? h('p', { class: 'warn', text: m.warn }) : null);
-}
-// Hold to Submit (R-SUB-2): one second with the pointer, or two presses from the keyboard / VoiceOver. It asks the page
-// to press the employer's own button; nothing is sent from the panel itself.
-function holdButton(p) {
-  const verb = p.verb || 'Submit';
-  const b = h('button', { type: 'button', class: 'btn wide hold', 'aria-label': `${verb} this application. Hold for one second, or press twice.` }, h('span', { class: 'fillbar', 'aria-hidden': 'true' }), h('span', { class: 'hl', text: 'Hold to ' + verb }));
-  let t = 0, c = 0;
-  const label = x => { b.querySelector('.hl').textContent = x; };
-  const fire = () => { clearTimeout(t); b.classList.remove('holding', 'confirm'); b.classList.add('sent'); label(verb === 'Submit' ? 'Submitting…' : verb + 'ing…'); press(); };
-  b.addEventListener('pointerdown', e => { if (e.button !== 0 || b.classList.contains('sent')) return; e.preventDefault(); b.classList.add('holding'); label('Keep holding…'); t = setTimeout(fire, 1000); });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { if (!b.classList.contains('holding')) return; clearTimeout(t); b.classList.remove('holding'); label('Hold to ' + verb); });
-  b.addEventListener('click', e => {
-    if (e.detail !== 0 || b.classList.contains('sent')) return;
-    if (b.classList.contains('confirm')) { clearTimeout(c); fire(); return; }
-    b.classList.add('confirm'); label(`Press again to ${verb}`); say(`Press again to ${verb}`);
-    c = setTimeout(() => { b.classList.remove('confirm'); label('Hold to ' + verb); }, 4000);
+function menu(s) {
+  const item = (text, run) => h('button', { type: 'button', role: 'menuitem', text, onclick: () => { ui.menu = false; render(); run(); } });
+  const m = h('div', { class: 'menu', role: 'menu' },
+    s && s.kind !== 'offer' ? item('Fill again', fillPage) : null,
+    s?.resume ? item('Attach résumé again', async () => { const r = await send(tab.id, { type: 'applykit:reattach' }); toast(r?.ok ? 'Attaching the résumé again' : 'No résumé file is selected'); }) : null,
+    item('Résumés', () => openLibrary('resumes')), item('History', () => openLibrary('history')), item('Settings', () => openLibrary('settings')));
+  setTimeout(() => m.querySelector('button')?.focus(), 0);
+  m.addEventListener('keydown', e => {
+    const list = [...m.querySelectorAll('button')], i = list.indexOf(document.activeElement);
+    if (e.key === 'Escape') { ui.menu = false; render(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); }
   });
-  return b;
+  return m;
 }
-async function press() { if (!tab?.id) return; const r = await send(tab.id, { type: 'applykit:press-primary' }); if (!r?.ok) toast('Finish what needs you first'); setTimeout(refresh, 700); }
-async function fillPage() { if (!tab?.id) return; const r = await send(tab.id, { type: 'applykit:auto-fill' }); toast(r?.ok ? 'Filling…' : 'Reload the page once, then try again'); setTimeout(refresh, 600); }
+document.addEventListener('click', e => { if (ui.menu && !e.target.closest?.('.menu')) { ui.menu = false; render(); } });
+
+function renderSkeleton() {
+  $('page').replaceChildren(h('div', { class: 'skeleton', 'aria-hidden': 'true' }, h('i', { class: 'sk-thumb' }), h('i', { class: 'sk-line w60' }), h('i', { class: 'sk-line w40' }), h('i', { class: 'sk-block' })));
+  $('foot').hidden = true;
+}
+
+// No application here: one sentence, your résumés, and Copy.
+function renderIdle(web) {
+  const rows = [].map(p => {
+    const r = F.readiness(p, Boolean(fileOf(p)));
+    return h('button', { type: 'button', class: 'row', onclick: () => openLibrary('resume/' + encodeURIComponent(p.id)) }, T.img(fileOf(p) ? fileIdOf(p) : '', 'xs'),
+      h('span', { class: 't' }, h('b', { text: name(p) }), h('span', { text: [p.id === data.selectedProfile ? 'Default' : '', r.missing.length ? 'Missing ' + r.missing.slice(0, 2).join(', ').toLowerCase() + (r.missing.length > 2 ? '…' : '') : 'Complete'].filter(Boolean).join(' · ') })),
+      h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
+  });
+  $('page').replaceChildren(
+    h('p', { class: 'lead' }, web ? 'This page isn\'t an application form.' : 'No web page is open.', ' ', web && data.profiles.length ? h('button', { type: 'button', class: 'link inline', text: 'Fill it anyway', onclick: fillPage }) : null),
+    data.profiles.length ? null
+      : h('section', {}, h('p', { class: 'lead', text: 'Add a résumé and ApplyKit fills application forms for you.' }), h('button', { type: 'button', class: 'btn', text: 'Add a résumé', onclick: () => openLibrary('resumes/add') })),
+    quickCopy());
+  $('foot').hidden = true;
+}
+function quickCopy() {
+  const p = defaultProfile(); if (!p) return null;
+  const strip = u => String(u).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const list = [[p.email, 'Email'], [p.phone, 'Phone'], [p.linkedin && strip(p.linkedin), 'LinkedIn', p.linkedin], [p.github && strip(p.github), 'GitHub', p.github], [p.portfolio && strip(p.portfolio), 'Website', p.portfolio]].filter(([v]) => v);
+  if (!list.length) return null;
+  return h('section', {}, h('h2', { class: 'sh', text: 'Copy' }), h('div', { class: 'group' }, ...list.map(([shown, label, full]) => {
+    const row = h('button', { type: 'button', class: 'row kv', 'aria-label': 'Copy ' + label }, h('span', { class: 'k', text: label }), h('span', { class: 'v', text: shown, title: full || shown }), h('span', { class: 'act', text: 'Copy' }));
+    row.onclick = () => copy(full || shown, label, row); return row;
+  })));
+}
+
+// This tab is an application.
+function renderFill() {
+  const s = status, current = data.profiles.find(p => p.id === s.profile?.id) || defaultProfile();
+  const L = F.ledger(s), parts = [];
+  if (s.kind === 'offer') parts.push(h('p', { class: 'lead', text: 'Not filled yet. Press Fill in the dock at the bottom of the page and watch each field fill here.' }));
+  else if (s.kind === 'paused') parts.push(h('p', { class: 'lead', text: 'Paused on this site. Resume from the dock on the page.' }));
+  else parts.push(summary(s, L), progressList(L));
+  if (s.kind === 'best-effort') parts.push(h('p', { class: 'note warn', text: 'This page isn\'t a known application form. Check every field before you submit.' }));
+  $('page').replaceChildren(...parts.filter(Boolean));
+  $('foot').hidden = true;
+}
+
+// The résumé you're sending: real page, chosen name, file, one factual line.
+function resumeBlock(s, current) {
+  const showing = s.kind === 'offer' ? data.profiles.find(p => p.id === ui.pick) || current : current;
+  const fit = F.fit(showing, data.profiles, s.jobTitle, history()), file = fileOf(showing);
+  const fileName = file?.name || (showing.id === current.id ? s.resume : '') || '';
+  return h('section', { 'aria-label': 'Résumé' }, h('h2', { class: 'sh', text: s.kind === 'offer' ? 'Résumé to fill with' : 'Résumé' }),
+    h('div', { class: 'group resume' }, h('div', { class: 'rrow' }, T.img(file ? fileIdOf(showing) : '', 'md', `First page of ${fileName}`),
+      h('div', { class: 'rt' }, h('b', { class: 'rname', text: name(showing) }), h('span', { class: 'rfile', text: fileName ? middle(fileName) : 'No file attached', title: fileName }),
+        fit.summary ? h('span', { class: 'rfit' + (fit.level === 'best' ? ' best' : '') }, fit.level === 'best' ? '✦ ' : '', fit.summary) : null,
+        h('span', { class: 'ractions' },
+          data.profiles.length > 1 ? h('button', { type: 'button', class: 'link', 'aria-expanded': String(ui.change), text: ui.change ? 'Done' : 'Change…', onclick: () => { ui.change = !ui.change; ui.preview = ''; render(); } }) : null,
+          fit.reasons.length ? h('button', { type: 'button', class: 'link', 'aria-expanded': String(ui.why), text: ui.why ? 'Hide reasons' : 'Why', onclick: () => { ui.why = !ui.why; render(); } }) : null))),
+      ui.why ? h('ul', { class: 'reasons' }, ...fit.reasons.map(r => h('li', { class: r.ok === true ? 'ok' : r.ok === false ? 'no' : 'meh', text: r.text }))) : null,
+      ui.change ? changeList(s, current, showing) : null,
+      ui.preview && s.kind !== 'offer' ? switchTable(s, current, data.profiles.find(p => p.id === ui.preview)) : null));
+}
+// Your résumés in your own order. ✦ marks the recommended one; nothing moves.
+function changeList(s, current, showing) {
+  const ranked = Match.rank(data.profiles, s.jobTitle || '', history()), top = ranked[0] && (!ranked[1] || ranked[0].score - ranked[1].score >= 1) && ranked[0].score >= 2 ? ranked[0].profile.id : '';
+  return h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Résumé for this job' }, ...data.profiles.map(p => {
+    const on = p.id === showing.id, notes = [p.id === top ? '✦ Recommended' : '', p.id === current.id && s.kind !== 'offer' ? 'Filling now' : '', s.choice?.reason === 'same-job' && p.id === current.id ? 'Used for this job before' : ''].filter(Boolean);
+    return h('button', { type: 'button', class: 'row choice' + (on ? ' on' : '') + (ui.preview === p.id ? ' previewing' : ''), role: 'radio', 'aria-checked': String(on), onclick: () => choose(p, current) },
+      h('span', { class: 'radio', 'aria-hidden': 'true' }), T.img(fileOf(p) ? fileIdOf(p) : '', 'xs'),
+      h('span', { class: 't' }, h('b', { text: name(p) }), h('span', { text: notes.join(' · ') || middle(fileOf(p)?.name || 'No file attached', 30) })));
+  }));
+}
+function choose(p, current) {
+  if (status?.kind === 'offer') { ui.pick = p.id === current.id ? '' : p.id; ui.change = false; render(); return; }
+  if (p.id === current.id) { ui.preview = ''; ui.change = false; render(); return; }
+  ui.preview = p.id; render();
+}
+// Before anything on the page changes: exactly what changes, before → after.
+function switchTable(s, a, b) {
+  if (!b) return null;
+  const changes = F.impact(s.answers, a, b), typed = (s.answers || []).filter(x => /typed by you/i.test(x.source || '')).length;
+  const fa = fileOf(a)?.name || s.resume || 'No file', fb = fileOf(b)?.name || 'No file';
+  const rows = [...changes.map(c => [c.label, c.from, c.to]), ...(fa !== fb ? [['Résumé file', fa, fb]] : [])];
+  return h('div', { class: 'switch', role: 'group', 'aria-label': `Switch to ${name(b)}?` }, h('b', { text: `Switch to ${name(b)}?` }),
+    rows.length ? h('div', { class: 'table' }, ...rows.map(([k, from, to]) => h('div', { class: 'tr' }, h('span', { class: 'k', text: k }), h('span', { class: 'from', text: middle(from, 40), title: from }), h('span', { class: 'arrow', 'aria-label': 'becomes', text: '→' }), h('span', { class: 'to', text: middle(to, 40), title: to }))))
+      : h('p', { class: 'note', text: 'Nothing on this page changes.' }),
+    typed ? h('p', { class: 'note', text: `Your ${plural(typed, 'typed answer')} ${typed === 1 ? 'stays' : 'stay'}.` }) : null,
+    h('div', { class: 'two' }, h('button', { type: 'button', class: 'btn secondary', text: 'Cancel', onclick: () => { ui.preview = ''; render(); } }), h('button', { type: 'button', class: 'btn', text: 'Switch', onclick: () => applySwitch(b) })));
+}
+async function applySwitch(q, quiet) {
+  if (!tab?.id) return false;
+  const before = status?.profile?.id;
+  const r = await send(tab.id, { type: 'applykit:use-profile', profileId: q.id });
+  ui.preview = ''; ui.change = false; ui.pick = '';
+  if (!r?.ok) { toast('Reload the page once, then try again'); return false; }
+  const prev = data.profiles.find(p => p.id === before);
+  if (!quiet) toast(`Switched to ${name(q)}`, prev ? () => send(tab.id, { type: 'applykit:use-profile', profileId: prev.id }) : null);
+  setTimeout(refresh, 400); return true;
+}
+
+// One line, the same numbers as the button.
+function summary(s, L) {
+  if (s.kind === 'filling') {
+    const t = s.total || 0, d = s.done || 0;
+    return h('div', { class: 'sum', role: 'status' }, h('p', {}, h('b', { text: s.phase || 'Filling' }), t ? ` · ${d} of ${t}` : ''), h('div', { class: 'meter' }, h('i', { class: 'f' + (t ? '' : ' indet'), style: `width:${t ? Math.round(100 * d / t) : 30}%` })));
+  }
+  if (['submitted', 'saved', 'learn'].includes(s.kind)) return h('div', { class: 'sum', role: 'status' }, h('p', {}, h('span', { class: 'sent', 'aria-hidden': 'true', text: '✓' }), h('b', { text: `Submitted to ${s.company || 'the employer'}` }), ' · saved to History'));
+  const { filled, needs, check } = L.counts, total = Math.max(1, filled + needs + check);
+  return h('div', { class: 'sum', role: 'status' },
+    h('p', {}, h('b', { text: `${filled} filled` }), needs ? h('span', { class: 'needs', text: ` · ${needs} need${needs === 1 ? 's' : ''} you` }) : null, check ? ` · ${check} to check` : ''),
+    h('div', { class: 'meter', 'aria-hidden': 'true' }, h('i', { class: 'f', style: `width:${100 * filled / total}%` }), h('i', { class: 'c', style: `width:${100 * check / total}%` }), h('i', { class: 'n', style: `width:${100 * needs / total}%` })));
+}
+// Every field on this step: what's left for you first, then each filled value and where it came from. A row shows the field on the page.
+function progressList(L) {
+  const icon = kind => h('span', { class: 'pi ' + kind, 'aria-hidden': 'true' }, kind === 'ok' || kind === 'you' ? svg('0 0 16 16', ['M3.5 8.5l3 3L12.5 5']) : null);
+  const rows = [
+    ...L.needs.map(r => h('button', { type: 'button', class: 'row prow', title: 'Show on the page', onclick: () => r.review ? send(tab.id, { type: 'applykit:focus-review', index: r.index }) : focusItem(r.id) },
+      icon('needs'), h('span', { class: 'k', text: r.label }), h('span', { class: 'v needs', text: 'Left for you' }))),
+    ...L.check.map(r => h('button', { type: 'button', class: 'row prow', title: r.why || 'Show on the page', onclick: () => focusItem(r.id) },
+      icon('check'), h('span', { class: 'k', text: r.label }), h('span', { class: 'v check', text: r.value }))),
+    ...L.groups.flatMap(g => g.rows.map(r => h('button', { type: 'button', class: 'row prow', title: r.source, onclick: () => send(tab.id, { type: 'applykit:focus-answer', index: r.index }) },
+      icon(r.chip?.kind === 'you' ? 'you' : 'ok'), h('span', { class: 'k', text: r.label }), h('span', { class: 'v2' }, h('span', { class: 'val', text: r.value, title: r.value }), h('small', { text: r.source.replace(/^From /, 'from ') })))))];
+  if (!rows.length) return null;
+  return h('section', { 'aria-label': 'Every field on this step' }, h('h2', { class: 'sh', text: 'Every field' }), h('div', { class: 'group' }, ...rows));
+}
+function attention(L) {
+  const out = [];
+  if (L.needs.length) out.push(h('section', {}, h('h2', { class: 'sh', text: 'Needs you' }), h('div', { class: 'group' },
+    ...L.needs.map(r => h('button', { type: 'button', class: 'row', title: 'Show on the page', onclick: () => r.review ? send(tab.id, { type: 'applykit:focus-review', index: r.index }) : focusItem(r.id) },
+      h('span', { class: 'dot needs', 'aria-hidden': 'true' }), h('span', { class: 'k', text: r.label }), h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }))))));
+  if (L.check.length) out.push(h('section', {}, h('h2', { class: 'sh', text: 'Check' }), h('div', { class: 'group' },
+    ...L.check.map(r => h('button', { type: 'button', class: 'row', title: r.why || 'Show on the page', onclick: () => focusItem(r.id) },
+      h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'k', text: r.label }), h('span', { class: 'v', text: r.value }), h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }))))));
+  return out.length ? h('div', { class: 'stackv' }, ...out) : null;
+}
+function allFields(s, L) {
+  const n = L.groups.reduce((a, g) => a + g.rows.length, 0); if (!n) return null;
+  const head = h('button', { type: 'button', class: 'row disclose', 'aria-expanded': String(ui.all), onclick: () => { ui.all = !ui.all; render(); } }, h('span', { class: 'k', text: `All ${plural(n, 'filled field')}` }), h('span', { class: 'chev', 'aria-hidden': 'true', text: ui.all ? '⌄' : '›' }));
+  if (!ui.all) return h('div', { class: 'group' }, head);
+  const rows = L.groups.flatMap(g => g.rows.map(r => h('div', { class: 'row field' },
+    h('button', { type: 'button', class: 'k as-link', text: r.label, title: 'Show on the page', onclick: () => send(tab.id, { type: 'applykit:focus-answer', index: r.index }) }),
+    h('span', { class: 'v2' }, h('span', { class: 'val', text: r.value, title: r.value }), h('small', { text: r.source.replace(/^From /, 'from ') })),
+    r.chip.kind === 'you' && r.rememberable ? h('button', { type: 'button', class: 'link', text: 'Remember', onclick: () => remember(r) }) : null)));
+  return h('div', { class: 'group' }, head, ...rows);
+}
+async function remember(r) { const res = await send(tab.id, { type: 'applykit:remember-answer', index: r.index }); toast(res?.ok ? `Saved “${r.label}” for next time` : 'Couldn\'t save that answer'); }
+function trustRow(s) {
+  const trust = s.trust; if (!trust?.key) return null;
+  const sw = h('input', { type: 'checkbox', class: 'sw', id: 'sp-auto', role: 'switch' }); sw.checked = Boolean(trust.auto);
+  sw.onchange = async () => { try { await ApplyKitClient.request({ type: 'application:fill-trust', key: trust.key, auto: sw.checked }); toast(sw.checked ? 'Fills automatically here' : 'Asks before filling here'); } catch (e) { toast(e.message); sw.checked = !sw.checked; } };
+  return h('label', { class: 'group row', for: 'sp-auto' }, h('span', { class: 'k' }, `Fill ${trust.platform && trust.platform !== 'Standard form' ? trust.platform + ' forms' : trust.key} automatically`), sw);
+}
+
+// ── footer: one button, always the next step ──
+function renderFoot(s, current, L) {
+  const foot = $('foot'); foot.hidden = false;
+  if (ui.confirm && s.primary?.final) { foot.replaceChildren(confirmSheet(s)); return; }
+  const btn = (text, onclick, cls = '') => h('button', { type: 'button', class: 'btn big ' + cls, text, onclick });
+  const pick = data.profiles.find(p => p.id === ui.pick);
+  const items = L.needs.length + L.check.length;
+  let main;
+  if (s.kind === 'offer') main = btn(`Fill with ${name(pick || current)}`, async () => { if (pick && !(await applySwitch(pick, true))) return; fillPage(); });
+  else if (s.kind === 'paused') main = btn('Resume on this site', resumeSite);
+  else if (s.kind === 'filling') main = h('button', { type: 'button', class: 'btn big', disabled: true, text: 'Filling…' });
+  else if (['submitted', 'saved', 'learn'].includes(s.kind)) main = btn('Open History', () => openLibrary('history'), 'secondary');
+  else if (s.kind === 'review' && items) main = btn(`Review ${plural(items, 'item')}`, () => send(tab.id, { type: 'applykit:open-review' }));
+  else if (s.primary?.final) main = btn('Review before you submit', () => { ui.confirm = true; render(); });
+  else if (s.primary) main = h('button', { type: 'button', class: 'btn big', onclick: press }, s.primary.label || 'Continue', h('kbd', { text: '⌘↩' }));
+  else main = h('p', { class: 'note center', text: 'Every field is filled. Submit on the page when you\'re ready.' });
+  const again = ['offer', 'filling', 'submitted', 'saved', 'learn', 'paused'].includes(s.kind) ? null : h('button', { type: 'button', class: 'link small', text: 'Fill again · keeps your edits', onclick: fillPage });
+  foot.replaceChildren(...[main, again].filter(Boolean));
+}
+// What will be sent, then the employer's own button, in the employer's own words. It arms after a moment so a double-click
+// on "Review before you submit" can't fall through to submitting.
+function confirmSheet(s) {
+  const m = s.summary || {}, to = m.company || s.company || 'the employer', words = s.primary?.label || 'Submit';
+  const go = h('button', { type: 'button', class: 'btn big', disabled: true, text: words, 'aria-label': `${words} to ${to}`, onclick: () => { ui.confirm = false; go.disabled = true; go.textContent = 'Submitting…'; press(); } });
+  setTimeout(() => { go.disabled = false; go.focus(); }, 600);
+  const sheet = h('div', { class: 'confirm', role: 'dialog', 'aria-label': `Submit to ${to}?` },
+    h('h2', { text: `Submit to ${to}?` }),
+    h('div', { class: 'group' }, ...(m.rows || []).map(([k, v]) => h('div', { class: 'row kv' }, h('span', { class: 'k', text: k }), h('span', { class: 'v', text: v, title: v })))),
+    m.warn ? h('p', { class: 'note warn', text: m.warn }) : null,
+    h('p', { class: 'note', text: `ApplyKit presses “${words}” on the page for you.` }), go,
+    h('button', { type: 'button', class: 'link small', text: 'Not yet', onclick: () => { ui.confirm = false; render(); } }));
+  sheet.addEventListener('keydown', e => { if (e.key === 'Escape') { ui.confirm = false; render(); } });
+  return sheet;
+}
+async function press() { if (!tab?.id) return; const r = await send(tab.id, { type: 'applykit:press-primary' }); if (!r?.ok) toast('Finish what needs you first'); setTimeout(refresh, 600); }
+async function fillPage() { if (!tab?.id) return; const r = await send(tab.id, { type: 'applykit:auto-fill' }); toast(r?.ok ? 'Filling' : 'Reload the page once, then try again'); setTimeout(refresh, 500); }
 async function focusItem(id) { const r = await send(tab.id, { type: 'applykit:focus-item', id }); if (!r?.ok) toast('That field is no longer on the page'); }
 async function resumeSite() {
-  const host = hostName(tab?.url); if (!host) return;
+  const host = P.host(tab?.url); if (!host) return;
   const { applicationPreferences = {} } = await chrome.storage.local.get('applicationPreferences'), next = JSON.parse(JSON.stringify(applicationPreferences));
   next.automatic = next.automatic || {}; next.automatic.disabledSites = (next.automatic.disabledSites || []).filter(x => x !== host && x !== 'www.' + host);
   await chrome.storage.local.set({ applicationPreferences: next });
   await send(tab.id, { type: 'applykit:auto-refresh' });
-  toast('Resumed on ' + host, () => chrome.storage.local.set({ applicationPreferences })); setTimeout(refresh, 600);
-}
-// This job only: the page switches (refilling what ApplyKit typed, keeping what you typed) and the matcher learns.
-async function choose(q) {
-  if (!q || !tab?.id || q.id === status?.profile?.id) return;
-  const r = await send(tab.id, { type: 'applykit:use-profile', profileId: q.id });
-  toast(r?.ok ? `Using ${role(q)} for this job` : 'Reload the page once, then try again');
-  setTimeout(refresh, 500);
+  toast('Resumed on ' + host, () => chrome.storage.local.set({ applicationPreferences })); setTimeout(refresh, 500);
 }
 
-// ── Up next ──
-const GLYPH_ANSWERS = ['M3 4.4A1.4 1.4 0 014.4 3h7.2A1.4 1.4 0 0113 4.4v5a1.4 1.4 0 01-1.4 1.4H7.2L4.4 13v-2.2A1.4 1.4 0 013 9.4z', 'M5.8 6.2h4.4M5.8 8h2.8'];
-function renderNext() {
-  const items = P.upNext({ tabs: otherTabs, apps: data.applications, pending: data.pendingAnswers });
-  $('next-h').replaceChildren('Up next', items.length ? h('span', { class: 'n', text: ' · ' + items.length }) : '');
-  const list = $('next-list');
-  if (!items.length) { list.replaceChildren(h('li', { class: 'calm' }, okmark(), h('span', { text: 'You\'re all caught up.' }))); return; }
-  list.replaceChildren(...items.slice(0, 8).map(item => {
-    const li = h('li', { class: 'row', 'data-key': item.key });
-    const lead = item.kind === 'answers' ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, svg('0 0 16 16', GLYPH_ANSWERS)) : coTile(item.company || item.title);
-    const sub = h('span', { class: item.kind === 'follow-up' ? 'due' : '', text: item.subtitle });
-    const leave = async run => { li.classList.add('leaving'); await new Promise(r => setTimeout(r, 180)); await run(); };
-    let primary, extra = [];
-    if (item.kind.startsWith('tab-')) primary = () => focusTab(item.tabId, item.windowId);
-    else if (item.kind === 'follow-up') {
-      primary = () => leave(() => writeApps(apps => P.markFollowedUp(apps, item.appId), `Followed up with ${item.title}`));
-      extra = [['Snooze 3 days', () => leave(() => writeApps(apps => P.snooze(apps, item.appId), `Snoozed ${item.title}`))], item.url ? ['Open posting', () => openUrl(item.url)] : null, ['Open in Library', () => openLibrary('application/' + encodeURIComponent(item.appId))]];
-    } else if (item.kind === 'stale') {
-      primary = () => item.url ? openUrl(item.url) : openLibrary('application/' + encodeURIComponent(item.appId));
-      extra = [['Remind me in 3 days', () => leave(() => writeApps(apps => P.snooze(apps, item.appId), `Snoozed ${item.title}`))], ['Discard', () => leave(() => writeApps(apps => P.discard(apps, item.appId), `Discarded ${item.title}`))]];
-    } else if (item.kind === 'answers') primary = () => openLibrary('answers');
-    const actionName = { Go: `Go to ${item.title}`, Done: `Done: followed up with ${item.title}`, Finish: `Finish the application to ${item.title}`, Open: `Open ${item.title}`, Review: 'Review answers to keep' }[item.primary] || item.primary;
-    put(li, lead, h('span', { class: 't' }, h('b', { text: item.title }), sub),
-      h('button', { type: 'button', class: 'btn tinted', text: item.primary, 'aria-label': actionName, onclick: primary }),
-      extra.filter(Boolean).length ? moreMenu(`More for ${item.title}`, extra) : null);
-    return li;
+// ── also open, and follow-ups ──
+function renderOthers() {
+  const rows = otherTabs.filter(t => t.status?.kind && t.status.kind !== 'offer' || t.status?.filled);
+  $('others').hidden = !rows.length;
+  $('others-list').replaceChildren(...rows.slice(0, 6).map(t => {
+    const s = t.status, needs = (s.items || []).filter(i => i.level === 'needs').length, company = s.company || P.host(t.url);
+    const state = ['submitted', 'saved', 'learn'].includes(s.kind) ? 'Submitted' : needs ? `${needs} need${needs === 1 ? 's' : ''} you` : s.kind === 'ready' ? 'Ready' : `${s.filled || 0} filled`;
+    return h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => focusTab(t.tabId, t.windowId) }, favicon(t.favIconUrl, company, 'sm'),
+      h('span', { class: 't' }, h('b', { text: company }), h('span', { text: s.jobTitle || '' })), h('span', { class: 'state' + (needs ? ' needs' : ''), text: state })));
   }));
 }
-
-// ── Pipeline glance ──
-function renderPipe() {
-  const c = P.counts(data.applications), goal = Math.max(1, Number(data.weeklyGoal) || 10);
-  const meter = h('div', { class: 'meter', role: 'group', 'aria-label': 'Applications by stage' }, ...P.STAGES.map(st => {
-    const n = c[st.id];
-    return h('button', { type: 'button', class: n ? '' : 'zero', 'data-stage': st.id, 'aria-label': `${n} ${st.label}. Open the board.`, onclick: () => openLibrary('applications/' + st.id) }, h('b', { text: String(n) }), h('span', { text: st.label }));
-  }));
-  const setGoal = n => chrome.storage.local.set({ weeklyGoal: Math.max(1, Math.min(50, n)) });
-  const pct = Math.min(100, Math.round(100 * c.week / goal));
-  const goalBox = h('div', { class: 'goal' },
-    h('div', { class: 'line' }, h('b', { text: `${c.week} of ${goal}` }), h('span', { class: 'muted', text: 'this week' }),
-      h('span', { class: 'step' }, h('button', { type: 'button', 'aria-label': 'Lower weekly goal', text: '−', onclick: () => setGoal(goal - 1) }), h('button', { type: 'button', 'aria-label': 'Raise weekly goal', text: '+', onclick: () => setGoal(goal + 1) }))),
-    h('div', { class: 'goalbar' + (c.week >= goal ? ' done' : ''), role: 'progressbar', 'aria-label': 'Weekly goal', 'aria-valuemin': '0', 'aria-valuemax': String(goal), 'aria-valuenow': String(c.week) }, h('i', { style: `width:${pct}%` })));
-  $('pipe-body').replaceChildren(h('div', { class: 'grp pipe' }, meter, goalBox));
+function renderFollowUps() {
+  const due = data.applications.filter(a => P.followUpDue(a)).length;
+  $('follow').hidden = !due;
+  $('follow').replaceChildren(h('button', { type: 'button', class: 'row', onclick: () => openLibrary('history') }, h('span', { class: 'k', text: `${plural(due, 'follow-up')} due` }), h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
 }
 
-// ── Quick copy ──
-function renderCopy() {
-  const p = profile(); $('copy').hidden = !p; if (!p) return;
-  const strip = u => String(u).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
-  const list = [[p.email, p.email, 'email'], [p.phone, p.phone, 'phone'], [p.linkedin, 'LinkedIn', 'LinkedIn URL'], [p.github, 'GitHub', 'GitHub URL'], [p.portfolio, strip(p.portfolio || ''), 'website'],
-    [p.summary, 'Bio', 'bio'], [[p.address, p.city, p.state, p.postalCode].filter(Boolean).join(', '), 'Address', 'address']].filter(([v]) => v);
-  $('chips').replaceChildren(...list.map(([value, text, name]) => {
-    const b = h('button', { type: 'button', class: 'chip', title: String(value).slice(0, 200), 'aria-label': 'Copy ' + name }, h('span', { text }), copyGlyph());
-    b.onclick = async () => { await copy(value, null, name); b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 1200); };
-    return b;
-  }));
-}
-
-// ── Find (R-FD-1/2) ──
+// ── search: copy a detail, an answer or a link ──
 let results = [], active = -1;
-function savedAnswers() {
-  const p = profile();
-  return [...(data.applicationPreferences?.answers || []), ...(p?.applicationPreferences?.answers || [])].filter(a => a && a.question && a.answer);
-}
+function savedAnswers() { const p = defaultProfile(); return [...(data.applicationPreferences?.answers || []), ...(p?.applicationPreferences?.answers || [])].filter(a => a && a.question && a.answer); }
+function closeSearch() { ui.search = false; $('q').value = ''; lastSig = ''; render(); }
 function renderFind() {
-  const q = $('q').value.trim(), searching = Boolean(q);
-  $('home').hidden = searching; $('find').hidden = !searching; $('q').setAttribute('aria-expanded', String(searching));
-  if (!searching) { $('q').removeAttribute('aria-activedescendant'); return; }
-  results = P.search(P.index({ profile: profile(), answers: savedAnswers(), apps: data.applications }), q);
+  const q = $('q').value.trim(), box = $('results');
+  $('q').setAttribute('aria-expanded', String(Boolean(q)));
+  if (!q) { box.replaceChildren(h('p', { class: 'note center', text: 'Type to find your email, a link, a saved answer or an application. Return copies it.' })); $('q').removeAttribute('aria-activedescendant'); return; }
+  results = P.search(P.index({ profile: defaultProfile(), answers: savedAnswers(), apps: data.applications }), q);
   active = results.length ? Math.min(Math.max(active, 0), results.length - 1) : -1;
-  const box = $('results');
-  if (!results.length) { box.replaceChildren(h('div', { class: 'noresult', text: `Nothing matches “${q}”` })); $('q').removeAttribute('aria-activedescendant'); return; }
+  if (!results.length) { box.replaceChildren(h('p', { class: 'note center', text: `Nothing matches “${q}”.` })); $('q').removeAttribute('aria-activedescendant'); return; }
   const groups = [...new Set(results.map(r => r.group))];
-  box.replaceChildren(...groups.map(g => h('div', { class: 'rg', role: 'group', 'aria-label': g }, h('h2', { class: 'sh', 'aria-hidden': 'true', text: g }),
-    h('div', { class: 'grp' }, ...results.map((r, i) => [r, i]).filter(([r]) => r.group === g).map(([r, i]) =>
-      h('div', { class: 'res', id: 'res-' + i, role: 'option', 'aria-selected': String(i === active), onclick: () => { active = i; choose_(i); }, onmousemove: () => { if (active !== i) { active = i; mark(); } } },
+  box.replaceChildren(...groups.map(g => h('section', { role: 'group', 'aria-label': g }, h('h2', { class: 'sh', 'aria-hidden': 'true', text: g }),
+    h('div', { class: 'group' }, ...results.map((r, i) => [r, i]).filter(([r]) => r.group === g).map(([r, i]) =>
+      h('div', { class: 'row res', id: 'res-' + i, role: 'option', 'aria-selected': String(i === active), onclick: () => { active = i; chooseResult(i); }, onmousemove: () => { if (active !== i) { active = i; mark(); } } },
         h('span', { class: 't' }, h('b', { text: r.label }), h('span', {}, ...highlight(r.value, q))), h('span', { class: 'act', text: r.open ? 'Open' : 'Copy' })))))));
   mark();
 }
@@ -299,53 +363,56 @@ function highlight(text, q) {
   }
   return out;
 }
-function choose_(i) {
+function chooseResult(i) {
   const r = results[i]; if (!r) return;
   if (r.open) openLibrary('application/' + encodeURIComponent(r.appId));
-  else copy(r.value, $('res-' + i), r.label);
+  else copy(r.value, r.label, $('res-' + i));
 }
 $('q').addEventListener('input', () => { active = 0; renderFind(); });
 $('q').addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if ($('q').value) { e.preventDefault(); $('q').value = ''; renderFind(); } else $('q').blur(); return; }
-  if (!results.length || $('find').hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeSearch(); return; }
+  if (!results.length) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length; mark(); }
-  if (e.key === 'Enter') { e.preventDefault(); choose_(active); }
+  if (e.key === 'Enter') { e.preventDefault(); chooseResult(active); }
 });
 document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-  if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); $('q').focus(); $('q').select(); }
+  if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); ui.search = true; render(); setTimeout(() => $('q').focus(), 0); }
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && status?.primary && !status.primary.final && !typing) { e.preventDefault(); press(); }
+  if (e.key === 'Escape' && !typing && (ui.change || ui.preview || ui.why)) { ui.change = false; ui.preview = ''; ui.why = false; render(); }
 });
 
 // ── data and refresh ──
+const KEYS = ['profiles', 'selectedProfile', 'applications', 'applicationPreferences', 'resumeSelections'];
 async function load() {
-  const got = await chrome.storage.local.get(['profiles', 'selectedProfile', 'applications', 'pendingAnswers', 'applicationPreferences', 'weeklyGoal']);
-  data = { profiles: got.profiles || [], selectedProfile: got.selectedProfile || '', applications: got.applications || [], pendingAnswers: got.pendingAnswers || [], applicationPreferences: got.applicationPreferences || {}, weeklyGoal: got.weeklyGoal || 10 };
+  const got = await chrome.storage.local.get(KEYS);
+  data = { profiles: got.profiles || [], selectedProfile: got.selectedProfile || '', applications: got.applications || [], applicationPreferences: got.applicationPreferences || {}, resumeSelections: got.resumeSelections || {} };
+  try { files = await ApplyKitClient.request({ type: 'resume:list' }); } catch { files = []; }
 }
 async function scanTabs() {
   const all = (await chrome.tabs.query({}).catch(() => [])).filter(t => /^https?:/.test(t.url || '') && t.id !== tab?.id).slice(0, 30);
-  otherTabs = (await Promise.all(all.map(async t => ({ tabId: t.id, windowId: t.windowId, url: t.url, title: t.title, status: await send(t.id, { type: 'applykit:auto-status' }) })))).filter(x => x.status && (x.status.kind || x.status.filled));
+  otherTabs = (await Promise.all(all.map(async t => ({ tabId: t.id, windowId: t.windowId, url: t.url, title: t.title, favIconUrl: t.favIconUrl, status: await send(t.id, { type: 'applykit:auto-status' }) })))).filter(x => x.status && (x.status.kind || x.status.filled));
 }
-let scanning = 0;
+let scanning = 0, lastKey = '', lastSig = '', dataVersion = 0;
 async function refresh() {
   [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
   status = tab?.id && /^https?:/.test(tab.url || '') ? await send(tab.id, { type: 'applykit:auto-status' }) : null;
   if (status && !status.kind && !status.filled && !status.profile) status = null;
-  // Tabs are scanned at most every 6 s; the active tab every 2 s.
+  const key = (tab?.id || '') + '|' + (status?.url || tab?.url || '');
+  if (key !== lastKey) { lastKey = key; Object.assign(ui, { change: false, preview: '', pick: '', all: false, why: false, confirm: false }); }
+  if (ui.confirm && !status?.primary?.final) ui.confirm = false;
   if (Date.now() - scanning > 6000) { scanning = Date.now(); await scanTabs(); }
-  render();
+  loaded = true;
+  // Redraw only when something changed, and never under an open menu or the search field.
+  const sig = JSON.stringify([tab?.id, tab?.url, tab?.favIconUrl, status, otherTabs.map(t => [t.tabId, t.status]), ui, dataVersion]);
+  if (sig === lastSig || ui.menu || ui.search) return;
+  lastSig = sig; render();
 }
-function render() {
-  if (openMenu) return; // never redraw under an open menu
-  renderNow(); renderNext(); renderPipe(); renderCopy();
-  if ($('q').value.trim()) renderFind();
-}
-chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && ['profiles', 'selectedProfile', 'applications', 'pendingAnswers', 'applicationPreferences', 'weeklyGoal'].some(k => changes[k])) load().then(render); });
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && KEYS.some(k => changes[k])) load().then(() => { dataVersion++; lastSig = ''; render(); }); });
 chrome.tabs.onActivated.addListener(() => { scanning = 0; refresh(); });
-chrome.tabs.onUpdated.addListener((id, change) => { if (id === tab?.id && (change.status === 'complete' || change.url)) refresh(); });
-function poll() { clearInterval(timer); if (!document.hidden) timer = setInterval(refresh, 2000); }
+chrome.tabs.onUpdated.addListener((id, change) => { if (id === tab?.id && (change.status === 'complete' || change.url || change.favIconUrl)) refresh(); });
+// The page tells us the moment it changes; the poll is only a fallback.
+chrome.runtime.onMessage?.addListener((message, sender) => { if (message?.type === 'applykit:changed' && (!sender.tab || sender.tab.id === tab?.id)) refresh(); });
+function poll() { clearInterval(timer); if (!document.hidden) timer = setInterval(refresh, 4000); }
 document.addEventListener('visibilitychange', poll);
-(async () => {
-  $('open-app').append(ApplyKitIcons.tile('settings')); $('open-app').onclick = () => openLibrary('');
-  $('pipe-open').onclick = () => openLibrary('applications');
-  await load(); await refresh(); poll();
-})();
+(async () => { render(); await load(); await refresh(); render(); poll(); })();

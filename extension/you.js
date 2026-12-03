@@ -3,7 +3,24 @@
 // for every résumé version. Résumés open as a drill-down in this same tab (resume-editor.js), never another page.
 const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
-const FLAGS = { Canada: '🇨🇦', 'United States': '🇺🇸', 'United Kingdom': '🇬🇧', Australia: '🇦🇺', Germany: '🇩🇪', India: '🇮🇳', France: '🇫🇷', Ireland: '🇮🇪', Netherlands: '🇳🇱', Singapore: '🇸🇬', Japan: '🇯🇵', Mexico: '🇲🇽', Spain: '🇪🇸', 'New Zealand': '🇳🇿' };
+const COUNTRIES = ['Canada', 'United States', 'United Kingdom', 'Australia', 'Germany', 'India', 'France', 'Ireland', 'Netherlands', 'Singapore', 'Japan', 'Mexico', 'Spain', 'New Zealand', 'China'];
+// Every field label carries a small coloured icon tile, so a long form reads at a glance instead of as a wall of text.
+const FIELD_ICON = {
+  email: ['#0E8A86', '#E5F6F5', ['M2 4h12v8.5H2z', 'M2.5 4.5L8 9l5.5-4.5']], phone: ['#12895A', '#E8F6EF', ['M5 1.8h6a1 1 0 011 1v10.4a1 1 0 01-1 1H5a1 1 0 01-1-1V2.8a1 1 0 011-1z', 'M7 12h2']],
+  city: ['#12895A', '#E8F6EF', ['M8 14.5s4.5-4 4.5-7.5a4.5 4.5 0 00-9 0c0 3.5 4.5 7.5 4.5 7.5z', 'M8 8.6a1.6 1.6 0 100-3.2 1.6 1.6 0 000 3.2z']],
+  linkedin: ['#3366F0', '#EEF3FF', ['M6.5 9.5l3-3', 'M7 4.5l1.3-1.3a2.5 2.5 0 013.5 3.5L10.5 8', 'M9 11.5l-1.3 1.3a2.5 2.5 0 01-3.5-3.5L5.5 8']],
+  salary: ['#C26A12', '#FFF3E5', ['M8 14.5a6.5 6.5 0 100-13 6.5 6.5 0 000 13z', 'M10 6c-.4-.7-1.1-1-2-1-1.1 0-2 .6-2 1.5C6 8.6 10 7.6 10 9.7c0 .9-.9 1.5-2 1.5-.9 0-1.7-.4-2-1', 'M8 4v1M8 11.2v1']],
+  style: ['#6B4CD6', '#F2EFFF', ['M2.5 7.5L8 3l5.5 4.5V14h-11z', 'M6.5 14v-4h3v4']], start: ['#12895A', '#E8F6EF', ['M2.5 3.5h11v10h-11z', 'M2.5 6.5h11', 'M5.5 2v3M10.5 2v3']],
+  type: ['#3366F0', '#EEF3FF', ['M2 5h12v8.5H2z', 'M5.5 5V3.2h5V5', 'M2 9h12']], private: ['#4A4F5A', '#EFF1F4', ['M3.5 7h9v7h-9z', 'M5.5 7V5a2.5 2.5 0 015 0v2']],
+};
+function fieldTile(kind) {
+  const [fg, bg, paths] = FIELD_ICON[kind] || FIELD_ICON.private, s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true');
+  for (const d of paths) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); }
+  return h('span', { class: 'ftile', style: `--fc:${fg};--fb:${bg}` }, s);
+}
+const fk = (kind, label) => h('span', { class: 'fk' }, fieldTile(kind), h('span', { text: label }));
+const flagOf = name => globalThis.ApplyKitFlags?.el(name, 22) || h('span', { class: 'ftile', style: '--fc:#3366F0;--fb:#EEF3FF', text: '◎' });
 const FIXED_PRIVATE = ['SEX', 'GENDER', 'GENDER_IDENTITY', 'SEXUAL_ORIENTATION', 'LGBTQ_IDENTIFICATION'];
 const DEMO_LABEL = { SEX: 'Sex', GENDER: 'Gender', GENDER_IDENTITY: 'Gender identity', SEXUAL_ORIENTATION: 'Sexual orientation', LGBTQ_IDENTIFICATION: 'LGBTQ+', VETERAN_STATUS: 'Veteran status', PROTECTED_VETERAN_STATUS: 'Protected veteran', MILITARY_SERVICE: 'Military service', DISABILITY_STATUS: 'Disability', RACE_ETHNICITY: 'Race / ethnicity', HISPANIC_LATINO: 'Hispanic or Latino', VISIBLE_MINORITY: 'Visible minority', INDIGENOUS_IDENTIFICATION: 'Indigenous identity', PRONOUNS: 'Pronouns', AGE_RANGE: 'Age range' };
 let S = { profiles: [], selectedProfile: '', applicationPreferences: undefined, applications: [], pendingAnswers: [], fillTrust: {}, workdayAccount: null, resumeSelections: {} };
@@ -24,11 +41,12 @@ function check() {
   s.setAttribute('viewBox', '0 0 10 10'); p.setAttribute('d', 'M2 5.2l2 2 4-4.4'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '1.8'); p.setAttribute('stroke-linecap', 'round');
   s.append(p); box.append(s); return box;
 }
-const role = p => { const name = String(p?.name || 'Profile').replace(/\.(pdf|docx?)$/i, ''), code = name.match(/\(([^)]{2,24})\)/)?.[1]; if (code) return code; const r = name.split(/\s*[-–—|·:(]\s*/)[0].trim(); return (!r || r.length < 5 || (p?.firstName && r.toLowerCase().includes(String(p.firstName).toLowerCase()))) && p?.jobTitle ? p.jobTitle : r || 'Profile'; };
+// One name per résumé, everywhere: the one you chose, or one read from its file name (profile-match.js).
+const role = p => ApplyKitProfileMatch.label(p);
 const profile = () => S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0] || null;
 const prefs = () => ApplyKitPolicy.effective(S.applicationPreferences, profile() || {});
 // A pane's title carries its sidebar tile, like a System Settings pane; sections inside a pane have plain titles.
-const PANE_TITLE = { 'Applications': 'applications', 'Résumés': 'resumes', 'Answers': 'answers' };
+const PANE_TITLE = { 'History': 'applications', 'Résumés': 'resumes', 'Answers': 'answers', 'Compare résumés': 'resumes' };
 const tile = (name, size) => globalThis.ApplyKitIcons ? ApplyKitIcons.tile(name, size) : null;
 const head = (title, action) => PANE_TITLE[title]
   ? h('div', { class: 'sh pane-title' }, h('div', { class: 'ttl' }, tile(PANE_TITLE[title], 'lg'), h('h1', { text: title })), action || null)
@@ -120,7 +138,7 @@ function renderAbout() {
     h('div', { class: 'grp', 'data-live-edit': '' }, ...[['email', 'Email', 'email'], ['phone', 'Phone', 'tel'], ['city', 'City', 'text'], ['linkedin', 'LinkedIn', 'url']].map(([k, l, type]) => {
       const input = h('input', { id: 'about-' + k, type, value: p[k] || '', placeholder: k === 'linkedin' ? 'https://linkedin.com/in/…' : 'Add', 'aria-label': l });
       input.addEventListener('change', () => { const v = input.value.trim(); if (k === 'email' && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { input.setAttribute('aria-invalid', 'true'); toast('That email looks incomplete'); return; } input.removeAttribute('aria-invalid'); saveContact(k, v, l, p[k]); });
-      return h('label', { class: 'fact', for: 'about-' + k }, h('span', { class: 'fk', text: l }), input, h('span'));
+      return h('label', { class: 'fact', for: 'about-' + k }, fk(k, l), input, h('span'));
     })));
   const facts = $('facts'), keep = facts.querySelector('.bankwrap');
   if (!keep) facts.replaceChildren(head('All facts', null), bankBox());
@@ -135,16 +153,141 @@ async function saveContact(key, value, label, old) {
   await chrome.storage.local.set({ profiles }); toast(`${label} saved${n > 1 ? ` in ${n} résumés` : ''}`, () => chrome.storage.local.set({ profiles: before }));
 }
 
-// ── Résumés: each profile is a résumé version ──
+// ── Résumés: a table. Real first pages, your own order, the numbers that matter (sent, interviews, what's missing). ──
+const FM = globalThis.ApplyKitFillModel, PM = globalThis.ApplyKitProfileMatch, TH = globalThis.ApplyKitThumbs;
+let compareSel = [], sortBy = 'order', sortDir = 1, fitQuery = '', fitJob = null, fitBusy = false;
+const fileFor = p => { const id = S.resumeSelections?.[p.id] ?? p.resumeId; return resumes.find(r => r.id === id) || null; };
+const sentHistory = () => S.applications.filter(a => a.profileId && a.jobTitle && a.status && !['In progress', 'Withdrawn'].includes(a.status)).map(a => ({ title: a.jobTitle, profileId: a.profileId, kind: 'sent', at: a.appliedAt || a.updatedAt }));
+const middleCut = (s, n = 36) => { s = String(s || ''); return s.length <= n ? s : s.slice(0, Math.ceil(n * .55)) + '…' + s.slice(-Math.floor(n * .45 - 1)); };
+const stats = p => ({ sent: S.applications.filter(a => a.profileId === p.id && !['In progress', 'Withdrawn'].includes(a.status)).length, talks: S.applications.filter(a => a.profileId === p.id && ['Interview', 'Offer'].includes(a.status)).length });
+async function moveProfile(id, d) {
+  const before = S.profiles, i = before.findIndex(p => p.id === id), j = i + d; if (i < 0 || j < 0 || j >= before.length) return;
+  const next = [...before]; [next[i], next[j]] = [next[j], next[i]];
+  await chrome.storage.local.set({ profiles: next }); toast(`Moved ${role(before[i])} ${d < 0 ? 'up' : 'down'}`, () => chrome.storage.local.set({ profiles: before }));
+}
 function renderResumes() {
-  const used = id => S.applications.filter(a => a.profileId === id && a.status !== 'In progress').length;
-  const file = p => { const id = S.resumeSelections?.[p.id] ?? p.resumeId; return resumes.find(r => r.id === id)?.name || 'No file yet'; };
-  $('resumes').replaceChildren(head('Résumés'),
-    h('div', { class: 'grp', role: 'radiogroup', 'aria-label': 'Default résumé' }, ...S.profiles.map(p => h('div', { class: 'li' },
-      h('button', { type: 'button', class: 'radio' + (p.id === S.selectedProfile ? ' on' : ''), role: 'radio', 'aria-checked': String(p.id === S.selectedProfile), 'aria-label': 'Use ' + role(p) + ' by default', style: 'cursor:pointer;padding:0;background-color:' + (p.id === S.selectedProfile ? '' : 'transparent'), onclick: () => setDefault(p) }),
-      h('a', { class: 't', href: `#resume/${encodeURIComponent(p.id)}`, style: 'color:inherit' }, h('b', {}, role(p), p.id === S.selectedProfile ? h('span', { class: 'muted', style: 'display:inline;font-weight:400;color:var(--fg-2)', text: ' · Default' }) : ''),
-        h('span', { text: `${file(p)} · used ${used(p.id)} time${used(p.id) === 1 ? '' : 's'}` })), h('span', { class: 'chev', text: '›' }))),
-      addRow('Add a résumé', openAdd)));
+  compareSel = compareSel.filter(id => S.profiles.some(p => p.id === id));
+  const job = fitJob, ranked = job ? PM.rank(S.profiles, job.title || '', sentHistory()) : [], win = job ? PM.decide({ profiles: S.profiles, defaultId: S.selectedProfile, title: job.title || '', applications: S.applications }).profile : null;
+  const kw = job?.text ? FM.keywords(job.text, S.profiles) : null;
+  const keyOf = { name: p => role(p).toLowerCase(), sent: p => stats(p).sent, talks: p => stats(p).talks };
+  const list = sortBy === 'order' ? [...S.profiles] : [...S.profiles].sort((a, b) => { const x = keyOf[sortBy](a), y = keyOf[sortBy](b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
+  const th = (label, key, cls = '') => key ? h('th', { class: cls, 'aria-sort': sortBy === key ? (sortDir > 0 ? 'ascending' : 'descending') : 'none' },
+    h('button', { type: 'button', class: 'sort', onclick: () => { if (sortBy === key) { if (sortDir === (key === 'name' ? -1 : 1)) { sortBy = 'order'; sortDir = 1; } else sortDir = -sortDir; } else { sortBy = key; sortDir = key === 'name' ? 1 : -1; } renderResumes(); } }, label, h('span', { class: 'arr', 'aria-hidden': 'true', text: sortBy === key ? (sortDir > 0 ? '↑' : '↓') : '' }))) : h('th', { class: cls }, label);
+  const row = (p, i) => {
+    const { sent, talks } = stats(p), r = FM.readiness(p, Boolean(fileFor(p))), on = compareSel.includes(p.id), f = fileFor(p);
+    const fit = job ? FM.fit(p, S.profiles, job.title || '', sentHistory()) : null, k = kw?.by[p.id];
+    const open = e => { if (e.target.closest('input,button,a')) return; go('resume/' + encodeURIComponent(p.id)); };
+    return h('tr', { class: (win && p.id === win.id ? 'win' : '') + (on ? ' sel' : ''), onclick: open },
+      h('td', { class: 'c-check' }, h('input', { type: 'checkbox', checked: on, 'aria-label': `Select ${role(p)} to compare`, onchange: e => { compareSel = e.target.checked ? [...compareSel, p.id].slice(-2) : compareSel.filter(x => x !== p.id); renderResumes(); } })),
+      h('td', { class: 'c-thumb' }, TH.img(f ? f.id : '', 'sm', f ? `First page of ${f.name}` : '')),
+      h('td', { class: 'c-name' }, h('a', { href: `#resume/${encodeURIComponent(p.id)}`, text: role(p) }), p.id === S.selectedProfile ? h('span', { class: 'tag', text: 'Default' }) : null,
+        win && p.id === win.id ? h('span', { class: 'tag action', text: '✦ Would be sent' }) : null,
+        fit?.summary ? h('small', { text: fit.summary }) : null,
+        k && kw.asked.length ? h('small', { class: 'kw' }, ...k.has.map(x => h('span', { class: 'has', text: x })), ...k.lacks.map(x => h('span', { class: 'lacks', text: x }))) : null),
+      h('td', { class: 'c-file', title: f?.name || '' }, f ? middleCut(f.name) : h('span', { class: 'muted', text: 'No file' })),
+      h('td', { class: 'num' }, String(sent)), h('td', { class: 'num' }, String(talks)),
+      h('td', { class: 'c-miss' }, r.missing.length ? h('span', { title: r.missing.join(', '), text: r.missing.slice(0, 2).join(', ') + (r.missing.length > 2 ? ` +${r.missing.length - 2}` : '') }) : h('span', { class: 'muted', text: '—' })),
+      h('td', { class: 'c-move' }, sortBy === 'order' ? [h('button', { type: 'button', class: 'mv', 'aria-label': `Move ${role(p)} up`, disabled: i === 0, text: '↑', onclick: () => moveProfile(p.id, -1) }), h('button', { type: 'button', class: 'mv', 'aria-label': `Move ${role(p)} down`, disabled: i === list.length - 1, text: '↓', onclick: () => moveProfile(p.id, 1) })] : null));
+  };
+  const cmp = h('button', { type: 'button', class: 'btn quiet', disabled: compareSel.length !== 2, title: compareSel.length === 2 ? '' : 'Select two résumés to compare', text: 'Compare', onclick: () => go(`compare/${encodeURIComponent(compareSel[0])}/${encodeURIComponent(compareSel[1])}`) });
+  const box = $('resumes'), keep = document.activeElement?.id === 'fit-q';
+  box.replaceChildren(
+    h('div', { class: 'sh pane-title' }, h('div', { class: 'ttl' }, h('h1', { text: 'Résumés' })), h('div', { class: 'rtools' }, cmp, h('button', { type: 'button', class: 'btn', text: 'New résumé', onclick: openAdd }))),
+    S.profiles.length > 1 ? fitField(job, win, kw) : null,
+    S.profiles.length ? h('div', { class: 'grp tablewrap' }, h('table', { class: 'rtable' },
+      h('thead', {}, h('tr', {}, h('th', { class: 'c-check' }, h('span', { class: 'sr', text: 'Select' })), h('th', { class: 'c-thumb' }, h('span', { class: 'sr', text: 'First page' })), th('Name', 'name'), th('File'), th('Sent', 'sent', 'num'), th('Interviews', 'talks', 'num'), th('Missing'), h('th', { class: 'c-move' }, h('span', { class: 'sr', text: 'Order' })))),
+      h('tbody', {}, ...list.map(row)))) : h('div', { class: 'grp' }, h('div', { class: 'empty' }, h('p', { text: 'Add your first résumé. ApplyKit reads it and fills applications from it.' }), h('button', { type: 'button', class: 'btn', text: 'Add a résumé', onclick: openAdd }))),
+    h('p', { class: 'small', text: sortBy === 'order' ? 'This is your order everywhere ApplyKit lists résumés. ✦ marks the one it recommends for a job.' : 'Sorted by ' + { name: 'name', sent: 'applications sent', talks: 'interviews' }[sortBy] + '. Select the column again to go back to your order.' }));
+  if (keep) { const i = $('fit-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+// Which résumé fits? A job title, a link to a posting, or the pasted description.
+function fitField(job, win, kw) {
+  const input = h('textarea', { id: 'fit-q', rows: '1', placeholder: 'Which résumé fits? Type a job title, paste a link or a job description.', 'aria-label': 'Job title, link or description to test', spellcheck: 'false' });
+  input.value = fitQuery;
+  const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight) + 'px'; };
+  let t = 0;
+  input.addEventListener('input', () => { fitQuery = input.value; grow(); clearTimeout(t); t = setTimeout(runFit, 350); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); clearTimeout(t); runFit(); } if (e.key === 'Escape') { fitQuery = ''; fitJob = null; renderResumes(); } });
+  setTimeout(grow, 0);
+  const result = fitBusy ? h('p', { class: 'small', text: 'Reading the posting…' })
+    : job?.error ? h('p', { class: 'small err', text: job.error })
+    : job && win ? h('p', { class: 'fit-line' }, 'ApplyKit would send ', h('b', { text: role(win) }), job.title ? ` for “${job.title}”` : '', '.',
+      kw?.asked.length ? h('span', { class: 'small' }, ` The posting asks for ${kw.asked.join(', ')}.`) : null) : null;
+  return h('div', { class: 'fitbox' }, h('label', { class: 'fitfield', for: 'fit-q' }, input), result);
+}
+async function runFit() {
+  const q = fitQuery.trim();
+  if (!q) { fitJob = null; renderResumes(); return; }
+  if (/^https?:\/\/\S+$/.test(q)) {
+    fitBusy = true; renderResumes();
+    try {
+      const res = await fetch(q, { credentials: 'omit' }); if (!res.ok) throw new Error(`The site answered ${res.status}.`);
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      let title = '';
+      for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) { try { const j = [].concat(JSON.parse(s.textContent)); const post = j.find(x => x && /JobPosting/i.test(x['@type'])); if (post?.title) { title = post.title; break; } } catch {} }
+      title ||= doc.querySelector('meta[property="og:title"]')?.content || doc.querySelector('h1')?.textContent || doc.title || '';
+      doc.querySelectorAll('script,style,noscript').forEach(n => n.remove());
+      fitJob = { title: title.replace(/\s+/g, ' ').trim().slice(0, 140), text: (doc.body?.textContent || '').replace(/\s+/g, ' ').slice(0, 60000) };
+    } catch (e) { fitJob = { error: `Couldn't read that page (${e.message.replace(/\.$/, '')}). Paste the job description instead.` }; }
+    fitBusy = false; renderResumes(); return;
+  }
+  // A long paste is a description: its first line is usually the title.
+  const long = q.length > 120 || q.includes('\n');
+  fitJob = long ? { title: q.split('\n').map(x => x.trim()).find(Boolean)?.slice(0, 140) || '', text: q } : { title: q, text: '' };
+  renderResumes();
+}
+
+// ── Compare two résumés: side by side; only the changed words are marked ──
+let onlyDiffs = true;
+// Word-level diff (LCS) → [{ t, op: '=' | '+' | '-' }]. Long texts fall back to whole-text replacement.
+function wordDiff(a, b) {
+  const A = String(a || '').split(/(\s+)/), B = String(b || '').split(/(\s+)/);
+  if (A.length * B.length > 250000) return [{ t: a, op: '-' }, { t: b, op: '+' }];
+  const m = A.length, n = B.length, L = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  while (i < m && j < n) { if (A[i] === B[j]) { out.push({ t: A[i], op: '=' }); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) out.push({ t: A[i++], op: '-' }); else out.push({ t: B[j++], op: '+' }); }
+  while (i < m) out.push({ t: A[i++], op: '-' }); while (j < n) out.push({ t: B[j++], op: '+' });
+  return out;
+}
+const side = (parts, keep) => parts.filter(p => p.op === '=' || p.op === keep).map(p => p.op === '=' || !p.t.trim() ? p.t : h('mark', { class: keep === '+' ? 'in' : 'out', text: p.t }));
+function renderCompare(aId, bId) {
+  const box = $('detail'), a = S.profiles.find(p => p.id === aId), b = S.profiles.find(p => p.id === bId);
+  const back = h('button', { type: 'button', class: 'back', text: '‹ Résumés', onclick: () => go('resumes') });
+  if (!a || !b) { box.replaceChildren(back, h('div', { class: 'grp' }, h('div', { class: 'empty', text: 'One of these résumés was deleted.' }))); return; }
+  const pick = (cur, other, sideName) => h('select', { 'aria-label': sideName === 'a' ? 'Left résumé' : 'Right résumé', onchange: e => go(sideName === 'a' ? `compare/${encodeURIComponent(e.target.value)}/${encodeURIComponent(other.id)}` : `compare/${encodeURIComponent(other.id)}/${encodeURIComponent(e.target.value)}`) },
+    ...S.profiles.filter(p => p.id !== other.id).map(p => { const o = h('option', { value: p.id, text: role(p) }); o.selected = p.id === cur.id; return o; }));
+  const fa = fileFor(a)?.name || '', fb = fileFor(b)?.name || '';
+  const workKey = e => `${e.company}|${e.title}`.toLowerCase(), eduKey = e => `${e.school}|${e.degree}`.toLowerCase();
+  const entryText = e => String(e.description || (Array.isArray(e.bullets) ? e.bullets.join(' ') : '')).replace(/\s+/g, ' ').trim();
+  const range = e => [monthYear(e.startDate), e.current ? 'now' : monthYear(e.endDate)].filter(Boolean).join(' – ');
+  const rows = [];
+  const add = (label, x, y, sub) => {
+    x = String(x ?? '').replace(/\s+/g, ' ').trim(); y = String(y ?? '').replace(/\s+/g, ' ').trim();
+    const same = x === y; if (same && onlyDiffs) return;
+    const kind = same ? 'same' : !x ? 'add' : !y ? 'del' : 'chg', parts = same ? null : wordDiff(x, y);
+    rows.push(h('div', { class: 'cmp-row ' + kind }, h('div', { class: 'lab' }, sub ? h('small', { text: sub }) : null, label),
+      h('div', {}, same ? x || '—' : x ? side(parts, '-') : h('span', { class: 'muted', text: 'Not in this résumé' })),
+      h('div', {}, same ? y || '—' : y ? side(parts, '+') : h('span', { class: 'muted', text: 'Not in this résumé' }))));
+  };
+  add('Headline', a.jobTitle, b.jobTitle); add('Summary', a.summary, b.summary);
+  const sa = FM.skills(a), sb = FM.skills(b);
+  add('Skills', sa.join(', '), sb.join(', '));
+  for (const [kind, field, keyFn, label] of [['Experience', 'workHistory', workKey, e => [e.title, e.company].filter(Boolean).join(' · ')], ['Education', 'education', eduKey, e => [e.degree, e.school].filter(Boolean).join(' · ')]]) {
+    const A = a[field] || [], B = b[field] || [], mb = new Map(B.map(e => [keyFn(e), e])), seen = new Set();
+    for (const e of A) { const o = mb.get(keyFn(e)); seen.add(keyFn(e)); add(label(e), [range(e), entryText(e)].filter(Boolean).join('. '), o ? [range(o), entryText(o)].filter(Boolean).join('. ') : '', kind); }
+    for (const e of B) if (!seen.has(keyFn(e))) add(label(e), '', [range(e), entryText(e)].filter(Boolean).join('. '), kind);
+  }
+    if (fa || fb) add('Résumé file', fa, fb); else if (!onlyDiffs) rows.push(h('div', { class: 'cmp-row same' }, h('div', { class: 'lab', text: 'Résumé file' }), h('div', { class: 'muted', text: 'Neither has a file attached.' }), h('div')));
+  for (const [k, l] of [['email', 'Email'], ['phone', 'Phone'], ['linkedin', 'LinkedIn'], ['city', 'City']]) add(l, a[k], b[k], 'Contact');
+  const diffs = rows.filter(r => !r.classList.contains('same')).length;
+  const toggle = h('label', { class: 'inline' }, h('input', { type: 'checkbox', class: 'sw', checked: onlyDiffs, onchange: e => { onlyDiffs = e.target.checked; renderCompare(aId, bId); } }), 'Show only differences');
+  box.replaceChildren(back,
+    h('div', { class: 'sh pane-title' }, h('div', { class: 'ttl' }, h('h1', { text: 'Compare' })), toggle),
+    h('p', { class: 'small', text: !fa && !fb ? 'Neither résumé has a file attached; this compares what ApplyKit fills from each.' : `${diffs} difference${diffs === 1 ? '' : 's'}.` }),
+    h('div', { class: 'grp cmp' },
+      h('div', { class: 'cmp-head' }, h('div'), ...[[a, b, 'a'], [b, a, 'b']].map(([x, y, n]) => h('div', { class: 'who' }, TH.img(fileFor(x)?.id || '', 'sm'), h('div', {}, pick(x, y, n), h('a', { class: 'link small', href: `#resume/${encodeURIComponent(x.id)}`, text: 'Open' }))))),
+      ...(rows.length ? rows : [h('div', { class: 'empty', text: 'These two résumés hold the same details.' })])));
 }
 async function setDefault(p) {
   const before = S.selectedProfile; await chrome.storage.local.set({ selectedProfile: p.id });
@@ -158,8 +301,8 @@ function renderStory() {
   const tech = Object.entries(prefs().technicalExperience || {}).filter(([, v]) => v && v.years !== null && v.years !== undefined && v.years !== '').sort((a, b) => b[1].years - a[1].years);
   const listed = String(p.technicalSkills || '').split(/[,;\n]+/).map(s => s.trim().replace(/^[^:]{2,30}:\s*/, '')).filter(Boolean).filter(s => !tech.some(([t]) => t.toLowerCase() === s.toLowerCase())).slice(0, 18);
   const edit = `#resume/${encodeURIComponent(p.id)}`;
-  const range = e => [monthYear(e.startDate), e.current ? 'now' : monthYear(e.endDate)].filter(Boolean).join('–');
-  $('story').replaceChildren(head(`Story · ${role(p)}`, h('a', { class: 'link', href: edit, text: 'Edit' })),
+  const range = e => [monthYear(e.startDate), e.current ? 'now' : monthYear(e.endDate)].filter(Boolean).join(' – ');
+  $('story').replaceChildren(head(`Story, from ${role(p)} (your default résumé)`, h('a', { class: 'link', href: edit, text: 'Edit' })),
     h('div', { class: 'grp' }, ...work.map((e, i) => h('a', { class: 'li', href: `${edit}/work-${i}` }, h('span', { class: 't' }, h('b', { text: [e.company, e.title].filter(Boolean).join(' · ') }), h('span', { text: [range(e), e.location].filter(Boolean).join(' · ') })), h('span', { class: 'chev', text: '›' }))),
       !work.length ? h('div', { class: 'li' }, h('span', { class: 't' }, h('span', { text: 'No experience yet.' }))) : null),
     h('div', { class: 'grp' }, ...edu.map((e, i) => h('a', { class: 'li', href: `${edit}/education-${i}` }, h('span', { class: 't' }, h('b', { text: e.school || e.degree }), h('span', { text: [[e.degree, e.fieldOfStudy].filter(Boolean).join(', '), range(e)].filter(Boolean).join(' · ') })), h('span', { class: 'chev', text: '›' }))),
@@ -180,7 +323,7 @@ function renderWork() {
   for (const [name, c] of Object.entries(countries)) {
     const ok = c.workAuthorized === true && c.requiresSponsorship !== true, isOpen = open === 'country:' + name;
     rows.push(h('button', { type: 'button', class: 'fact', 'aria-expanded': String(isOpen), onclick: () => { open = isOpen ? '' : 'country:' + name; renderWork(); } },
-      h('span', { class: 'fk' }, h('span', { class: 'flag', text: FLAGS[name] || '🌐' }), name), h('span', { class: 'fv' }, h('span', { class: 'tag ' + (ok ? 'green' : 'amber'), text: ok ? 'Can work' : c.requiresSponsorship ? 'Needs sponsorship' : 'Not authorized' }), ' ', h('span', { class: 'muted2', text: c.immigrationStatus || '' })), h('span', { class: 'chev', text: isOpen ? '⌄' : '›' })));
+      h('span', { class: 'fk' }, flagOf(name), h('span', { text: name })), h('span', { class: 'fv' }, h('span', { class: 'tag ' + (ok ? 'green' : 'amber'), text: ok ? 'Can work' : c.requiresSponsorship ? 'Needs sponsorship' : 'Not authorized' }), ' ', h('span', { class: 'muted2', text: c.immigrationStatus || '' })), h('span', { class: 'chev', text: isOpen ? '⌄' : '›' })));
     if (open === 'country:' + name) rows.push(countryEditor(name, c));
   }
   rows.push(open === 'country:+' ? countryEditor('', {}) : addRow('Add a country', () => { open = 'country:+'; renderWork(); }));
@@ -188,7 +331,7 @@ function renderWork() {
     h('p', { class: 'note', style: 'margin:0 4px', text: 'For any other country, work-authorization questions are left for you. One country\'s answer is never used for another.' }));
 }
 function countryEditor(name, c) {
-  const nameIn = h('select', { 'aria-label': 'Country' }, ...['', ...Object.keys(FLAGS)].filter(n => !name || n === name).map(n => h('option', { value: n, text: n ? `${FLAGS[n]} ${n}` : 'Choose a country' })));
+  const nameIn = h('select', { 'aria-label': 'Country' }, ...['', ...COUNTRIES].filter(n => !name || n === name).map(n => h('option', { value: n, text: n || 'Choose a country' })));
   if (name) nameIn.value = name;
   const status = h('input', { type: 'text', value: c.immigrationStatus || '', placeholder: 'e.g. Citizen, Permanent Resident, H-1B' });
   const auth = h('input', { type: 'checkbox', class: 'sw', checked: c.workAuthorized === true, 'aria-label': 'Authorized to work' });
@@ -218,7 +361,7 @@ function renderLooking() {
     ['type', 'Job type', [['fullTime', 'Full-time'], ['contract', 'Contract'], ['partTime', 'Part-time']].filter(([k]) => a[k]).map(([, l]) => l).join(', ') || 'Not set', () => typeEditor(a)],
   ];
   $('looking').replaceChildren(head("What you're looking for"), h('div', { class: 'grp' }, ...rows.flatMap(([key, k, v, editor]) => [
-    h('button', { type: 'button', class: 'fact', 'aria-expanded': String(open === key), onclick: () => { open = open === key ? '' : key; renderLooking(); } }, h('span', { class: 'fk', text: k }), h('span', { class: 'fv', text: v }), h('span', { class: 'chev', text: open === key ? '⌄' : '›' })),
+    h('button', { type: 'button', class: 'fact', 'aria-expanded': String(open === key), onclick: () => { open = open === key ? '' : key; renderLooking(); } }, fk(key, k), h('span', { class: 'fv', text: v }), h('span', { class: 'chev', text: open === key ? '⌄' : '›' })),
     open === key ? editor() : null])));
 }
 function salaryEditor(c) {
@@ -260,7 +403,7 @@ function renderPrivate() {
     const value = d[k] && d[k] !== 'non-disclosure' ? d[k] : '';
     const input = h('input', { type: 'text', value, placeholder: 'Prefer not to say', 'aria-label': DEMO_LABEL[k] });
     input.addEventListener('change', () => saveShared({ ['demographics.' + k]: input.value.trim() || 'non-disclosure' }, `${DEMO_LABEL[k]}: ${input.value.trim() || 'Prefer not to say'}`));
-    return h('div', { class: 'fact' }, h('span', { class: 'fk', text: DEMO_LABEL[k] }), input, h('span'));
+    return h('div', { class: 'fact' }, fk('private', DEMO_LABEL[k]), input, h('span'));
   }) : [];
   $('private').replaceChildren(head('Private by default'),
     h('div', { class: 'grp' }, h('div', { class: 'li' }, tile('lock'), h('span', { class: 't' }, h('b', { text: 'Always "Prefer not to say"' }), h('span', { class: 'wrap', text: `${lockedNames.join(', ')}. Never answered for you, and learned answers can't change this.` }))),
@@ -498,7 +641,7 @@ function statusSelect(a) {
 }
 // ── Applications: the 3.0 pipeline board (docs/3.0-2-ux.md §4). Board | List, filter, Add, Export. ──
 // Cards move by drag, by ⌥← / ⌥→, or by their ⋯ menu; every move has Undo. Rules live in pipeline.js.
-let addingApp = false, appView = (() => { try { return localStorage.getItem('applykit:apps-view') || 'board'; } catch { return 'board'; } })(), focusStage = '', dragId = '', focusCard = '';
+let addingApp = false, appView = (() => { try { return localStorage.getItem('applykit:history-view') || 'list'; } catch { return 'list'; } })(), focusStage = '', dragId = '', focusCard = '';
 const PL = globalThis.ApplyKitPipeline;
 async function writeApps(change, message) {
   const { applications = [] } = await chrome.storage.local.get('applications'), next = change(applications);
@@ -565,7 +708,7 @@ function renderApplications() {
   const setGoal = n => chrome.storage.local.set({ weeklyGoal: Math.max(1, Math.min(50, n)) });
   const search = h('input', { type: 'search', id: 'apps-q', placeholder: 'Filter company or role', value: appQuery, 'aria-label': 'Filter applications', oninput: e => { appQuery = e.target.value; keepFocus(renderApplications); } });
   const viewSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'View' }, ...[['board', 'Board'], ['list', 'List']].map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(appView === id), text: label,
-    onclick: () => { appView = id; try { localStorage.setItem('applykit:apps-view', id); } catch {} renderApplications(); } })));
+    onclick: () => { appView = id; try { localStorage.setItem('applykit:history-view', id); } catch {} renderApplications(); } })));
   const add = addingApp ? h('form', { class: 'grp editor', onsubmit: async e => {
       e.preventDefault(); const f = new FormData(e.target), company = String(f.get('company') || '').trim(), jobTitle = String(f.get('role') || '').trim(); let url = String(f.get('url') || '').trim();
       if (!company || !jobTitle) { toast('Add the company and the role'); return; }
@@ -592,7 +735,7 @@ function renderApplications() {
       ended.length ? h('details', { class: 'ended', open: focusStage === 'closed' || focusStage === 'withdrawn' ? true : undefined }, h('summary', {}, `Closed & withdrawn · ${ended.length}`),
         h('div', { class: 'grp' }, ...ended.map(appRow))) : null);
   }
-  $('applications').replaceChildren(...[head('Applications', link('Export CSV', () => exportCsv(shown))), summary, add, tools, body, h('div', { id: 'apps-live', class: 'sr', 'aria-live': 'polite' })].filter(Boolean));
+  $('applications').replaceChildren(...[head('History', link('Export CSV', () => exportCsv(shown))), summary, add, tools, body, h('div', { id: 'apps-live', class: 'sr', 'aria-live': 'polite' })].filter(Boolean));
   if (focusCard) { const el = document.getElementById('card-' + focusCard); if (el && document.activeElement === document.body) el.focus({ preventScroll: true }); if (el) { el.classList.add('moved'); setTimeout(() => el.classList.remove('moved'), 700); } focusCard = el ? '' : focusCard; }
   if (focusStage) { const col = document.querySelector(`.col[data-stage="${focusStage}"]`); col?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); setTimeout(() => { focusStage = ''; col?.classList.remove('focus'); }, 1600); }
 }
@@ -607,12 +750,12 @@ function exportCsv(list) {
 let confirmDelete = '';
 function renderAppDetail(id) {
   const a = S.applications.find(x => x.id === id), box = $('detail');
-  if (!a) { box.replaceChildren(h('button', { type: 'button', class: 'back', text: '‹ Applications', onclick: () => go('applications') }), h('div', { class: 'grp' }, h('div', { class: 'empty', text: 'This application was deleted.' }))); return; }
+  if (!a) { box.replaceChildren(h('button', { type: 'button', class: 'back', text: '‹ History', onclick: () => go('applications') }), h('div', { class: 'grp' }, h('div', { class: 'empty', text: 'This application was deleted.' }))); return; }
   const set = s => a.status === s ? null : setStatus(id, s);
   const notesBox = h('textarea', { id: 'app-notes', rows: '3', placeholder: 'Recruiter name, interview dates, anything to remember', value: a.notes || '', 'aria-label': 'Notes' });
   notesBox.addEventListener('change', () => updateApp(id, e => { e.notes = notesBox.value.slice(0, 4000); }, 'Notes saved'));
   const snap = a.snapshot;
-  box.replaceChildren(h('button', { type: 'button', class: 'back', text: '‹ Applications', onclick: () => go('applications') }),
+  box.replaceChildren(h('button', { type: 'button', class: 'back', text: '‹ History', onclick: () => go('applications') }),
     h('div', { class: 'id' }, monogram(a.company, true), h('div', { class: 't' }, h('h1', { text: a.company || 'Application' }), h('div', { text: a.jobTitle || '' }),
       h('small', { text: [appDay(a) ? (a.appliedAt ? 'Applied ' : 'Started ') + prettyDay(appDay(a)) : '', a.platform, a.location].filter(Boolean).join(' · ') })),
       a.url ? h('a', { class: 'btn quiet', href: a.url, target: '_blank', rel: 'noopener', text: 'Open posting ↗' }) : null),
@@ -634,14 +777,12 @@ function renderAppDetail(id) {
 
 // ── sidebar: icon tiles, your card, and search ──
 function renderSidebar() {
-  for (const a of document.querySelectorAll('.side a[data-icon]')) if (!a.querySelector('.tile')) a.prepend(tile(a.dataset.icon));
-  const p = profile(), av = $('me-av');
+  const p = profile();
   $('me-name').textContent = p ? [p.preferredName || p.firstName, p.lastName].filter(Boolean).join(' ') || role(p) : 'Set up ApplyKit';
-  $('me-sub').textContent = p ? 'About you' + (p.city ? ' · ' + p.city : '') : 'Add a résumé';
-  const waiting = jobs().filter(a => a.status === 'Submitted').length; $('nav-waiting').hidden = !waiting; $('nav-waiting').textContent = waiting;
+  $('me-sub').textContent = p ? 'Profile' : 'Add a résumé';
+  const all = jobs().length; $('nav-waiting').hidden = !all; $('nav-waiting').textContent = all;
+  $('nav-resumes').textContent = S.profiles.length || '';
   if (!$('settings-tile').firstChild) $('settings-tile').append(tile('settings', 'lg'));
-  av.textContent = p?.photo ? '' : (([p?.firstName, p?.lastName].filter(Boolean).map(n => n[0]).join('')) || '?').toUpperCase();
-  av.style.backgroundImage = p?.photo ? `url("${p.photo}")` : '';
 }
 function sideSearch() {
   const q = $('side-q').value.trim().toLowerCase(), rows = [...document.querySelectorAll('.side a[data-sec]')];
@@ -659,7 +800,7 @@ $('side-q').addEventListener('keydown', e => {
 // ── page ──
 // ── same-tab routing: #resume/<id>[/work-2] opens a résumé's detail in place; any other hash is a section ──
 const notes = new Map();
-function route() { const m = /^#(resume|application)\/([^/]+)(?:\/(.+))?$/.exec(location.hash); return m ? { kind: m[1], id: decodeURIComponent(m[2]), focus: m[3] || '' } : null; }
+function route() { const m = /^#(resume|application|compare)\/([^/]+)(?:\/(.+))?$/.exec(location.hash); return m ? { kind: m[1], id: decodeURIComponent(m[2]), focus: m[3] ? decodeURIComponent(m[3]) : '' } : null; }
 function go(hash) { if (location.hash.slice(1) === hash) render(); else location.hash = hash; }
 function renderDetail(r) {
   ApplyKitResumeEditor.render($('detail'), { id: r.id, focus: r.focus, S, resumes, h, toast, check, role, notes, go, rerender: () => keepFocus(() => renderDetail({ id: r.id })) });
@@ -673,8 +814,8 @@ function keepFocus(fn) {
 }
 let lastRoute = '', lastPane = '', lastTarget = '';
 // Old section links (#work, #private, #sites…) open the pane that now holds them and scroll to that section.
-const PANE_OF = { home: 'home', overview: 'home', applications: 'applications', resumes: 'resumes', story: 'resumes', about: 'about', work: 'about', looking: 'about', private: 'about', facts: 'about', answers: 'answers', settings: 'settings', sites: 'settings', data: 'settings' };
-const paneOf = () => PANE_OF[location.hash.slice(1).split('/')[0]] || 'home';
+const PANE_OF = { home: 'resumes', overview: 'resumes', history: 'applications', applications: 'applications', resumes: 'resumes', story: 'about', about: 'about', work: 'about', looking: 'about', private: 'about', facts: 'about', answers: 'answers', settings: 'settings', sites: 'settings', data: 'settings' };
+const paneOf = () => PANE_OF[location.hash.slice(1).split('/')[0]] || 'resumes';
 // Never redraw under the user's cursor: while typing in an inline editor, saves land in storage and the redraw waits
 // until focus leaves that editor (so nothing typed in the next field is lost).
 let deferred = false;
@@ -688,6 +829,7 @@ function render(force) {
   for (const pane of document.querySelectorAll('#main > .pane')) pane.hidden = Boolean(r);
   if (r) {
     const sec = r.kind === 'application' ? 'applications' : 'resumes';
+    if (r.kind === 'compare') { renderCompare(r.id, r.focus); for (const a of document.querySelectorAll('.side a[data-sec]')) { a.classList.toggle('on', a.dataset.sec === 'resumes'); a.toggleAttribute('aria-current', a.dataset.sec === 'resumes'); } if (key !== lastRoute) window.scrollTo(0, 0); lastRoute = key; document.title = 'Compare · ApplyKit'; return; }
     if (r.kind === 'application') { keepFocus(() => renderAppDetail(r.id)); if (key !== lastRoute) { window.scrollTo(0, 0); $('detail').querySelector('.back')?.focus({ preventScroll: true }); } for (const a of document.querySelectorAll('.side a[data-sec]')) { a.classList.toggle('on', a.dataset.sec === sec); a.toggleAttribute('aria-current', a.dataset.sec === sec); } lastRoute = key; return; }
     if (key !== lastRoute) ApplyKitResumeEditor.reset();
     keepFocus(() => renderDetail(r));
@@ -695,7 +837,7 @@ function render(force) {
     for (const a of document.querySelectorAll('.side a[data-sec]')) { a.classList.toggle('on', a.dataset.sec === 'resumes'); a.toggleAttribute('aria-current', a.dataset.sec === 'resumes'); }
     document.title = `${role(S.profiles.find(p => p.id === r.id))} · You`;
   } else {
-    document.title = 'You · ApplyKit';
+    document.title = 'ApplyKit';
     // One section at a time, like System Settings: the sidebar swaps the content; nothing navigates away.
     const pane = paneOf(), target = location.hash.slice(1);
     for (const el of document.querySelectorAll('#main > .pane')) el.hidden = el.dataset.pane !== pane;
@@ -707,8 +849,9 @@ function render(force) {
   lastRoute = key;
 }
 // #applications/<stage> (from the Companion's pipeline meter) opens the board on that column.
+function addFromHash() { if (location.hash === '#resumes/add') { history.replaceState(null, '', '#resumes'); setTimeout(openAdd, 50); } }
 function stageFromHash() { const m = /^#applications\/([a-z]+)$/.exec(location.hash); if (m) { focusStage = m[1]; if (appView !== 'board' && PL.STAGES.some(s => s.id === m[1])) appView = 'board'; } }
-addEventListener('hashchange', () => { stageFromHash(); render(true); });
+addEventListener('hashchange', () => { stageFromHash(); addFromHash(); render(true); });
 
 // ── Add a résumé: an in-page sheet. Read a file, copy the default, or start blank. ──
 function openAdd() {
@@ -748,5 +891,5 @@ async function load() {
 }
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && ['profiles', 'selectedProfile', 'applicationPreferences', 'applications', 'pendingAnswers', 'fillTrust', 'workdayAccount', 'resumeSelections', 'weeklyGoal'].some(k => changes[k])) load().then(render); });
 (async () => {
-  await load(); stageFromHash(); render();
+  await load(); stageFromHash(); render(); addFromHash();
 })();

@@ -1,30 +1,21 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ApplyKit</title>
-<link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="tiles.css"><link rel="stylesheet" href="sidepanel.css"></head>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="sidepanel.css"></head>
 <body>
-<!-- ApplyKit 3.0 Companion: one column ordered by distance from the task. Now (this page) · Up next · Pipeline · Quick copy.
-     Find replaces the column while you type. See docs/3.0-2-ux.md §3. -->
-<header class="top">
-  <div class="find" role="search">
-    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.2 3.2"/></svg>
-    <input id="q" type="search" placeholder="Find details, answers, jobs" autocomplete="off" spellcheck="false"
-      role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" aria-label="Find details, answers and applications">
-    <kbd class="hint" aria-hidden="true">/</kbd>
-  </div>
-  <button type="button" class="icon-btn" id="open-app" title="Open ApplyKit: résumés, answers, applications and settings" aria-label="Open ApplyKit"></button>
-</header>
-
-<main id="home">
-  <section id="now" aria-labelledby="now-h"><h2 class="sh" id="now-h">Now</h2><div id="now-body"></div></section>
-  <section id="next" aria-labelledby="next-h"><h2 class="sh" id="next-h">Up next</h2><ul class="grp list" id="next-list" role="list"></ul></section>
-  <section id="pipe" aria-labelledby="pipe-h"><div class="sh-row"><h2 class="sh" id="pipe-h">Pipeline</h2><button type="button" class="link" id="pipe-open">Open board</button></div><div id="pipe-body"></div></section>
-  <section id="copy" aria-labelledby="copy-h" hidden><h2 class="sh" id="copy-h">Quick copy</h2><div class="chips" id="chips"></div></section>
-</main>
-
-<main id="find" hidden>
-  <div id="results" role="listbox" aria-label="Results"></div>
-</main>
-
+<!-- ApplyKit Fill panel. Bar · résumé (real first page) · one summary line · what needs you · one button. See sidepanel.js. -->
+<header class="top" id="top"></header>
+<div hidden><div class="find" id="q-wrap" role="search">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.2 3.2"/></svg>
+  <input id="q" type="search" placeholder="Copy a detail, answer or link…" autocomplete="off" spellcheck="false"
+    role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" aria-label="Find a detail, answer, link or application to copy">
+</div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<main id="home">
+  <div id="page"></div>
+  <div class="group" id="follow" hidden></div>
+  <section id="others" aria-labelledby="others-h" hidden><h2 class="sh" id="others-h">Also open</h2><ul class="group list" id="others-list" role="list"></ul></section>
+</main>
+<main id="find" hidden><div id="results" role="listbox" aria-label="Results"></div></main>
+<footer class="foot" id="foot" hidden></footer>
 <div id="live" class="sr" aria-live="polite"></div>
-<script src="resume-store.js"></script><script src="client.js"></script><script src="pipeline.js"></script><script src="icons.js"></script><script src="sidepanel.js"></script>
+<script src="resume-store.js"></script><script src="client.js"></script><script src="pipeline.js"></script><script src="profile-match.js"></script><script src="fill-model.js"></script><script src="thumbs.js"></script><script src="sidepanel.js"></script>
 </body></html>

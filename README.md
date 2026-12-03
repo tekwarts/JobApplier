@@ -1,3 +1,38 @@
+# ApplyKit 5.0 (in progress)
+
+## What's new: the dock does everything, and every form is light
+
+- **The dock** (`capsule.js`) replaces the Capsule: a white card at the bottom of an application page.
+  - It says **Filling as Alex · Backend Engineer** with an avatar. Tap it to pick another profile; each profile shows its country flag. No résumé file and no field counts are shown.
+  - While filling it shows a progress ring and a percentage. Questions only you can answer open **one at a time in a sheet right above the bar**: dropdowns and radio groups become one-tap chips, short answers type in place, essays offer past answers, guesses ask "Looks right?". Back/Skip, progress dots, "Find on the page", and "Remember for … jobs".
+  - The last step shows what will be sent and one **Submit application** button (a single click; ApplyKit still presses only the site's own button). Then a Face ID–style ring and check, **"Successfully added to application history"**, and the dock slides down and disappears. Answers you typed wait in Answers → To review.
+- **The side panel** shows filling progress only: the meter and every field with its source. Open it from the dock's ⋯ menu.
+- **No dark mode.** Every page is light.
+- **Forms:** white fields with a hairline border, a soft shadow and an accent ring on focus; each Profile row has a coloured icon tile; countries show SVG flags (`flags.js`), not emoji.
+- Browser runs (mock data only): `tests/browser-runs/dock5.mjs`, `tests/browser-runs/window5.mjs`.
+
+# ApplyKit 4.0
+
+## What's new in 4.0: "It just fills."
+
+ApplyKit is about one verb, so every screen now has one hero, one sentence and one button. All earlier features remain.
+
+- **Fill panel (side panel).**
+  - The job sits at the top in large type, with dots for the steps.
+  - The résumé you're about to send is drawn as a sheet of paper on a stack. **‹ ›** (or the arrow keys) brings the next résumé forward, along with how well it fits ("Best match for this role", or **Why?** for reasons).
+  - On a page that's already filled, nothing changes until you answer: *"Use Backend Engineer for this job? 1 field on the page can change: Current title. What you typed stays."* Before filling, the paper you leave showing is the one Fill uses.
+  - One ring and one sentence say where things stand ("2 things need you."). Below them is only what needs you; **Show all N filled fields** reveals the rest, grouped by where each value came from.
+  - One button at the bottom always does the next right thing: Fill with … · Review N items · Continue ⌘↩ · **Review and send**. Review and send shows what will be sent; one press clicks the employer's own button.
+  - With no application open, the panel shows your résumés as a shelf of pages, plus Copy.
+- **The window.**
+  - Résumés is a gallery of pages.
+  - **Which résumé fits?** is one Spotlight-style field that names the résumé ApplyKit would send, and why.
+  - **Compare** asks you to tap two pages, then shows them side by side with the differences highlighted.
+  - The sidebar is quiet and monochrome; Applications is now History.
+- **The Capsule is an island:** a black pill that looks the same on every site, in light and dark, and grows into its sheet.
+- **Craft:** SF Pro, large titles, no borders, soft depth on paper, spring motion that respects Reduce Motion, true black in dark mode. Orange appears only where you're needed. The panel redraws only when something changes, so nothing flickers on its 2-second refresh.
+- **New module and tests:** `fill-model.js` is a pure module (sources, fit and reasons, résumé diff, page impact, readiness) with `tests/fill-model.test.cjs`. The browser run is `tests/browser-runs/fill-panel4.mjs` (mock data only). The fill engine, content-script messages and stored data are unchanged.
+
 # ApplyKit 3.0
 
 ## What's new in 3.0: Now, Up next, and a pipeline

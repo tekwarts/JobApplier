@@ -2,8 +2,8 @@
 // runtime and the bundled mock profile. Mock data only; nothing leaves the page.
 export const ext = "/Users/lixiong/Desktop/JobApplyAssistant/extension/";
 export const fixtures = "/Users/lixiong/Desktop/JobApplyAssistant/tests/fixtures/";
-export const out = "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/c7f276ba-8489-4f49-b5df-e5a2be84ae40/scratchpad/shots/";
-const names = ["react-select-bridge", "rules", "history-rules", "adapters", "application-policy", "question-engine", "page-context", "language-model", "history-platforms", "form-engine", "upload-manager", "workday-auth", "successfactors-auth", "application-tracker", "profile-match", "default-profile", "capsule"];
+export const out = globalThis.OUT || "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/46b3b66c-90f2-4d01-a446-05fd9a2c8c3a/scratchpad/shots/";
+const names = ["react-select-bridge", "rules", "history-rules", "adapters", "application-policy", "question-engine", "page-context", "language-model", "history-platforms", "form-engine", "upload-manager", "workday-auth", "successfactors-auth", "application-tracker", "profile-match", "default-profile", "flags", "capsule"];
 export async function inject(page, { auto = false, accepts = 0, asked = false, profiles: names2 = null, answers = [], past = null } = {}) {
   const fs = await import("node:fs/promises");
   const sources = await Promise.all(names.map(n => fs.readFile(ext + n + ".js", "utf8")));
@@ -19,7 +19,7 @@ export async function inject(page, { auto = false, accepts = 0, asked = false, p
     window.__msgs = [];
     window.chrome = { runtime: { id: "fixture", sendMessage: async m => { window.__msgs.push(m);
       const r = m.type === "application:auto-profile" ? { enabled: true, auto: trust.auto, policy: { key: m.key, ...trust }, profile: current, preferences: ApplyKitPolicy.effective(undefined, current), resume: null }
-        : m.type === "application:profiles" ? { profiles: list.map(p => ({ id: p.id, name: p.name })), selected: current.id }
+        : m.type === "application:profiles" ? { profiles: list.map(p => ({ id: p.id, name: p.name, firstName: p.firstName, lastName: p.lastName, email: p.email, city: p.city, country: p.country })), selected: current.id }
         : m.type === "application:select-profile" ? (current = list.find(p => p.id === m.profileId), { selected: current.id })
         : m.type === "application:fill-accepted" ? (trust.accepts++, { key: m.key, ...trust })
         : m.type === "application:fill-trust" ? (trust = { ...trust, auto: m.auto, asked: true }, { key: m.key, ...trust })
@@ -32,7 +32,7 @@ export async function inject(page, { auto = false, accepts = 0, asked = false, p
 }
 export const cap = page => page.evaluate(() => {
   const host = document.querySelector('aside[data-applykit-ui]'); if (!host) return null;
-  const r = host.shadowRoot, c = r.querySelector('.capsule'), s = r.querySelector('.sheet'), b = c.getBoundingClientRect(), cs = getComputedStyle(c);
+  const r = host.shadowRoot, c = r.querySelector('.card') || r.querySelector('.capsule'), s = r.querySelector('.sheet'), b = c.getBoundingClientRect(), cs = getComputedStyle(c);
   return { text: c.innerText.replace(/\s+/g, ' ').trim(), hidden: c.hidden, h: Math.round(b.height), w: Math.round(b.width), radius: cs.borderRadius, centre: Math.round(b.left + b.width / 2 - innerWidth / 2), bottomGap: Math.round(innerHeight - b.bottom),
     opacity: cs.opacity, sheet: s.hidden ? null : s.innerText.replace(/\s+/g, ' ').trim().slice(0, 400), marks: r.querySelectorAll('.mark').length, checkMarks: r.querySelectorAll('.mark.check').length, live: r.querySelector('[role=status].sr')?.textContent };
 });

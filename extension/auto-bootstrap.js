@@ -38,7 +38,7 @@
   }
   // ── The Capsule (capsule.js draws it; this wires it to the engine) ─────────────────────────────────────────
   // One element on the page, one primary action per state: offer → filling → review / ready → submitted → learn.
-  let choice=null,ui=null,profileList=[],activeProfile='',switching='',offerNext=null,paused=false,policy=null,trustAsked=false,progressTimer=0,progressTotal=0,learnTimer=0,suggested=new Set();
+  let choice=null,ui=null,offerPick='',profileList=[],defaultProfileId='',activeProfile='',switching='',offerNext=null,paused=false,policy=null,trustAsked=false,progressTimer=0,progressTotal=0,learnTimer=0,suggested=new Set();
   const confirmed=new Set(),remembered=new Set(),flashed=new WeakSet(),resolutionsById=new Map();
   // Later passes only report new fields, so answers are kept per field for the whole page.
   const allResolutions=()=>[...resolutionsById.values()];
@@ -46,7 +46,8 @@
   function friendly(phase){if(/^READY_FOR_REVIEW/.test(phase))return 'Ready for your review — you submit.';if(/^SCANNING/.test(phase))return 'Filling…';return phases[phase]||phase;}
   const role=p=>String(p?.name||'').replace(/\.(pdf|docx?)$/i,'').split(/\s*[-–—|·:(]\s*/)[0].trim()||'Profile';
   // The résumé version shown in "Fill with Alex · Backend": a short code in parentheses, else the role part of the profile name.
-  const versionName=p=>{const name=String(p?.name||''),code=name.match(/\(([^)]{2,24})\)/)?.[1];const r=role(p);if(code)return code;if(!r||r.length<5||new RegExp(String(p?.firstName||'^$'),'i').test(r))return String(p?.jobTitle||r||'');return r;};
+  const versionName=p=>globalThis.ApplyKitProfileMatch?.label?ApplyKitProfileMatch.label(p):legacyName(p);
+  const legacyName=p=>{const name=String(p?.name||''),code=name.match(/\(([^)]{2,24})\)/)?.[1];const r=role(p);if(code)return code;if(!r||r.length<5||new RegExp(String(p?.firstName||'^$'),'i').test(r))return String(p?.jobTitle||r||'');return r;};
   const firstName=p=>String(p?.preferredName||p?.firstName||'').trim()||role(p);
   const clean=text=>String(text||'').replace(/\s+/g,' ').replace(/^[\s*✱]+|[\s*✱]+$/g,'').trim();
   const platformName=()=>ApplyKitAdapters.detect(location.hostname,document,location);
@@ -60,8 +61,13 @@
     ui=ApplyKitCapsule.create({
       fill:()=>fillOffer(),
       menu:menuItems,
-      jump:item=>focusField(item.el),
+      jump:(item,reveal)=>reveal?revealField(item.el):focusField(item.el),
+      reveal:item=>revealField(item.el),
       answer:(item,value,remember)=>answerInline(item,value,remember),
+      choose:(item,index,remember)=>answerChoice(item,index,remember),
+      profiles:()=>dockProfiles(),
+      pickProfile:id=>pickProfile(id),
+      job:()=>({jobTitle:context?.jobTitle||tracked()?.jobTitle||'',company:context?.company||tracked()?.company||''}),
       resolved:item=>{if(item.level==='check')confirmed.add(item.id);},
       allResolved:()=>showReady(),
       trust:yes=>{trustAsked=true;send({type:'application:fill-trust',key:trustKey(),auto:yes}).then(r=>{policy=r||policy;}).catch(()=>{});showReady(true);},
@@ -79,14 +85,14 @@
     const items=[{label:'Fill again',run:()=>fillNow()}];
     if(selection?.resume)items.push({label:'Attach résumé again',run:()=>{state.uploadedResumeId=null;upload=null;state.forceUpload=true;schedule();}});
     if(profileList.length>1){items.push('-',{heading:'Fill as'});for(const p of profileList)items.push({label:versionName(p),checked:p.id===activeProfile,run:()=>{if(p.id!==activeProfile)useProfile(p.id);}});}
-    items.push('-',{label:'Answers & settings…',run:()=>send({type:'application:open-preferences'}).catch(showError)},
+    items.push('-',{label:'Show filling progress',run:()=>send({type:'application:open-panel'}).catch(()=>{})},{label:'Answers & settings…',run:()=>send({type:'application:open-preferences'}).catch(showError)},
       {label:'Pause on this site',run:()=>send({type:'application:disable-site'}).then(()=>{stop();paused=true;capsule().set({kind:'paused'});}).catch(showError)});
     return items;
   }
   async function loadProfiles(){
-    try{const {profiles=[],selected}=await send({type:'application:profiles'});profileList=profiles;activeProfile=selection?.profile.id||selected||'';}
+    try{const {profiles=[],selected}=await send({type:'application:profiles'});profileList=profiles;defaultProfileId=selected||'';activeProfile=selection?.profile.id||activeProfile||selected||'';}
     catch{profileList=[];}
-    suggestProfile();
+    suggestProfile();ui?.refresh();
   }
   // The job this page belongs to (top page only): its key and title choose the résumé version in the worker.
   function topJob(){
@@ -98,7 +104,7 @@
     const r=choice?.reason;
     if(r==='match')return {best:true,badge:'✦ Best match',why:choice.detail};
     if(r==='learned')return {best:true,badge:'✦ Your usual',why:choice.detail};
-    if(r==='same-job')return {best:true,badge:'↺ Same as before',why:choice.detail};
+    if(r==='same-job')return {best:true,badge:'↺ Used for this job before',why:choice.detail};
     return {best:false,badge:'',why:''};
   }
   // "Using Backend. This role looks like Data / ML. Switch?" Suggested once per page, never switched silently. Only when
@@ -112,6 +118,18 @@
     // Before filling, the better résumé simply becomes the offer: one tap fills with it. The ⋯ menu still lists the others.
     if(ui.state.kind==='offer'){ui.set({...ui.state,version:versionName(match.profile),best:true,bestId:match.profile.id});return;}
     ui.suggest({title:`${versionName(match.profile)} fits this job`,sub:'Using '+versionName(profileList.find(p=>p.id===activeProfile)),action:'Switch',run:()=>useProfile(match.profile.id)});
+  }
+  // The dock's profile chip and picker: every profile, the one filling now, and the one that fits this job best.
+  function dockProfiles(){
+    const st=ui?.state,showing=st?.kind==='offer'&&st.bestId?st.bestId:activeProfile;
+    return profileList.map(p=>({id:p.id,label:versionName(p),firstName:p.firstName,preferredName:p.preferredName,lastName:p.lastName,email:p.email,city:p.city,country:p.country,
+      active:p.id===showing,best:st?.kind==='offer'&&st.best&&p.id===st.bestId,isDefault:p.id===defaultProfileId}));
+  }
+  // Before filling, picking a profile only changes what Fill will use; on a filled page it switches (your typing stays).
+  function pickProfile(id){
+    const p=profileList.find(x=>x.id===id);if(!p)return;
+    if(ui?.state.kind==='offer'){offerPick=id;ui.set({...ui.state,version:versionName(p),bestId:id,best:false});return;}
+    useProfile(id);
   }
   function fillOffer(){const st=ui?.state;if(st?.kind==='offer'&&st.bestId&&st.bestId!==activeProfile)return useProfile(st.bestId);fillNow();}
   function fillNow(){
@@ -156,6 +174,24 @@
     else recordLearn(el,value);
     schedule();
   }
+  // A question with fixed options (a native select or a radio group): its options become chips in the dock.
+  function choicesFor(el){
+    if(!el?.isConnected)return null;
+    if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));return opts.length&&opts.length<=12?opts.map(o=>({label:o.textContent.trim().slice(0,60),on:o.selected&&el.value!==''})):null;}
+    if(el.type==='radio'){const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];return peers.length>1&&peers.length<=12?peers.map(r=>({label:clean(E.label(r)).slice(0,60)||r.value,on:r.checked})):null;}
+    return null;
+  }
+  function answerChoice(item,index,remember){
+    const el=item.el;if(!el?.isConnected)return;
+    let label='';
+    if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));const o=opts[index];if(!o)return;label=o.textContent.trim();setValue(el,o.value);}
+    else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];const r=peers[index];if(!r)return;label=clean(E.label(r))||r.value;r.click();}
+    for(const m of el.type==='radio'&&el.name?[...document.getElementsByName(el.name)]:[el]){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);state.machineParsed.delete(m);}
+    const question=clean(E.questionFor(el)||item.question);
+    if(remember&&question&&label){remembered.add(question);send({type:'application:save-answer',question,answer:label,country:context?.country||null}).catch(()=>{});}
+    else if(label)recordLearn(el,label);
+    schedule();
+  }
   // ── Review model: Needs you (we don't know) and Check (we guessed) ──
   const GUESS=new Set(['level-salary-default','profile-evidence']);
   const PROVENANCE={'level-salary-default':'A typical figure for this level, not one you gave','profile-evidence':'From your résumé'};
@@ -166,10 +202,10 @@
     for(const i of fieldItems()){
       if(i.status!=='missing'&&i.status!=='invalid')continue;
       const id='n:'+E.identity(i.el);if(seen.has(id))continue;seen.add(id);
-      const inline=inlineable(i.el)&&!isEssay(i.el);
-      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),
+      const inline=inlineable(i.el)&&!isEssay(i.el),choices=choicesFor(i.el);
+      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,
         provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
-        remember:inline&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))?{label:scopeLabel(),on:true}:null,
+        remember:(inline||choices)&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))?{label:scopeLabel(),on:true}:null,
         suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined});
     }
     const all=fields();
@@ -219,10 +255,11 @@
   function pressPrimary(){
     const p=primaryAction();
     if(!p||reviewModel().length){showReview();return;}
-    capsule().set({kind:'filling',text:p.final?(p.verb==='Submit'?'Submitting…':p.verb+'ing…'):'Continuing…',done:0,total:0});
+    if(p.final){const job=tracked();capsule().set({kind:'submitting',company:job?.company||context?.company||'',jobTitle:job?.jobTitle||context?.jobTitle||''});}
+    else capsule().set({kind:'filling',text:'Continuing…',done:0,total:0});
     p.el.click();
     // If the site stays on this page (a validation error), show what it flagged.
-    clearTimeout(pressTimer);pressTimer=setTimeout(()=>{if(ui?.state.kind==='filling'&&/…$/.test(ui.state.text||'')&&!tracked()?.submitted){validate(lastReport||{});showReview();}},6000);
+    clearTimeout(pressTimer);pressTimer=setTimeout(()=>{if((ui?.state.kind==='submitting'||ui?.state.kind==='filling'&&/…$/.test(ui.state.text||''))&&!tracked()?.submitted){validate(lastReport||{});showReview();}},6000);
   }
   function goToSubmit(){const b=submitCandidates().at(-1);if(b)focusField(b);}
   function stepInfo(){
@@ -245,7 +282,7 @@
         const num=v=>{const m=String(v||'').replace(/,/g,'').match(/\d+(?:\.\d+)?\s*k?/i);return m?parseFloat(m[0])*(/k/i.test(m[0])?1000:1):NaN;};
         if(r?.answer&&salary&&Math.abs(num(r.answer)-num(salary.value))>1){const when=new Date(r.appliedAt+'T12:00:00');pastNote=`Last time you told ${r.company} ${r.answer} (${isNaN(when)?r.appliedAt:when.toLocaleDateString(undefined,{month:'short',day:'numeric'})}).`;if(ui?.state.kind==='ready'&&ui.state.summary)ui.set({...ui.state,summary:{...ui.state.summary,warn:pastNote}});}
       }).catch(()=>{});}
-    const rows=[['Role',job?.jobTitle||context?.jobTitle||document.title.slice(0,60)],['Résumé',selection?.resume?.name||(globalThis.ApplyKitUpload?.candidates()||[]).find(el=>el.files?.length)?.files[0].name||'None attached'],['Answers',`${items.length}${typed?`, ${typed} typed by you`:''}`]];
+    const rows=[['Role',job?.jobTitle||context?.jobTitle||document.title.slice(0,60)],['Profile',selection?.profile?versionName(selection.profile):''],['Answers',`${items.length}${typed?`, ${typed} typed by you`:''}`]];
     if(salary)rows.push(['Salary',salary.value]);
     if(priv)rows.push(['Private',`${priv} × Prefer not to say`]);
     return {company,rows:rows.filter(([,v])=>v),warn:pastNote};
@@ -296,19 +333,21 @@
     else if(/create it yourself/i.test(message))c.set({kind:'notice',tone:'amber',text:'Create the account yourself.',sub:'Automatic account creation is off.'});
     else c.set({kind:'notice',tone:'amber',text:message.length>70?message.slice(0,68)+'…':message});
   }
-  function status(phase,report){
+  // Tell the side panel the moment something changes, so it never lags behind the page (it also polls as a fallback).
+  let notifyTimer=0;const notify=()=>{clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>{try{chrome.runtime.sendMessage({type:'applykit:changed'}).catch(()=>{});}catch{}},120);};
+  function status(phase,report){notify();
     lastPhase=phase;if(report){lastReport=report;for(const r of report.resolutions||[])if(r.fieldIdentity)resolutionsById.set(r.fieldIdentity,r);}
     const c=capsule(),ready=/^READY_FOR_REVIEW/.test(phase);
     if(ready){stopProgress();
       const job=tracked();try{sessionStorage.setItem(SNAPSHOT,JSON.stringify({key:job?.key||'',answers:answeredItems().slice(0,80).map(a=>({q:a.label,a:a.value})),resume:selection?.resume?.name||'',at:new Date().toISOString()}));}catch{}
-      if(c.state.kind==='learn'||c.state.kind==='submitted'||c.state.kind==='saved')return;
+      if(['learn','submitted','saved','submitting'].includes(c.state.kind))return;
       if(c.state.kind==='trust')return;
       return showReview();}
     if(phases[phase]||/^SCANNING/.test(phase)){
       if(phase==='WORKDAY_SIGNED_IN')return;
       if(/^(?:WORKDAY_SIGNING_IN|WORKDAY_CREATING_ACCOUNT)$/.test(phase)){c.set({kind:'filling',text:phases[phase],done:0,total:0});return;}
       // Later passes on a page already filled (conditional questions, a re-check) stay quiet.
-      if(['review','ready','best-effort','trust','learn','submitted','saved','paused','offer'].includes(c.state.kind))return;
+      if(['review','ready','best-effort','trust','learn','submitted','saved','paused','offer','submitting'].includes(c.state.kind))return;
       c.set({kind:'filling',text:/^SCANNING/.test(phase)?'Filling…':phases[phase],done:Math.min(counts.size,progressTotal||0),total:progressTotal||0});
       if(/^SCANNING/.test(phase))startProgress();
       return;
@@ -389,6 +428,12 @@
     }
     return out;
   }
+  // Bring a field into view above the dock without taking focus (the dock keeps it).
+  function revealField(el){
+    if(!el?.isConnected)return;
+    const r=el.getBoundingClientRect();
+    if(r.top<80||r.bottom>Math.max(200,innerHeight-460))el.scrollIntoView({behavior:'smooth',block:'center'});
+  }
   function focusField(el){
     if(!el?.isConnected)return;
     el.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>el.focus?.({preventScroll:true}),350);
@@ -455,7 +500,7 @@
         offerNext=next;activeProfile=next.profile.id;
         context=context||{...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
         const st=capsule().state,badge=choiceBadge();
-        if(!paused&&(st.kind!=='offer'||st.version!==versionName(next.profile)||st.badge!==badge.badge))ui.set({kind:'offer',who:firstName(next.profile),version:versionName(next.profile),...badge});
+        if(!paused&&!(offerPick&&st.kind==='offer'&&st.bestId===offerPick)&&(st.kind!=='offer'||st.version!==versionName(next.profile)||st.badge!==badge.badge))ui.set({kind:'offer',who:firstName(next.profile),version:versionName(next.profile),jobTitle:context.jobTitle||'',company:context.company||'',...badge});
         suggestProfile();return;
       }
       offerNext=null;
@@ -516,11 +561,15 @@
       let snap=null;try{const s=JSON.parse(sessionStorage.getItem(SNAPSHOT)||'null');if(s&&(!s.key||s.key===job.key))snap={answers:s.answers,resume:s.resume,at:s.at};}catch{}
       send({type:'application:track',job:{...job,submitted:true,snapshot:snap}}).then(()=>{
         stopProgress();
-        if(!learnCard(job.company||context?.company||''))capsule().set({kind:'submitted',company:job.company||context?.company||''});
+        // Answers typed on this application wait in Answers → New to review; the dock only celebrates and leaves.
+        const items=learnList().filter(x=>!remembered.has(x.question));
+        if(items.length)send({type:'application:queue-answers',answers:items.map(x=>({question:x.question,answer:x.answer,country:x.long?'':x.country}))}).catch(()=>{});
+        try{sessionStorage.removeItem(LEARN);}catch{}
+        capsule().set({kind:'submitted',company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});
       }).catch(()=>{});
     },1500);
   }
-  function manual(event){
+  function manual(event){notify();
     if(!event.isTrusted){schedule();return;}
     const el=event.composedPath?.().find(node=>node.matches?.('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed]'))||event.target;
     if(!event.isTrusted||!el?.matches?.('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed]'))return;
