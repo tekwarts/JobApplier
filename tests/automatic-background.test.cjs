@@ -1,0 +1,81 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+function harness({enabled=true,granted=true}={}){
+ const listeners=[],registrations=[];
+ const state={applicationPreferences:{automatic:{enabled}},profiles:[{id:'java',name:'Java',resumeId:'java-pdf'},{id:'python',name:'Python',resumeId:'python-pdf'}],selectedProfile:'java',resumeSelections:{java:'alternate-pdf'}};
+ const chrome={runtime:{id:'fixture',getURL:p=>'chrome-extension://fixture/'+p,onMessage:{addListener:fn=>listeners.push(fn)}},storage:{local:{setAccessLevel:async()=>{},get:async()=>state,set:async update=>Object.assign(state,update)}},permissions:{getAll:async()=>({origins:granted?['https://jobs.ashbyhq.com/*']:[]}),contains:async()=>granted},scripting:{getRegisteredContentScripts:async()=>[],unregisterContentScripts:async()=>{},registerContentScripts:async values=>registrations.push(...values)},tabs:{onUpdated:{addListener(){}},onRemoved:{addListener(){}},query:async()=>[],sendMessage:async()=>{}}};
+ const session={};chrome.storage.session={get:async key=>({[key]:session[key]}),set:async update=>Object.assign(session,update),remove:async keys=>[].concat(keys).forEach(k=>delete session[k])};
+ const context=vm.createContext({chrome,console,URL,crypto:globalThis.crypto});context.importScripts=(...names)=>names.forEach(n=>vm.runInContext(fs.readFileSync('extension/'+n,'utf8'),context));vm.runInContext(fs.readFileSync('extension/background.js','utf8'),context);
+ context.ApplyKitResumeStore.get=async id=>({id,name:id+'.pdf',type:'application/pdf',size:3,data:'YWJj'});
+ const sender={id:'fixture',tab:{id:7},url:'https://jobs.ashbyhq.com/example/application'};
+ const request=(message,from=sender)=>new Promise(resolve=>{let pending=false;for(const l of listeners)if(l(message,from,resolve)===true)pending=true;if(!pending)resolve();});context.ApplyKitResumeStore.list=async()=>[{id:'java-pdf',name:'java-pdf.pdf'}];return{state,registrations,request,sender,session};
+}
+test('persistent automatic content scripts register only for explicitly granted sites',async()=>{
+ const h=harness();await h.request({type:'application:sync-auto'},{id:'fixture',url:'chrome-extension://fixture/you.html'});
+ assert.equal(h.registrations.at(-1).allFrames,true);assert.deepEqual(Array.from(h.registrations.at(-1).matches),['https://jobs.ashbyhq.com/*']);assert.ok(h.registrations.at(-1).js.includes('auto-bootstrap.js'));
+});
+test('automatic broker returns only selected profile and its selected original file',async()=>{
+ const h=harness(),r=await h.request({type:'application:auto-profile',profileId:'python',resumeId:'python-pdf'});
+ assert.equal(r.ok,true);assert.equal(r.result.profile.id,'java');assert.equal(r.result.resume.id,'alternate-pdf');assert.equal(r.result.resume.data,'YWJj');assert.equal(r.result.profile.city,'Toronto');
+});
+test('automatic broker: global off asks first, a paused site is paused, and trust is earned per platform',async()=>{
+ const h=harness({enabled:false});const off=(await h.request({type:'application:auto-profile',key:'Ashby'})).result;assert.equal(off.enabled,true);assert.equal(off.auto,false,'automatic filling off means the Capsule asks first');
+ h.state.applicationPreferences={automatic:{enabled:true,disabledSites:['jobs.ashbyhq.com']}};const paused=(await h.request({type:'application:auto-profile'})).result;assert.equal(paused.enabled,false);assert.equal(paused.reason,'site');
+ assert.equal((await h.request({type:'application:enable-site'})).result.enabled,true);assert.deepEqual(h.state.applicationPreferences.automatic.disabledSites,[]);
+ assert.equal((await h.request({type:'application:auto-profile',key:'Ashby'})).result.auto,false,'a new platform asks first');
+ for(let i=1;i<=3;i++)assert.equal((await h.request({type:'application:fill-accepted',key:'Ashby'})).result.accepts,i);
+ assert.equal((await h.request({type:'application:fill-trust',key:'Ashby',auto:true})).result.auto,true);
+ assert.equal((await h.request({type:'application:auto-profile',key:'Ashby'})).result.auto,true,'a trusted platform fills automatically');
+ h.state.applicationPreferences={automatic:{enabled:true,mode:'always'}};assert.equal((await h.request({type:'application:auto-profile',key:'Lever'})).result.auto,true,'"every site" skips asking');
+});
+test('automatic data access rejects ungranted origins and foreign senders',async()=>{
+ const h=harness({granted:false});assert.equal((await h.request({type:'application:auto-profile'})).ok,false);
+ const g=harness();assert.equal((await g.request({type:'application:auto-profile'},{...g.sender,id:'other-extension'})).ok,false);
+});
+test('saving an answer is explicit and cannot save legal authorizations',async()=>{
+ const h=harness();assert.equal((await h.request({type:'application:save-answer',question:'I authorize a background check',answer:'Yes'})).ok,false);
+ assert.equal(h.state.profiles[0].applicationPreferences,undefined);
+ assert.equal((await h.request({type:'application:save-answer',question:'Which office?',answer:'Toronto',country:'Canada'})).ok,true);assert.equal(h.state.profiles[0].applicationPreferences.answers[0].answer,'Toronto');assert.equal(h.state.profiles[1].applicationPreferences,undefined);
+});
+test('Workday login is given only to Workday sites, never with profile data, and only when saved and enabled',async()=>{
+ const h=harness(),wd={...h.sender,url:'https://acme.wd3.myworkdayjobs.com/en-US/careers/login'};
+ assert.equal((await h.request({type:'application:workday-credentials'},wd)).result,null,'nothing saved yet');
+ h.state.workdayAccount={email:'',password:'S3cret!',enabled:true,autoCreate:true};h.state.profiles[0].email='java@example.com';
+ assert.deepEqual({...(await h.request({type:'application:workday-credentials'},wd)).result},{email:'java@example.com',password:'S3cret!',autoCreate:true});
+ assert.equal((await h.request({type:'application:workday-credentials'})).ok,false,'non-Workday host is refused');
+ assert.equal(JSON.stringify((await h.request({type:'application:auto-profile'},wd)).result).includes('S3cret!'),false,'profile payload never carries the password');
+ h.state.workdayAccount.enabled=false;assert.equal((await h.request({type:'application:workday-credentials'},wd)).result,null);
+});
+test('application tracking keeps one record per job and freezes the profile once submitted',async()=>{
+ const h=harness(),wd={...h.sender,url:'https://acme.wd3.myworkdayjobs.com/en-US/careers/job/X/apply'};
+ const job={key:'acme.wd3.myworkdayjobs.com/en-US/careers/job/X',url:'https://acme.wd3.myworkdayjobs.com/en-US/careers/job/X',company:'Acme',jobTitle:'Engineer',platform:'Workday'};
+ assert.equal((await h.request({type:'application:track',job},wd)).result.status,'In progress');
+ await h.request({type:'application:track',job},wd);assert.equal(h.state.applications.length,1);
+ assert.equal(h.state.applications[0].profileName,'Java');assert.equal(h.state.applications[0].appliedAt,'');
+ assert.equal((await h.request({type:'application:track',job:{...job,submitted:true}},wd)).result.status,'Submitted');
+ assert.match(h.state.applications[0].appliedAt,/^\d{4}-\d{2}-\d{2}$/);
+ h.state.selectedProfile='python';await h.request({type:'application:track',job:{...job,jobTitle:'Renamed'}},wd);
+ assert.equal(h.state.applications[0].profileName,'Java','submitted record keeps the profile that was used');assert.equal(h.state.applications[0].jobTitle,'Engineer');
+ assert.equal((await h.request({type:'application:track',job:{...job,key:'',url:'javascript:alert(1)'}},wd)).ok,false);
+});
+
+test('a tab filled from the popup reports its application even without automatic access or with automatic filling off',async()=>{
+ const job={key:'jobs.ashbyhq.com/example',url:'https://jobs.ashbyhq.com/example',company:'Example',jobTitle:'Engineer',platform:'Ashby'};
+ for(const options of [{granted:false}]){
+  const h=harness(options);
+  await h.request({type:'application:track',job});assert.equal(h.state.applications,undefined,'no popup fill yet: nothing is recorded');
+  h.session['applykit:track:7']={origin:'https://jobs.ashbyhq.com',profileId:'java',resumeId:'java-pdf',expiresAt:Date.now()+60000};
+  assert.equal((await h.request({type:'application:track',job})).result.status,'In progress');
+  assert.equal((await h.request({type:'application:track',job:{...job,submitted:true}})).result.status,'Submitted');
+  assert.equal(h.state.applications[0].profileName,'Java');assert.equal(h.state.applications[0].resumeName,'java-pdf.pdf');
+  await h.request({type:'application:track',job:{...job,key:'other'}},{...h.sender,url:'https://evil.example/apply'});assert.ok(!h.state.applications.some(a=>a.key==='other'),'another origin in the tab is refused');
+  h.session['applykit:track:7'].expiresAt=Date.now()-1;await h.request({type:'application:track',job:{...job,key:'later'}});assert.ok(!h.state.applications.some(a=>a.key==='later'),'expired records are refused');
+ }
+});
+test('seed v10 moves the unchanged old default address and keeps an edited one',async()=>{
+ const seed=require('../extension/default-profile.js');assert.equal(seed.profile.address,'33 Charles St E');assert.equal(seed.profile.postalCode,'M4Y 0A2');
+ for(const [address,postalCode,expected] of [['75 St Nicholas Street','M4Y 0A5','33 Charles St E'],['1 Custom Rd','M5V 1A1','1 Custom Rd']]){
+  const h=harness();h.state.defaultProfileSeeded=9;h.state.profiles=[{...seed.profile,address,postalCode}];h.state.selectedProfile=seed.profile.id;
+  await h.request({type:'application:sync-auto'},{id:'fixture',url:'chrome-extension://fixture/you.html'});
+  const r=await h.request({type:'application:auto-profile'});assert.equal(r.result.profile.address,expected);
+ }
+});

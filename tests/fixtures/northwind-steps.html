@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Senior Backend Engineer - Northwind Labs Careers</title>
+<!-- Fictional Workday-style multi-step application for Capsule tests. Mock data only; "Submit" only shows a thank-you message. -->
+<style>body{font:14px -apple-system,sans-serif;background:#f4f5f7;margin:0;color:#222}main{max-width:720px;margin:30px auto;background:#fff;border-radius:8px;padding:28px 32px 90px}
+ol[data-automation-id=progressBar]{display:flex;gap:6px;list-style:none;padding:0;margin:0 0 20px;font-size:12px}ol li{padding:4px 10px;border-radius:12px;background:#eee}ol li[data-automation-id=progressBarActiveStep]{background:#0875e1;color:#fff}
+label{display:grid;gap:4px;font-weight:600;margin-bottom:14px}input,textarea{font:inherit;padding:8px;border:1px solid #bbb;border-radius:4px}
+footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:12px;display:flex;justify-content:flex-end;gap:8px}button{font:600 14px sans-serif;padding:9px 18px;border-radius:16px;border:1px solid #0875e1;background:#0875e1;color:#fff}button.back{background:#fff;color:#0875e1}</style></head>
+<body><div data-automation-id="applyFlowPage"><main id="m"></main>
+<footer><button class="back" type="button" data-automation-id="pageFooterBackButton">Back</button><button type="button" data-automation-id="pageFooterNextButton" id="next">Save and Continue</button></footer></div>
+<script>
+const steps=['My Information','Application Questions','Review'];
+function render(){const i=Math.max(0,steps.indexOf(decodeURIComponent(location.hash.slice(1))));
+  const bar='<ol data-automation-id="progressBar">'+steps.map((s,j)=>`<li data-automation-id="${j===i?'progressBarActiveStep':j<i?'progressBarCompletedStep':'progressBarInactiveStep'}"><label>${s}</label></li>`).join('')+'</ol>';
+  const body=i===0?'<h2>My Information</h2><label>First Name *<input id="fn" name="firstName" required aria-required="true"></label><label>Last Name *<input id="ln" name="lastName" required aria-required="true"></label><label>Email Address *<input id="em" type="email" name="email" required aria-required="true"></label>'
+   :i===1?'<h2>Application Questions</h2><label>Why do you want to work at Northwind? *<textarea id="why" required aria-required="true"></textarea></label>'
+   :'<h2>Review</h2><p>Please review your application.</p>';
+  document.getElementById('m').innerHTML=bar+body;document.getElementById('next').textContent=i===2?'Submit':'Save and Continue';}
+document.getElementById('next').onclick=()=>{const i=Math.max(0,steps.indexOf(decodeURIComponent(location.hash.slice(1))));
+  if(i<2){location.hash=encodeURIComponent(steps[i+1]);}else{document.getElementById('m').innerHTML='<h1>Thank you for applying!</h1><p>Your application has been submitted.</p>';document.querySelector('footer').remove();}};
+addEventListener('hashchange',render);render();
+</script></body></html>

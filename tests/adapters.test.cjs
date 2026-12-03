@@ -1,0 +1,27 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const A = require('../extension/adapters.js');
+test('detects mainstream ATS hosts without accepting lookalike hosts', () => {
+  for (const [host, expected] of Object.entries({ 'job-boards.greenhouse.io': 'Greenhouse', 'boards.greenhouse.io': 'Greenhouse', 'jobs.ashbyhq.com': 'Ashby', 'jobs.lever.co': 'Lever', 'acme.wd1.myworkdayjobs.com': 'Workday', 'apply.workable.com': 'Workable', 'jobs.smartrecruiters.com': 'SmartRecruiters', 'careers-acme.icims.com': 'iCIMS', 'acme.bamboohr.com': 'BambooHR', 'acme.recruitee.com': 'Recruitee', 'acme.teamtailor.com': 'Teamtailor', 'jobs.jobvite.com': 'Jobvite', 'acme.successfactors.com': 'SuccessFactors', 'acme.oraclecloud.com': 'Oracle Recruiting' })) assert.equal(A.detect(host), expected);
+  assert.equal(A.detect('greenhouse.io.evil.com'), 'Standard form');
+});
+test('recognizes Ashby system fields, Workday automation names, and Lever URLs', () => {
+  assert.equal(A.alias('_systemfield_name'), 'fullName'); assert.equal(A.alias('_systemfield_email'), 'email');
+  assert.equal(A.alias('formField-firstName'), 'firstName'); assert.equal(A.alias('urls[LinkedIn]'), 'linkedin');
+  assert.equal(A.alias('org'), 'currentCompany'); assert.equal(A.alias('unrecognized'), null);
+});
+test('matches country, region and degree options conservatively', () => {
+  assert.equal(A.matches('United States of America', 'US', 'country'), true);
+  assert.equal(A.matches('Ontario', 'ON', 'state'), true); assert.equal(A.matches('California', 'CA', 'state'), true);
+  assert.equal(A.matches('CA', 'Canada', 'country'), true); assert.equal(A.matches('California', 'Canada', 'country'), false);
+  assert.equal(A.matches("Bachelor's degree", 'BSc', 'degree'), true);
+  assert.equal(A.matches('United Kingdom', 'United', 'country'), false);
+  assert.equal(A.matches('Toronto, ON, Canada', 'Toronto', 'city', { country: 'Canada' }), true);
+  assert.equal(A.matches('Toronto, Australia', 'Toronto', 'city', { country: 'Canada' }), false);
+});
+test('answers screening questions only from explicit saved answers, and excludes consent', () => {
+  const profile = { customAnswers: [{ question: 'Do you need visa sponsorship?', answer: 'No' }, { question: 'I agree to the terms', answer: 'Yes' }] };
+  assert.equal(A.explicitAnswer(profile, 'Do you need visa sponsorship? *'), 'No');
+  assert.equal(A.explicitAnswer(profile, 'Are you authorized to work?'), null);
+  assert.equal(A.explicitAnswer(profile, 'I agree to the terms'), null);
+});

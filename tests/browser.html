@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ApplyKit browser tests</title></head><body><h1>ApplyKit fill integration</h1>
+<form onsubmit="window.submitted=true;return false">
+<label>First name<input id="first" name="firstName"></label><label>Last name<input id="last"></label>
+<label>Email<input type="email" id="email" value="existing@example.com"></label>
+<label>Phone<input type="tel" id="phone"></label>
+<label>Country<select id="country"><option value="">Select a country</option><option value="CA">Canada</option></select></label>
+<label>State<select id="state"><option value="">Choose a province</option><option value="ON">Ontario</option></select></label>
+<label>City<input id="city"></label><label>Reference email<input id="reference"></label>
+<label>Country of citizenship<input id="citizenship"></label><label>Salary<input id="salary" type="number"></label>
+<label>First name<input id="hidden" hidden></label>
+<label>Resume<input id="resume" type="file" accept=".pdf"></label><label>Cover letter<input id="cover" type="file"></label>
+<label><input type="checkbox" id="consent">I consent</label><button type="submit">Submit</button></form>
+<pre id="results">Running…</pre>
+<script>window.chrome={runtime:{id:'test-extension',onMessage:{addListener(fn){window.fillListener=fn;},removeListener(fn){if(window.fillListener===fn)window.fillListener=null;}}}};</script>
+<script src="/extension/rules.js"></script><script src="/extension/history-rules.js"></script><script src="/extension/adapters.js"></script><script src="/extension/form-engine.js"></script><script src="/extension/content.js"></script><script src="/extension/content.js"></script>
+<script>
+(async()=>{
+ const results=[];const assert=(condition,name)=>{results.push({name,pass:!!condition});};
+ let inputs=0;document.getElementById('first').addEventListener('input',()=>inputs++);
+ const message={type:'applykit:fill',profile:{firstName:'Avery',lastName:'Chen',email:'avery@example.com',phone:'+14165550100',country:'Canada',state:'Ontario',city:'Toronto'},resume:{name:'engineering.pdf',type:'application/pdf',data:btoa('%PDF-1.4 test fixture'),updatedAt:Date.now()}};
+ const report = await new Promise(resolve => window.fillListener(message,{id:'test-extension'},resolve));
+ assert(document.getElementById('first').value==='Avery','fills first name');
+ assert(document.getElementById('last').value==='Chen','fills last name');
+ assert(document.getElementById('email').value==='existing@example.com','preserves existing email');
+ assert(document.getElementById('country').value==='CA','selects country by visible text');
+ assert(document.getElementById('state').value==='ON','selects province by visible text');
+ assert(document.getElementById('resume').files[0]?.name==='engineering.pdf','attaches selected resume');
+ assert((await document.getElementById('resume').files[0].text())==='%PDF-1.4 test fixture','preserves original file bytes');
+ assert(document.getElementById('cover').files.length===0,'leaves cover letter alone');
+ assert(!document.getElementById('consent').checked&&!window.submitted,'does not consent or submit');
+ for(const id of ['reference','citizenship','salary','hidden'])assert(document.getElementById(id).value==='',`leaves ${id} alone`);
+ assert(inputs===1,'dispatches input for reactive forms');assert(report.preserved===1,'reports preserved answers');
+ await new Promise(resolve => window.fillListener({...message,overwrite:true},{id:'test-extension'},resolve));
+ assert(document.getElementById('email').value==='avery@example.com','explicit overwrite replaces existing value');
+ let called=false;window.fillListener(message,{id:'untrusted'},()=>called=true);assert(!called,'ignores messages from another extension');
+ window.testResults=results;document.getElementById('results').textContent=JSON.stringify(results,null,2);
+})();
+</script></body></html>

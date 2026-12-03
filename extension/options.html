@@ -1,0 +1,174 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ApplyKit · Profiles &amp; resumes</title><link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="styles.css"></head><body class="app">
+<aside class="nav" aria-label="ApplyKit">
+<div class="brand"><span class="mark">ak</span><div><strong>ApplyKit</strong><small>Your job search</small></div></div>
+<a class="nav-item nav-i-applications" href="you.html#applications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.5h17"/></svg><span>Applications</span><b class="nav-count" id="nav-count-applications" hidden></b></a>
+<a class="nav-item nav-i-profiles" href="#profiles" data-tab="profiles" data-alias="profile resumes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>Profiles</span><b class="nav-count" id="nav-count-profiles" hidden></b></a>
+<a class="nav-item nav-i-answers" href="you.html#answers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4 3.5v-3.5h0a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span>Answers</span></a>
+<a class="nav-item nav-i-settings" href="you.html#sites"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/></svg><span>Settings</span></a>
+<div class="nav-filling" id="nav-filling" hidden><span class="nav-filling-dot" aria-hidden="true"></span><label for="filling-as"><small>Filling as</small><select id="filling-as" aria-label="Profile ApplyKit fills with"></select></label></div>
+</aside>
+<main class="main">
+<section class="panel gallery-panel" data-panel="profiles" aria-labelledby="gallery-title">
+<header class="panel-head row"><div><h1 id="gallery-title">Profiles</h1><p>Versions of you for different kinds of roles. ApplyKit fills applications with the one marked “Filling as”.</p></div>
+<div class="head-actions"><button type="button" id="new-profile" class="primary">＋ New profile</button></div></header>
+<div id="profiles" class="gallery" role="list" aria-label="Your profiles"></div>
+<p id="gallery-hint" class="gallery-hint" hidden>Make another version for a different kind of role, with its own resume and summary.</p>
+</section>
+<section class="panel" data-panel="profile" aria-labelledby="editor-title" hidden>
+<nav class="pf-top" aria-label="Profile"><a href="#profiles" class="pf-back" id="pf-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>Profiles</a><label class="pf-switch-wrap"><span class="sr-only">Show profile</span><select id="pf-switch"></select></label></nav>
+<div id="import-review" class="review-banner" hidden><div class="review-top"><span class="review-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.01"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div><strong>Review your imported draft</strong><small id="import-engine" class="muted">Extracted on this device</small></div><button type="button" id="refine-ai" class="ai-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Extract with AI</span></button></div><ul id="import-warnings"></ul><details><summary>Extracted source text</summary><pre id="import-source"></pre></details></div>
+<form id="profile-form" class="card editor" novalidate>
+<header class="profile-hero">
+<div class="avatar-wrap"><button type="button" id="profile-avatar" class="avatar" title="Add a profile photo" aria-label="Add a profile photo">+</button><input id="photo-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden><button type="button" id="photo-remove" class="text-button avatar-remove" hidden>Remove photo</button></div>
+<div class="hero-text"><p id="editor-title" class="eyebrow">Create a profile</p><h1 id="hero-name">New profile</h1><p id="hero-sub" class="hero-sub">Add your details, or import them from a resume.</p><div id="hero-chips" class="hero-chips"></div></div>
+<div class="hero-actions"><button type="button" id="edit-toggle" class="pill-btn primary-soft">Edit</button><button type="button" id="duplicate-profile" class="pill-btn" title="Start a new profile from this one">Duplicate</button></div>
+<div class="completeness" title="Profile completeness"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="track" cx="22" cy="22" r="19"/><circle id="completeness-ring" class="progress" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="0 100"/></svg><b id="completeness">0%</b><small>complete</small></div>
+</header>
+<div class="resume-tile" id="resume-tile"><span class="rt-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/></svg></span>
+<span class="rt-text"><label for="resumeId">Resume</label><select id="resumeId" name="resumeId"></select><small id="rt-meta"></small></span>
+<span class="rt-actions"><button type="button" id="rt-download">Download</button><label class="rt-upload">Replace…<input id="rt-file" type="file" accept=".pdf,.doc,.docx"></label></span></div>
+<div class="profile-label"><label for="name">Profile name *</label><input id="name" name="name" required maxlength="100" placeholder="e.g. Java Backend Engineer · Canada"><span class="tag">Local &amp; private</span></div>
+<div class="pf-todo" id="pf-todo" hidden></div>
+<div class="pf-layout">
+<div class="pf-sections">
+
+<section class="pf-sec" id="sec-about" data-sec="about" aria-labelledby="h-about">
+<div class="pf-check" hidden><span>Imported from your resume. Check these details.</span><button type="button" class="pf-ok">Looks right</button></div>
+<h2 id="h-about" class="pf-h">About</h2>
+<div class="pf-group"><p class="pf-gl" data-keys="firstName lastName preferredName">Name</p><div class="form-grid">
+<div class="field"><label for="firstName">First name *</label><input id="firstName" name="firstName" required autocomplete="given-name"></div>
+<div class="field"><label for="lastName">Last name *</label><input id="lastName" name="lastName" required autocomplete="family-name"></div>
+<div class="field"><label for="preferredName">Preferred name</label><input id="preferredName" name="preferredName" autocomplete="nickname" placeholder="If different from first name"></div>
+</div></div>
+<div class="pf-group"><p class="pf-gl" data-keys="email phone phoneType">Contact</p><div class="form-grid">
+<div class="field"><label for="email">Email *</label><input id="email" name="email" type="email" required autocomplete="email"></div>
+<div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+1 416 555 0100"></div>
+<div class="field"><label for="phoneType">Phone type</label><select id="phoneType" name="phoneType" class="as-seg"><option value="">Not set</option><option value="Mobile">Mobile</option><option value="Home">Home</option><option value="Business">Work</option></select></div>
+</div></div>
+<div class="pf-group"><p class="pf-gl" data-keys="address address2 city state postalCode country">Address</p><p id="address-summary" class="pf-address"></p><div class="form-grid pf-address-fields">
+<div class="field wide"><label for="address">Street address</label><input id="address" name="address" autocomplete="address-line1"></div>
+<div class="field wide"><label for="address2">Apartment, suite or unit</label><input id="address2" name="address2" autocomplete="address-line2"></div>
+<div class="field"><label for="city">City</label><input id="city" name="city" autocomplete="address-level2"></div>
+<div class="field"><label for="state">Province / state</label><input id="state" name="state" autocomplete="address-level1" placeholder="Ontario"></div>
+<div class="field"><label for="postalCode">Postal code</label><input id="postalCode" name="postalCode" autocomplete="postal-code"></div>
+<div class="field"><label for="country">Country</label><input id="country" name="country" autocomplete="country-name" placeholder="Canada"></div>
+</div></div>
+<div class="pf-group"><p class="pf-gl" data-keys="jobTitle currentCompany yearsOfExperience expectedSalary noticePeriod">Work</p><div class="form-grid">
+<div class="field"><label for="jobTitle">Current job title</label><input id="jobTitle" name="jobTitle" placeholder="Software Engineer"></div>
+<div class="field"><label for="currentCompany">Current company</label><input id="currentCompany" name="currentCompany"></div>
+<div class="field"><label for="yearsOfExperience">Years of experience</label><input id="yearsOfExperience" name="yearsOfExperience" type="number" min="0" max="50" placeholder="Worked out from your jobs"></div>
+<div class="field"><label for="expectedSalary">Expected salary</label><input id="expectedSalary" name="expectedSalary" placeholder="e.g. 120000"></div>
+<div class="field"><label for="noticePeriod">Notice period</label><input id="noticePeriod" name="noticePeriod" placeholder="e.g. 2 weeks"></div>
+</div></div>
+<div class="pf-group"><p class="pf-gl" data-keys="linkedin github portfolio">Links</p><div class="form-grid pf-links">
+<div class="field link-li"><label for="linkedin">LinkedIn</label><input id="linkedin" name="linkedin" type="url" placeholder="https://linkedin.com/in/you"></div>
+<div class="field link-gh"><label for="github">GitHub</label><input id="github" name="github" type="url" placeholder="https://github.com/you"></div>
+<div class="field wide link-web"><label for="portfolio">Website</label><input id="portfolio" name="portfolio" type="url" placeholder="https://your-site.com"></div>
+</div></div>
+<div class="pf-group"><p class="pf-gl" data-keys="summary">Summary</p><div class="field wide"><label for="summary" class="sr-only">Professional summary</label><textarea id="summary" rows="4" placeholder="Two or three sentences about you"></textarea></div></div>
+</section>
+
+<section class="pf-sec" id="sec-experience" data-sec="experience" aria-labelledby="h-experience">
+<div class="pf-check" hidden><span>Imported from your resume. Check employers, titles and dates.</span><button type="button" class="pf-ok" data-confirm="history">Looks right</button></div>
+<div class="pf-hrow"><h2 id="h-experience" class="pf-h" data-keys="workHistory">Experience <span id="count-work" class="pf-count">0</span></h2><button type="button" id="add-work" class="pf-add">Add position</button></div>
+<ol id="work-timeline" class="timeline"></ol>
+<p id="work-total" class="pf-total"></p>
+<div class="pf-switches">
+<label class="pf-switch"><span><strong>I've checked these jobs</strong><small>Employers, titles and dates are right.</small></span><input id="historyConfirmed" type="checkbox" class="ios-switch"></label>
+<label class="pf-switch"><span><strong>This is my complete work history</strong><small>Lets ApplyKit answer “Have you worked here before?” with No for other companies.</small></span><input id="historyComplete" type="checkbox" class="ios-switch"></label>
+</div>
+<div id="work-history" class="editor-store" hidden></div>
+</section>
+
+<section class="pf-sec" id="sec-education" data-sec="education" aria-labelledby="h-education">
+<div class="pf-check" hidden><span>Imported from your resume. Check schools and dates.</span><button type="button" class="pf-ok">Looks right</button></div>
+<div class="pf-hrow"><h2 id="h-education" class="pf-h" data-keys="education">Education <span id="count-education" class="pf-count">0</span></h2><button type="button" id="add-education" class="pf-add">Add education</button></div>
+<ol id="education-timeline" class="timeline"></ol>
+<div id="education-history" class="editor-store" hidden></div>
+</section>
+
+<section class="pf-sec" id="sec-skills" data-sec="skills" aria-labelledby="h-skills">
+<h2 id="h-skills" class="pf-h">Skills</h2>
+<div class="pf-group"><p class="pf-gl" data-keys="technicalSkills">Technical skills</p><div class="tokens" id="skills-tokens" data-for="technicalSkills"></div><textarea id="technicalSkills" hidden aria-hidden="true"></textarea></div>
+<div class="pf-group"><p class="pf-gl" data-keys="certifications">Certifications</p><div class="tokens" id="cert-tokens" data-for="certifications"></div><textarea id="certifications" hidden aria-hidden="true"></textarea></div>
+<div class="pf-group"><p class="pf-gl" data-keys="projectsText">Projects</p><div class="field wide"><label for="projectsText" class="sr-only">Projects</label><textarea id="projectsText" rows="5" placeholder="One project per paragraph: name, what it does, link"></textarea></div></div>
+</section>
+
+<section class="pf-sec" id="sec-languages" data-sec="languages" aria-labelledby="h-languages">
+<div class="pf-hrow"><h2 id="h-languages" class="pf-h" data-keys="languages">Languages <span id="count-languages" class="pf-count">0</span></h2><button type="button" id="add-language" class="pf-add">Add language</button></div>
+<div id="languages" class="lang-list"></div>
+</section>
+</div>
+
+<nav class="pf-index" aria-label="Profile sections">
+<a href="#sec-about" data-sec="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>About</span></a>
+<a href="#sec-experience" data-sec="experience"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM9 8V6h6v2M4 13h16"/></svg><span>Experience</span><b id="idx-work"></b></a>
+<a href="#sec-education" data-sec="education"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-4 9 4-9 4zM7 11v4c1.5 1.6 3.2 2.3 5 2.3s3.5-.7 5-2.3v-4"/></svg><span>Education</span><b id="idx-education"></b></a>
+<a href="#sec-skills" data-sec="skills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Skills</span><b id="idx-skills"></b></a>
+<a href="#sec-languages" data-sec="languages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5s1.2-6.1 3.5-8.5z"/></svg><span>Languages</span><b id="idx-languages"></b></a>
+</nav>
+</div>
+
+<dialog id="entry-sheet" class="sheet entry-sheet" aria-labelledby="entry-sheet-title"><div class="sheet-body">
+<header class="sheet-head"><h2 id="entry-sheet-title">Position</h2><button type="button" id="entry-done" class="pill-btn primary-soft">Done</button></header>
+<div id="entry-slot"></div>
+<div class="entry-sheet-foot"><button type="button" id="entry-remove" class="danger">Remove</button></div>
+</div></dialog>
+<!-- Moved to Answers: kept so profiles saved by older versions are read the same way. Not edited here. -->
+<div class="moved-fields" hidden>
+<p class="section-label">Work authorization &amp; preferences</p>
+<div class="field"><label for="workAuthorized">Legally authorized to work</label>
+<select id="workAuthorized" name="workAuthorized"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="requiresSponsorship">Requires visa sponsorship</label>
+<select id="requiresSponsorship" name="requiresSponsorship"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="willingToRelocate">Willing to relocate</label>
+<select id="willingToRelocate" name="willingToRelocate"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="workLocation">Work location preference</label>
+<select id="workLocation" name="workLocation"><option value="">— not set —</option><option value="Remote">Remote</option><option value="Hybrid">Hybrid</option><option value="On-site">On-site</option><option value="No preference">No preference</option></select></div>
+
+<p class="section-label">Conflict of interest &amp; previous employment</p>
+<div class="field"><label for="previouslyEmployed">Previously employed by the company asked about (when it is not in your work history)</label>
+<select id="previouslyEmployed" name="previouslyEmployed"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="previouslyApplied">Previously applied to the company asked about</label>
+<select id="previouslyApplied" name="previouslyApplied"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="relativesAtEmployer">Relatives or romantic partners working at the employer</label>
+<select id="relativesAtEmployer" name="relativesAtEmployer"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="knowsEmployee">Know someone working at the employer</label>
+<select id="knowsEmployee" name="knowsEmployee"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="governmentOfficial">Am, or am related to / referred by, a senior government official</label>
+<select id="governmentOfficial" name="governmentOfficial"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="seniorCommercialReferral">Referred by a senior commercial person (another company's executive)</label>
+<select id="seniorCommercialReferral" name="seniorCommercialReferral"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div class="field"><label for="conflictOfInterest">Other conflicts of interest (outside business, competitor interests)</label>
+<select id="conflictOfInterest" name="conflictOfInterest"><option value="">— not set —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+<div id="custom-answers"></div><button type="button" id="add-answer"></button></div>
+<div class="actions sticky"><button type="button" id="delete-profile" class="danger" hidden>Delete profile</button><span id="new-label" class="muted">Make it yours.</span><button class="primary" type="submit">Save profile</button></div></form>
+</section>
+<dialog id="import-sheet" class="sheet" aria-labelledby="sheet-title"><div class="sheet-body">
+<header class="sheet-head"><h2 id="sheet-title">New profile</h2><button type="button" id="sheet-close" class="sheet-x" aria-label="Close">✕</button></header>
+<p class="sheet-lede">Start from your resume: ApplyKit reads it on this device and opens a draft for you to review.</p>
+<section class="import-drop" aria-labelledby="import-heading"><span class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span><h3 id="import-heading">Drop your resume here</h3><p class="muted">PDF or DOCX, up to 8 MB</p><label class="drop-btn" for="import-upload">Choose file…</label><input id="import-upload" type="file" accept=".pdf,.docx"><details class="paste-import"><summary>Or paste resume text</summary><label for="resume-text">Resume text (also works for scanned or unsupported files)</label><textarea id="resume-text" rows="8" maxlength="1000000" placeholder="Paste the text from your resume here…"></textarea><button type="button" id="parse-text">Extract into a new profile</button></details></section>
+<div class="sheet-alt"><button type="button" id="sheet-blank" class="ans-link">Start from scratch</button><span aria-hidden="true">·</span><button type="button" id="sheet-copy" class="ans-link">Copy the current profile</button></div>
+<details class="sheet-ai"><summary>AI extraction <span id="ai-state-sum"></span></summary><section class="ai-card" aria-labelledby="ai-heading"><form id="ai-form"><div class="ai-head"><span class="ai-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span><div><h2 id="ai-heading">AI extraction</h2><p class="muted">Optional. After reading the PDF on this device, ApplyKit asks an LLM with your own API key to turn the text into a checked profile: names, employers, roles, dates and bullets.</p></div><span id="ai-state" class="tag">Off</span></div>
+<div class="form-grid">
+<div class="field"><label for="aiProvider">Provider</label><select id="aiProvider"><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="openai">ChatGPT (OpenAI)</option><option value="claude">Claude (Anthropic)</option></select></div>
+<div class="field"><label for="aiModel">Model (optional)</label><input id="aiModel" spellcheck="false" placeholder="Default model"></div>
+<div class="field wide"><label for="aiKey" id="aiKeyLabel">API key</label><input id="aiKey" type="password" autocomplete="off" spellcheck="false"></div>
+</div>
+<label class="check switch"><input id="aiAuto" type="checkbox">Use AI extraction for every resume import</label>
+<p class="muted"><small>When used, the resume's extracted text (not the PDF file) is sent to the provider you choose. Keys are stored unencrypted in this browser's ApplyKit storage, one per provider. Chrome asks once for permission to contact the provider. If the request fails, ApplyKit keeps the on-device extraction. You can also run it on a single draft with <strong>Extract with AI</strong> on the review banner.</small></p>
+<div class="actions"><button type="button" id="ai-clear" class="danger">Remove this key</button><button class="primary" type="submit">Save AI settings</button></div></form></section></details>
+</div></dialog>
+<section class="panel" data-panel="resumes" hidden>
+<header class="panel-head"><h1>Resumes</h1><p>Every resume you have added, and which profile uses it. A resume no profile uses can start a new one.</p></header>
+<section class="card resumes"><div class="row"><div><h2>All resumes</h2></div><span id="resume-count" class="tag">0 files</span></div><div id="resume-list" class="resume-list"></div><div class="upload"><label for="upload">Add a resume · PDF, DOC, DOCX · up to 8 MB each</label><input id="upload" type="file" accept=".pdf,.doc,.docx"><label class="check"><input id="extract-on-upload" type="checkbox" checked>Create a profile draft from this upload</label><p class="muted">Files stay in this Chrome profile. Use the original file format accepted by the employer.</p></div></section>
+</section>
+<div id="status" class="notice page-status toast" role="status" aria-live="polite" hidden></div>
+</main>
+<dialog id="propagate" class="app-dialog propagate-dialog" aria-labelledby="propagate-heading"><form method="dialog">
+<h2 id="propagate-heading">Apply this change to other profiles too?</h2>
+<p class="muted">You changed <span id="propagate-fields"></span>. Copy the new values to:</p>
+<div id="propagate-profiles" class="propagate-list"></div>
+<div class="actions"><button value="none" type="submit">Only this profile</button><span></span><button value="apply" id="propagate-apply" class="primary" type="submit">Apply to selected</button></div>
+</form></dialog>
+<script src="tabs.js"></script><script src="nav.js"></script><script src="resume-store.js"></script><script src="client.js"></script><script src="profile-model.js"></script><script src="history-editor.js"></script><script src="answers-editor.js"></script><script src="resume-text.js"></script><script src="pdf-layout.js"></script><script src="resume-parser.js"></script><script src="ai-extract.js"></script><script src="language-model.js"></script><script src="languages-editor.js"></script><script src="metadata-editor.js"></script><script src="options.js"></script><script src="profile-page.js"></script></body></html>

@@ -1,0 +1,4066 @@
+[
+  {
+    "employer": "Veeva Systems",
+    "ats": "Lever",
+    "url": "https://jobs.lever.co/veeva/b50030bc-06a2-4389-a4a3-8c381e0f6fe1/apply",
+    "collectionDate": "2026-11-26T21:29:03.164Z",
+    "status": "observed",
+    "title": "Veeva Systems - Principal Software Engineer - Python",
+    "questions": [
+      {
+        "originalQuestion": "Resume/CV ATTACH RESUME/CVCouldn't auto-read resume.Analyzing resume...Success!",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Full name\u2731",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Email\u2731",
+        "inputType": "email",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current location No location found. Try entering a different locationLoading",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current company",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "LinkedIn URL",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "US",
+        "inputType": "radio",
+        "availableOptions": [
+          "US",
+          "Canada",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Canada",
+        "inputType": "radio",
+        "availableOptions": [
+          "US",
+          "Canada",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Other",
+        "inputType": "radio",
+        "availableOptions": [
+          "US",
+          "Canada",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "AST",
+        "inputType": "radio",
+        "availableOptions": [
+          "AST",
+          "EST",
+          "CST",
+          "MST",
+          "PST",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "EST",
+        "inputType": "radio",
+        "availableOptions": [
+          "AST",
+          "EST",
+          "CST",
+          "MST",
+          "PST",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "CST",
+        "inputType": "radio",
+        "availableOptions": [
+          "AST",
+          "EST",
+          "CST",
+          "MST",
+          "PST",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "MST",
+        "inputType": "radio",
+        "availableOptions": [
+          "AST",
+          "EST",
+          "CST",
+          "MST",
+          "PST",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "PST",
+        "inputType": "radio",
+        "availableOptions": [
+          "AST",
+          "EST",
+          "CST",
+          "MST",
+          "PST",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Other",
+        "inputType": "radio",
+        "availableOptions": [
+          "AST",
+          "EST",
+          "CST",
+          "MST",
+          "PST",
+          "Other"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I understand that next steps will be sent via email and I have marked the sender addresses above as safe.",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes, Veeva Systems can contact me about future job opportunities for up to 2 yearsPrivacy policy",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "OpenTable",
+    "ats": "Greenhouse",
+    "url": "https://job-boards.greenhouse.io/opentable/jobs/8908244002",
+    "collectionDate": "2026-11-26T21:29:04.985Z",
+    "status": "observed",
+    "title": "Job Application for Senior Engineering Manager \u2013 Hospitality Guest Team at OpenTable",
+    "questions": [
+      {
+        "originalQuestion": "First Name*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Last Name*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Email*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "tel",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Location (City)*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Attach",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Attach",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "School",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Degree",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Discipline",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Start date month",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Start date year",
+        "inputType": "number",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "End date month",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "End date year",
+        "inputType": "number",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Applicant Privacy Policy (Global) *",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Will you now or in the future require sponsorship for employment?*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Where do you currently reside?*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Are you able to attend our office located at 134 Peter Street in downtown Toronto on a hybrid basis two days per week?*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "LinkedIn Profile",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Website",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "How did you hear about this job?",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "If you use a first name other than the one entered above that you would prefer we use when communicating with you, please enter it here:",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "If you use a last name other than the one entered above that you would prefer we use when communicating with you, please enter it here:",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Have you previously worked or currently work for one of our sister brand companies?",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Are you a current or former employee of Deloitte?*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Are you a family member (spouse, spousal equivalent, parent, dependent, child, sibling, in-law, or share the same household) of a CURRENT employee of Deloitte?*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "There are a variety of factors that go into determining a salary range, including but not limited to external market benchmark data, geographic location, and years of experience sought/required. What is your salary expectation?*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "Practice Better",
+    "ats": "Greenhouse",
+    "url": "https://job-boards.greenhouse.io/practicebetter/jobs/5423969008",
+    "collectionDate": "2026-11-26T21:32:18.650Z",
+    "status": "observed",
+    "title": "Job Application for Intermediate DevOps Engineer at Practice Better",
+    "questions": [
+      {
+        "originalQuestion": "First Name*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Last Name*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Email*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": [
+          {
+            "type": "aria-controls",
+            "target": "iti-0__country-listbox"
+          }
+        ]
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "tel",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Attach",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Attach",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "LinkedIn Profile",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Are you legally authorized to work in the country where this job is posted?*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Do you now or in the future require sponsorship to work in the country where this job is posted?*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Please select the Canadian province you'll be working from. *",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "What are your salary expectations for this role?*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Describe why you have decided to apply to this opportunity and why you are interested in Practice Better as a company.*",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Have you worked in a DevOps/infrastructure role at a SaaS company (multi-tenant, subscription-based product) specifically? If yes, how many years and which company(s)? Please note, SaaS experience is a hard requirement for this role.*",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "How many years of hands-on experience do you have with Terraform or OpenTofu specifically (not just Terraform exposure via a team)?*",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Describe one specific CI/CD pipeline you built or significantly improved. What was broken before, and what did you change?*",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "What's your experience with AWS specifically (vs. other clouds), and which services have you worked with most (e.g., S3, SQS, Lambda)? *",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "How many years of hands-on DevOps/infrastructure engineering experience do you have, and what size/scale of systems have you managed (e.g., number of services, users, or requests per second)?*",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Which AI-assisted coding tools do you have experience with? *",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I have read and understood both the Candidate Privacy Policy and AI Policy *",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "ShipBob",
+    "ats": "Greenhouse",
+    "url": "https://job-boards.greenhouse.io/shipbobinc/jobs/4737933005",
+    "collectionDate": "2026-11-26T21:32:19.079Z",
+    "status": "observed",
+    "title": "Jobs at ShipBob, Inc.",
+    "questions": [
+      {
+        "originalQuestion": "Search",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Department",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Office",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "AlphaSense",
+    "ats": "Greenhouse",
+    "url": "https://job-boards.greenhouse.io/alphasense/jobs/8649805002",
+    "collectionDate": "2026-11-26T21:32:19.755Z",
+    "status": "observed",
+    "title": "Jobs at AlphaSense",
+    "questions": [
+      {
+        "originalQuestion": "Search",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Department",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Office",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "Window Nation",
+    "ats": "Lever",
+    "url": "https://jobs.lever.co/windownation/00b32c82-f4be-4e54-acad-3eec41a554b8/apply",
+    "collectionDate": "2026-11-26T21:32:20.662Z",
+    "status": "observed",
+    "title": "Window Nation - Outside Sales Representative",
+    "questions": [
+      {
+        "originalQuestion": "Resume/CV \u2731ATTACH RESUME/CVCouldn't auto-read resume.Analyzing resume...Success!",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Full name\u2731",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Email\u2731",
+        "inputType": "email",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone \u2731",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current location \u2731No location found. Try entering a different locationLoading",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current company",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "LinkedIn URL",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Portfolio URL",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Other website",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "0 to 1 years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0 to 1 years",
+          "1 to 3 years",
+          "3 to 5 years",
+          "5 to 10 years",
+          "10+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "1 to 3 years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0 to 1 years",
+          "1 to 3 years",
+          "3 to 5 years",
+          "5 to 10 years",
+          "10+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "3 to 5 years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0 to 1 years",
+          "1 to 3 years",
+          "3 to 5 years",
+          "5 to 10 years",
+          "10+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "5 to 10 years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0 to 1 years",
+          "1 to 3 years",
+          "3 to 5 years",
+          "5 to 10 years",
+          "10+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "10+ years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0 to 1 years",
+          "1 to 3 years",
+          "3 to 5 years",
+          "5 to 10 years",
+          "10+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes - I am a FORMER employee (If 'yes', please enter your employee number in the next question.)",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes - I am a FORMER employee (If 'yes', please enter your employee number in the next question.)",
+          "Yes - I am a CURRENT employee (If 'yes', please apply through the internal careers page.)",
+          "No - I am not a former/current Window Nation employee"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes - I am a CURRENT employee (If 'yes', please apply through the internal careers page.)",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes - I am a FORMER employee (If 'yes', please enter your employee number in the next question.)",
+          "Yes - I am a CURRENT employee (If 'yes', please apply through the internal careers page.)",
+          "No - I am not a former/current Window Nation employee"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No - I am not a former/current Window Nation employee",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes - I am a FORMER employee (If 'yes', please enter your employee number in the next question.)",
+          "Yes - I am a CURRENT employee (If 'yes', please apply through the internal careers page.)",
+          "No - I am not a former/current Window Nation employee"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I understand this position requires weekend availability and a flexible schedule, and I'm able to meet these requirements.",
+        "inputType": "radio",
+        "availableOptions": [
+          "I understand this position requires weekend availability and a flexible schedule, and I'm able to meet these requirements.",
+          "I may have some scheduling limitations and would like to discuss them during the hiring process.",
+          "I'm unable to meet the scheduling requirements for this position."
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I may have some scheduling limitations and would like to discuss them during the hiring process.",
+        "inputType": "radio",
+        "availableOptions": [
+          "I understand this position requires weekend availability and a flexible schedule, and I'm able to meet these requirements.",
+          "I may have some scheduling limitations and would like to discuss them during the hiring process.",
+          "I'm unable to meet the scheduling requirements for this position."
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I'm unable to meet the scheduling requirements for this position.",
+        "inputType": "radio",
+        "availableOptions": [
+          "I understand this position requires weekend availability and a flexible schedule, and I'm able to meet these requirements.",
+          "I may have some scheduling limitations and would like to discuss them during the hiring process.",
+          "I'm unable to meet the scheduling requirements for this position."
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "GenderSelect ...MaleFemaleDecline to self-identify",
+        "inputType": "select-one",
+        "availableOptions": [
+          "Select ...",
+          "Male",
+          "Female",
+          "Decline to self-identify"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "RaceSelect ...Hispanic or LatinoWhite (Not Hispanic or Latino)Black or African American (Not Hispanic or Latino)Native Hawaiian or Other Pacific Islander (Not Hispanic or Latino)Asian (Not Hispanic or Latino)American Indian or Alaska Native (Not Hispanic or Latino)Two or More Races (Not Hispanic or Latino)Decline to self-identifyHispanic or LatinoA person of Cuban, Mexican, Puerto Rican, South or Central American, or other Spanish culture or origin regardless of race.White (Not Hispanic or Latino)A person having origins in any of the original peoples of Europe, the Middle East, or North Africa.Black or African American (Not Hispanic or Latino)A person having origins in any of the black racial groups of Africa.Native Hawaiian or Other Pacific Islander (Not Hispanic or Latino)A person having origins in any of the peoples of Hawaii, Guam, Samoa, or other Pacific Islands.Asian (Not Hispanic or Latino)A person having origins in any of the original peoples of the Far East, Southeast Asia, or the Indian Subcontinent, including, for example, Cambodia, China, India, Japan, Korea, Malaysia, Pakistan, the Philippine Islands, Thailand, and Vietnam.American Indian or Alaska Native (Not Hispanic or Latino)A person having origins in any of the original peoples of North and South America (including Central America), and who maintain tribal affiliation or community attachment.Two or More Races (Not Hispanic or Latino)All persons who identify with more than one of the above five races.",
+        "inputType": "select-one",
+        "availableOptions": [
+          "Select ...",
+          "Hispanic or Latino",
+          "White (Not Hispanic or Latino)",
+          "Black or African American (Not Hispanic or Latino)",
+          "Native Hawaiian or Other Pacific Islander (Not Hispanic or Latino)",
+          "Asian (Not Hispanic or Latino)",
+          "American Indian or Alaska Native (Not Hispanic or Latino)",
+          "Two or More Races (Not Hispanic or Latino)",
+          "Decline to self-identify"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Veteran statusSelect ...I am a veteranI am not a veteranDecline to self-identify",
+        "inputType": "select-one",
+        "availableOptions": [
+          "Select ...",
+          "I am a veteran",
+          "I am not a veteran",
+          "Decline to self-identify"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "Forward Financing",
+    "ats": "Ashby",
+    "url": "https://jobs.ashbyhq.com/Forward%20Financing/a5700e04-fe69-42c1-9632-de6b9a72cb18/application",
+    "collectionDate": "2026-11-26T21:32:21.668Z",
+    "status": "observed",
+    "title": "Software Engineer, Security @ Forward Financing",
+    "questions": [
+      {
+        "originalQuestion": "Name",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Location: Province",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Email",
+        "inputType": "email",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone Number",
+        "inputType": "tel",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Resume",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "LinkedIn Profile",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current Company",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current Job Title",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current Job Level",
+        "inputType": "radio",
+        "availableOptions": [
+          "Entry Level",
+          "Associate Level (mid)",
+          "Senior Level",
+          "Manager Level",
+          "Director Level",
+          "VP Level",
+          "C Level"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current Company Size",
+        "inputType": "radio",
+        "availableOptions": [
+          "1-50",
+          "51-250",
+          "251-500",
+          "501-1000",
+          "1001-5000",
+          "5001-10000",
+          "10001+"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Are you authorized to work for any employer in Canada?",
+        "inputType": "submit",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Will you now or in the future require sponsorship to work in Canada?",
+        "inputType": "submit",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Will you require a visa to travel to the US?",
+        "inputType": "submit",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "How did you find out about this open role?",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "If marked ''Other'' or ''Forward Employee'' please specify here",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "Take-Two Interactive",
+    "ats": "Greenhouse",
+    "url": "https://job-boards.greenhouse.io/taketwo/jobs/8306166",
+    "collectionDate": "2026-11-26T21:34:26.848Z",
+    "status": "observed",
+    "title": "Job Application for Senior Lead, ServiceNow ITOM at Take-Two Interactive Software, Inc.",
+    "questions": [
+      {
+        "originalQuestion": "First Name*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Last Name*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Email*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": [
+          {
+            "type": "aria-controls",
+            "target": "iti-0__country-listbox"
+          }
+        ]
+      },
+      {
+        "originalQuestion": "Phone",
+        "inputType": "tel",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Attach",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Attach",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "This position requires that you physically work at the office at our Toronto, ON location at least 4 days per week under T2\u2019s current hybrid work policy. Are you able to meet this requirement? *",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "LinkedIn Profile*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Are you legally authorized to work in Canada?*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "How did you hear about this job?*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "What are your salary expectations?*",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "T2 Application/Data Privacy Consent*",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Are you working on any projects or engagements (other than work for your current employer) that you anticipate continuing to work on if hired by the Company? *",
+        "inputType": "combobox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "Gopuff",
+    "ats": "Lever",
+    "url": "https://jobs.lever.co/gopuff/6a5839ad-885d-447e-b398-c6d905299f81/apply",
+    "collectionDate": "2026-11-26T21:34:27.465Z",
+    "status": "observed",
+    "title": "Gopuff - Operations Associate",
+    "questions": [
+      {
+        "originalQuestion": "Resume/CV ATTACH RESUME/CVCouldn't auto-read resume.Analyzing resume...Success!",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Full name\u2731",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Email\u2731",
+        "inputType": "email",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone \u2731",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current location No location found. Try entering a different locationLoading",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current company",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "LinkedIn URL",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Portfolio URL",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I have full 7-day flexibility and can be offered shifts on any day of the week.",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I have limited availability and can only accept shifts on certain days.",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "No",
+          "Yes, any day",
+          "Weekends only",
+          "Weekdays only",
+          "Varies (discuss during interview)"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes, any day",
+        "inputType": "radio",
+        "availableOptions": [
+          "No",
+          "Yes, any day",
+          "Weekends only",
+          "Weekdays only",
+          "Varies (discuss during interview)"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Weekends only",
+        "inputType": "radio",
+        "availableOptions": [
+          "No",
+          "Yes, any day",
+          "Weekends only",
+          "Weekdays only",
+          "Varies (discuss during interview)"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Weekdays only",
+        "inputType": "radio",
+        "availableOptions": [
+          "No",
+          "Yes, any day",
+          "Weekends only",
+          "Weekdays only",
+          "Varies (discuss during interview)"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Varies (discuss during interview)",
+        "inputType": "radio",
+        "availableOptions": [
+          "No",
+          "Yes, any day",
+          "Weekends only",
+          "Weekdays only",
+          "Varies (discuss during interview)"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Max 20 hours per week",
+        "inputType": "radio",
+        "availableOptions": [
+          "Max 20 hours per week",
+          "20-30 hours per week",
+          "30-40 hours per week"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "20-30 hours per week",
+        "inputType": "radio",
+        "availableOptions": [
+          "Max 20 hours per week",
+          "20-30 hours per week",
+          "30-40 hours per week"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "30-40 hours per week",
+        "inputType": "radio",
+        "availableOptions": [
+          "Max 20 hours per week",
+          "20-30 hours per week",
+          "30-40 hours per week"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "17 or younger",
+        "inputType": "radio",
+        "availableOptions": [
+          "17 or younger",
+          "18-20",
+          "21-29",
+          "30-39",
+          "40-49",
+          "50-59",
+          "60 or older",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "18-20",
+        "inputType": "radio",
+        "availableOptions": [
+          "17 or younger",
+          "18-20",
+          "21-29",
+          "30-39",
+          "40-49",
+          "50-59",
+          "60 or older",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "21-29",
+        "inputType": "radio",
+        "availableOptions": [
+          "17 or younger",
+          "18-20",
+          "21-29",
+          "30-39",
+          "40-49",
+          "50-59",
+          "60 or older",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "30-39",
+        "inputType": "radio",
+        "availableOptions": [
+          "17 or younger",
+          "18-20",
+          "21-29",
+          "30-39",
+          "40-49",
+          "50-59",
+          "60 or older",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "40-49",
+        "inputType": "radio",
+        "availableOptions": [
+          "17 or younger",
+          "18-20",
+          "21-29",
+          "30-39",
+          "40-49",
+          "50-59",
+          "60 or older",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "50-59",
+        "inputType": "radio",
+        "availableOptions": [
+          "17 or younger",
+          "18-20",
+          "21-29",
+          "30-39",
+          "40-49",
+          "50-59",
+          "60 or older",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "60 or older",
+        "inputType": "radio",
+        "availableOptions": [
+          "17 or younger",
+          "18-20",
+          "21-29",
+          "30-39",
+          "40-49",
+          "50-59",
+          "60 or older",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to answer",
+        "inputType": "radio",
+        "availableOptions": [
+          "17 or younger",
+          "18-20",
+          "21-29",
+          "30-39",
+          "40-49",
+          "50-59",
+          "60 or older",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Hispanic or Latinx",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Black or African American",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Asian",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Pacific Islander",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Native American",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "White",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Middle Eastern",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to answer",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Woman",
+        "inputType": "radio",
+        "availableOptions": [
+          "Woman",
+          "Man",
+          "Non-binary",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Man",
+        "inputType": "radio",
+        "availableOptions": [
+          "Woman",
+          "Man",
+          "Non-binary",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Non-binary",
+        "inputType": "radio",
+        "availableOptions": [
+          "Woman",
+          "Man",
+          "Non-binary",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to answer",
+        "inputType": "radio",
+        "availableOptions": [
+          "Woman",
+          "Man",
+          "Non-binary",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Not sure",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Not sure",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Not sure",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Not sure",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to answer",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Not sure",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "They/Them",
+        "inputType": "radio",
+        "availableOptions": [
+          "They/Them",
+          "She/Her",
+          "He/Him",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "She/Her",
+        "inputType": "radio",
+        "availableOptions": [
+          "They/Them",
+          "She/Her",
+          "He/Him",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "He/Him",
+        "inputType": "radio",
+        "availableOptions": [
+          "They/Them",
+          "She/Her",
+          "He/Him",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to answer",
+        "inputType": "radio",
+        "availableOptions": [
+          "They/Them",
+          "She/Her",
+          "He/Him",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I identify as a U.S. veteran",
+        "inputType": "radio",
+        "availableOptions": [
+          "I identify as a U.S. veteran",
+          "I am not a U.S. veteran",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I am not a U.S. veteran",
+        "inputType": "radio",
+        "availableOptions": [
+          "I identify as a U.S. veteran",
+          "I am not a U.S. veteran",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to answer",
+        "inputType": "radio",
+        "availableOptions": [
+          "I identify as a U.S. veteran",
+          "I am not a U.S. veteran",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes, I have a disability, or have a history/record of having a disability",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes, I have a disability, or have a history/record of having a disability",
+          "No, I do not have a disability, or have a history/record of having a disability",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No, I do not have a disability, or have a history/record of having a disability",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes, I have a disability, or have a history/record of having a disability",
+          "No, I do not have a disability, or have a history/record of having a disability",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to answer",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes, I have a disability, or have a history/record of having a disability",
+          "No, I do not have a disability, or have a history/record of having a disability",
+          "Prefer not to answer"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Gopuff has my consent to contact me about future job opportunities.",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "Wattpad / WEBTOON",
+    "ats": "Lever",
+    "url": "https://jobs.lever.co/wattpad/0757df26-6e2a-4669-b295-c60021eb5f2c/apply",
+    "collectionDate": "2026-11-26T21:34:28.566Z",
+    "status": "observed",
+    "title": "WEBTOON Entertainment Inc. (Wattpad & WEBTOON Family of Brands) - [WEBTOON] Marketing Manager, Partnerships",
+    "questions": [
+      {
+        "originalQuestion": "Resume/CV \u2731ATTACH RESUME/CVCouldn't auto-read resume.Analyzing resume...Success!",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Full name\u2731",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "He/him",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "She/her",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "They/them",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Xe/xem",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Ze/hir",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Ey/em",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Hir/hir",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Fae/faer",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Hu/hu",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Use name only",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Custom",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Email\u2731",
+        "inputType": "email",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Phone \u2731",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current location \u2731No location found. Try entering a different locationLoading",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Current company",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "LinkedIn URL",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "GitHub URL",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Portfolio URL",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Other website",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "How did you find this job posting? URL\u2731",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Full-Time",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Temporary/Contract",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Part-Time",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Independent Consultant",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Freelance work as an Independent Contractor",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "0-1 years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0-1 years",
+          "2-4 years",
+          "5-6 years",
+          "7+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "2-4 years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0-1 years",
+          "2-4 years",
+          "5-6 years",
+          "7+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "5-6 years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0-1 years",
+          "2-4 years",
+          "5-6 years",
+          "7+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "7+ years",
+        "inputType": "radio",
+        "availableOptions": [
+          "0-1 years",
+          "2-4 years",
+          "5-6 years",
+          "7+ years"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I mostly found and signed partners: prospecting, outreach, negotiating, and closing deals against a revenue or deal target.",
+        "inputType": "radio",
+        "availableOptions": [
+          "I mostly found and signed partners: prospecting, outreach, negotiating, and closing deals against a revenue or deal target.",
+          "I managed partner accounts after the deal was signed, focused on renewals, upsells, and keeping the relationship healthy.",
+          "I split my time between bringing in partners and helping plan the marketing campaigns that followed.",
+          "I mostly ran and coordinated partnership campaigns that others had to come up with and pitched.",
+          "I mostly came up with partnership campaign ideas, pitched them to partners, and owned the go-to-market plan through launch."
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I managed partner accounts after the deal was signed, focused on renewals, upsells, and keeping the relationship healthy.",
+        "inputType": "radio",
+        "availableOptions": [
+          "I mostly found and signed partners: prospecting, outreach, negotiating, and closing deals against a revenue or deal target.",
+          "I managed partner accounts after the deal was signed, focused on renewals, upsells, and keeping the relationship healthy.",
+          "I split my time between bringing in partners and helping plan the marketing campaigns that followed.",
+          "I mostly ran and coordinated partnership campaigns that others had to come up with and pitched.",
+          "I mostly came up with partnership campaign ideas, pitched them to partners, and owned the go-to-market plan through launch."
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I split my time between bringing in partners and helping plan the marketing campaigns that followed.",
+        "inputType": "radio",
+        "availableOptions": [
+          "I mostly found and signed partners: prospecting, outreach, negotiating, and closing deals against a revenue or deal target.",
+          "I managed partner accounts after the deal was signed, focused on renewals, upsells, and keeping the relationship healthy.",
+          "I split my time between bringing in partners and helping plan the marketing campaigns that followed.",
+          "I mostly ran and coordinated partnership campaigns that others had to come up with and pitched.",
+          "I mostly came up with partnership campaign ideas, pitched them to partners, and owned the go-to-market plan through launch."
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I mostly ran and coordinated partnership campaigns that others had to come up with and pitched.",
+        "inputType": "radio",
+        "availableOptions": [
+          "I mostly found and signed partners: prospecting, outreach, negotiating, and closing deals against a revenue or deal target.",
+          "I managed partner accounts after the deal was signed, focused on renewals, upsells, and keeping the relationship healthy.",
+          "I split my time between bringing in partners and helping plan the marketing campaigns that followed.",
+          "I mostly ran and coordinated partnership campaigns that others had to come up with and pitched.",
+          "I mostly came up with partnership campaign ideas, pitched them to partners, and owned the go-to-market plan through launch."
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I mostly came up with partnership campaign ideas, pitched them to partners, and owned the go-to-market plan through launch.",
+        "inputType": "radio",
+        "availableOptions": [
+          "I mostly found and signed partners: prospecting, outreach, negotiating, and closing deals against a revenue or deal target.",
+          "I managed partner accounts after the deal was signed, focused on renewals, upsells, and keeping the relationship healthy.",
+          "I split my time between bringing in partners and helping plan the marketing campaigns that followed.",
+          "I mostly ran and coordinated partnership campaigns that others had to come up with and pitched.",
+          "I mostly came up with partnership campaign ideas, pitched them to partners, and owned the go-to-market plan through launch."
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Revenue closed, deal value, or quota attainment",
+        "inputType": "radio",
+        "availableOptions": [
+          "Revenue closed, deal value, or quota attainment",
+          "Number of partners signed, pipeline value or renewal rate",
+          "Partner-driven revenue and campaign results (e.g., sign-ups, reach), about equally",
+          "Campaign delivery: on-time launches, staying on budget, partner satisfaction",
+          "Brand or platform results: user acquisition, engagement, brand awareness or sentiment"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Number of partners signed, pipeline value or renewal rate",
+        "inputType": "radio",
+        "availableOptions": [
+          "Revenue closed, deal value, or quota attainment",
+          "Number of partners signed, pipeline value or renewal rate",
+          "Partner-driven revenue and campaign results (e.g., sign-ups, reach), about equally",
+          "Campaign delivery: on-time launches, staying on budget, partner satisfaction",
+          "Brand or platform results: user acquisition, engagement, brand awareness or sentiment"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Partner-driven revenue and campaign results (e.g., sign-ups, reach), about equally",
+        "inputType": "radio",
+        "availableOptions": [
+          "Revenue closed, deal value, or quota attainment",
+          "Number of partners signed, pipeline value or renewal rate",
+          "Partner-driven revenue and campaign results (e.g., sign-ups, reach), about equally",
+          "Campaign delivery: on-time launches, staying on budget, partner satisfaction",
+          "Brand or platform results: user acquisition, engagement, brand awareness or sentiment"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Campaign delivery: on-time launches, staying on budget, partner satisfaction",
+        "inputType": "radio",
+        "availableOptions": [
+          "Revenue closed, deal value, or quota attainment",
+          "Number of partners signed, pipeline value or renewal rate",
+          "Partner-driven revenue and campaign results (e.g., sign-ups, reach), about equally",
+          "Campaign delivery: on-time launches, staying on budget, partner satisfaction",
+          "Brand or platform results: user acquisition, engagement, brand awareness or sentiment"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Brand or platform results: user acquisition, engagement, brand awareness or sentiment",
+        "inputType": "radio",
+        "availableOptions": [
+          "Revenue closed, deal value, or quota attainment",
+          "Number of partners signed, pipeline value or renewal rate",
+          "Partner-driven revenue and campaign results (e.g., sign-ups, reach), about equally",
+          "Campaign delivery: on-time launches, staying on budget, partner satisfaction",
+          "Brand or platform results: user acquisition, engagement, brand awareness or sentiment"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "What is your location?Select...AfghanistanAlbaniaAlgeriaAmerican SamoaAndorraAngolaAnguillaAntarcticaAntigua and BarbudaArgentinaArmeniaArubaAustraliaAustriaAzerbaijanBahamasBahrainBangladeshBarbadosBelarusBelgiumBelizeBeninBermudaBhutanBoliviaBonaire, Sint Eustatius and SabaBosnia and HerzegovinaBotswanaBouvet IslandBrazilBritish Indian Ocean TerritoryBruneiBulgariaBurkina FasoBurundiCambodiaCameroonCanadaCape VerdeCayman IslandsCentral African RepublicChadChileChinaChristmas IslandCocos (Keeling) IslandsColombiaComorosCongoCongo, the Democratic Republic of theCook IslandsCosta RicaCroatiaCubaCura\u00e7aoCyprusCzech RepublicDenmarkDjiboutiDominicaDominican RepublicEcuadorEgyptEl SalvadorEquatorial GuineaEritreaEstoniaEswatiniEthiopiaFalkland IslandsFaroe IslandsFijiFinlandFranceFrench GuianaFrench PolynesiaFrench Southern TerritoriesGabonGambiaGeorgiaGermanyGhanaGibraltarGreeceGreenlandGrenadaGuadeloupeGuamGuatemalaGuernseyGuineaGuinea-BissauGuyanaHaitiHeard Island and McDonald IslandsHoly See (Vatican City State)HondurasHong KongHungaryIcelandIndiaIndonesiaIranIraqIrelandIsle of ManIsraelItalyIvory CoastJamaicaJapanJerseyJordanKazakhstanKenyaKiribatiKosovoKuwaitKyrgyzstanLaosLatviaLebanonLesothoLiberiaLibyaLiechtensteinLithuaniaLuxembourgMacaoMacedonia, the Former Yugoslav Republic ofMadagascarMalawiMalaysiaMaldivesMaliMaltaMarshall IslandsMartiniqueMauritaniaMauritiusMayotteMexicoMicronesia, Federated States ofMoldovaMonacoMongoliaMontenegroMontserratMoroccoMozambiqueMyanmarNamibiaNauruNepalNetherlandsNew CaledoniaNew ZealandNicaraguaNigerNigeriaNiueNorfolk IslandNorth KoreaNorthern Mariana IslandsNorwayOmanPakistanPalauPalestine, State ofPanamaPapua New GuineaParaguayPeruPhilippinesPitcairnPolandPortugalPuerto RicoQatarRomaniaRussiaRwandaR\u00e9unionSaint Barth\u00e9lemySaint Helena, Ascension and Tristan da CunhaSaint Kitts and NevisSaint LuciaSaint Martin (French part)Saint Pierre and MiquelonSaint Vincent and the GrenadinesSamoaSan MarinoSao Tome and PrincipeSaudi ArabiaSenegalSerbiaSeychellesSierra LeoneSingaporeSint Maarten (Dutch part)SlovakiaSloveniaSolomon IslandsSomaliaSouth AfricaSouth Georgia and the South Sandwich IslandsSouth KoreaSouth SudanSpainSri LankaSudanSurinameSvalbard and Jan MayenSwedenSwitzerlandSyriaTaiwanTajikistanTanzaniaThailandTimor-LesteTogoTokelauTongaTrinidad and TobagoTunisiaTurkeyTurkmenistanTurks and Caicos IslandsTuvaluUgandaUkraineUnited Arab EmiratesUnited KingdomUnited StatesUnited States Minor Outlying IslandsUruguayUzbekistanVanuatuVenezuelaVietnamVirgin Islands, BritishVirgin Islands, U.S.Wallis and FutunaWestern SaharaYemenZambiaZimbabwe\u00c5land Islands",
+        "inputType": "select-one",
+        "availableOptions": [
+          "Select...",
+          "Afghanistan",
+          "Albania",
+          "Algeria",
+          "American Samoa",
+          "Andorra",
+          "Angola",
+          "Anguilla",
+          "Antarctica",
+          "Antigua and Barbuda",
+          "Argentina",
+          "Armenia",
+          "Aruba",
+          "Australia",
+          "Austria",
+          "Azerbaijan",
+          "Bahamas",
+          "Bahrain",
+          "Bangladesh",
+          "Barbados",
+          "Belarus",
+          "Belgium",
+          "Belize",
+          "Benin",
+          "Bermuda",
+          "Bhutan",
+          "Bolivia",
+          "Bonaire, Sint Eustatius and Saba",
+          "Bosnia and Herzegovina",
+          "Botswana",
+          "Bouvet Island",
+          "Brazil",
+          "British Indian Ocean Territory",
+          "Brunei",
+          "Bulgaria",
+          "Burkina Faso",
+          "Burundi",
+          "Cambodia",
+          "Cameroon",
+          "Canada",
+          "Cape Verde",
+          "Cayman Islands",
+          "Central African Republic",
+          "Chad",
+          "Chile",
+          "China",
+          "Christmas Island",
+          "Cocos (Keeling) Islands",
+          "Colombia",
+          "Comoros",
+          "Congo",
+          "Congo, the Democratic Republic of the",
+          "Cook Islands",
+          "Costa Rica",
+          "Croatia",
+          "Cuba",
+          "Cura\u00e7ao",
+          "Cyprus",
+          "Czech Republic",
+          "Denmark",
+          "Djibouti",
+          "Dominica",
+          "Dominican Republic",
+          "Ecuador",
+          "Egypt",
+          "El Salvador",
+          "Equatorial Guinea",
+          "Eritrea",
+          "Estonia",
+          "Eswatini",
+          "Ethiopia",
+          "Falkland Islands",
+          "Faroe Islands",
+          "Fiji",
+          "Finland",
+          "France",
+          "French Guiana",
+          "French Polynesia",
+          "French Southern Territories",
+          "Gabon",
+          "Gambia",
+          "Georgia",
+          "Germany",
+          "Ghana",
+          "Gibraltar",
+          "Greece",
+          "Greenland",
+          "Grenada",
+          "Guadeloupe",
+          "Guam",
+          "Guatemala",
+          "Guernsey",
+          "Guinea",
+          "Guinea-Bissau",
+          "Guyana",
+          "Haiti",
+          "Heard Island and McDonald Islands",
+          "Holy See (Vatican City State)",
+          "Honduras",
+          "Hong Kong",
+          "Hungary",
+          "Iceland",
+          "India",
+          "Indonesia",
+          "Iran",
+          "Iraq",
+          "Ireland",
+          "Isle of Man",
+          "Israel",
+          "Italy",
+          "Ivory Coast",
+          "Jamaica",
+          "Japan",
+          "Jersey",
+          "Jordan",
+          "Kazakhstan",
+          "Kenya",
+          "Kiribati",
+          "Kosovo",
+          "Kuwait",
+          "Kyrgyzstan",
+          "Laos",
+          "Latvia",
+          "Lebanon",
+          "Lesotho",
+          "Liberia",
+          "Libya",
+          "Liechtenstein",
+          "Lithuania",
+          "Luxembourg",
+          "Macao",
+          "Macedonia, the Former Yugoslav Republic of",
+          "Madagascar",
+          "Malawi",
+          "Malaysia",
+          "Maldives",
+          "Mali",
+          "Malta",
+          "Marshall Islands",
+          "Martinique",
+          "Mauritania",
+          "Mauritius",
+          "Mayotte",
+          "Mexico",
+          "Micronesia, Federated States of",
+          "Moldova",
+          "Monaco",
+          "Mongolia",
+          "Montenegro",
+          "Montserrat",
+          "Morocco",
+          "Mozambique",
+          "Myanmar",
+          "Namibia",
+          "Nauru",
+          "Nepal",
+          "Netherlands",
+          "New Caledonia",
+          "New Zealand",
+          "Nicaragua",
+          "Niger",
+          "Nigeria",
+          "Niue",
+          "Norfolk Island",
+          "North Korea",
+          "Northern Mariana Islands",
+          "Norway",
+          "Oman",
+          "Pakistan",
+          "Palau",
+          "Palestine, State of",
+          "Panama",
+          "Papua New Guinea",
+          "Paraguay",
+          "Peru",
+          "Philippines",
+          "Pitcairn",
+          "Poland",
+          "Portugal",
+          "Puerto Rico",
+          "Qatar",
+          "Romania",
+          "Russia",
+          "Rwanda",
+          "R\u00e9union",
+          "Saint Barth\u00e9lemy",
+          "Saint Helena, Ascension and Tristan da Cunha",
+          "Saint Kitts and Nevis",
+          "Saint Lucia",
+          "Saint Martin (French part)",
+          "Saint Pierre and Miquelon",
+          "Saint Vincent and the Grenadines",
+          "Samoa",
+          "San Marino",
+          "Sao Tome and Principe",
+          "Saudi Arabia",
+          "Senegal",
+          "Serbia",
+          "Seychelles",
+          "Sierra Leone",
+          "Singapore",
+          "Sint Maarten (Dutch part)",
+          "Slovakia",
+          "Slovenia",
+          "Solomon Islands",
+          "Somalia",
+          "South Africa",
+          "South Georgia and the South Sandwich Islands",
+          "South Korea",
+          "South Sudan",
+          "Spain",
+          "Sri Lanka",
+          "Sudan",
+          "Suriname",
+          "Svalbard and Jan Mayen",
+          "Sweden",
+          "Switzerland",
+          "Syria",
+          "Taiwan",
+          "Tajikistan",
+          "Tanzania",
+          "Thailand",
+          "Timor-Leste",
+          "Togo",
+          "Tokelau",
+          "Tonga",
+          "Trinidad and Tobago",
+          "Tunisia",
+          "Turkey",
+          "Turkmenistan",
+          "Turks and Caicos Islands",
+          "Tuvalu",
+          "Uganda",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States",
+          "United States Minor Outlying Islands",
+          "Uruguay",
+          "Uzbekistan",
+          "Vanuatu",
+          "Venezuela",
+          "Vietnam",
+          "Virgin Islands, British",
+          "Virgin Islands, U.S.",
+          "Wallis and Futuna",
+          "Western Sahara",
+          "Yemen",
+          "Zambia",
+          "Zimbabwe",
+          "\u00c5land Islands"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "18-24",
+        "inputType": "radio",
+        "availableOptions": [
+          "18-24",
+          "25-34",
+          "35-44",
+          "45-54",
+          "55-64",
+          "65+",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "25-34",
+        "inputType": "radio",
+        "availableOptions": [
+          "18-24",
+          "25-34",
+          "35-44",
+          "45-54",
+          "55-64",
+          "65+",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "35-44",
+        "inputType": "radio",
+        "availableOptions": [
+          "18-24",
+          "25-34",
+          "35-44",
+          "45-54",
+          "55-64",
+          "65+",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "45-54",
+        "inputType": "radio",
+        "availableOptions": [
+          "18-24",
+          "25-34",
+          "35-44",
+          "45-54",
+          "55-64",
+          "65+",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "55-64",
+        "inputType": "radio",
+        "availableOptions": [
+          "18-24",
+          "25-34",
+          "35-44",
+          "45-54",
+          "55-64",
+          "65+",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "65+",
+        "inputType": "radio",
+        "availableOptions": [
+          "18-24",
+          "25-34",
+          "35-44",
+          "45-54",
+          "55-64",
+          "65+",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "radio",
+        "availableOptions": [
+          "18-24",
+          "25-34",
+          "35-44",
+          "45-54",
+          "55-64",
+          "65+",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Nonvisible minority",
+        "inputType": "radio",
+        "availableOptions": [
+          "Nonvisible minority",
+          "Visible minority",
+          "I don't identify as a minority (Visible or Nonvisible)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Visible minority",
+        "inputType": "radio",
+        "availableOptions": [
+          "Nonvisible minority",
+          "Visible minority",
+          "I don't identify as a minority (Visible or Nonvisible)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "I don't identify as a minority (Visible or Nonvisible)",
+        "inputType": "radio",
+        "availableOptions": [
+          "Nonvisible minority",
+          "Visible minority",
+          "I don't identify as a minority (Visible or Nonvisible)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "radio",
+        "availableOptions": [
+          "Nonvisible minority",
+          "Visible minority",
+          "I don't identify as a minority (Visible or Nonvisible)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Black",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Indigenous/First Nations/Metis",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Hispanic or Latine",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "White",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Pacific Islander",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "East Asian",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Southeast Asian",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "South Asian",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Middle Eastern",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Not Listed",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Non-binary",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Male",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Female",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Cisgender",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Transgender",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Other",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "checkbox",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Yes",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "No",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "radio",
+        "availableOptions": [
+          "Yes",
+          "No",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Less than high school or equivalent",
+        "inputType": "radio",
+        "availableOptions": [
+          "Less than high school or equivalent",
+          "High school or equivalent",
+          "College diploma",
+          "University degree",
+          "Advanced degree (MSc, MA, MD, PhD, MBA, etc.)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "High school or equivalent",
+        "inputType": "radio",
+        "availableOptions": [
+          "Less than high school or equivalent",
+          "High school or equivalent",
+          "College diploma",
+          "University degree",
+          "Advanced degree (MSc, MA, MD, PhD, MBA, etc.)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "College diploma",
+        "inputType": "radio",
+        "availableOptions": [
+          "Less than high school or equivalent",
+          "High school or equivalent",
+          "College diploma",
+          "University degree",
+          "Advanced degree (MSc, MA, MD, PhD, MBA, etc.)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "University degree",
+        "inputType": "radio",
+        "availableOptions": [
+          "Less than high school or equivalent",
+          "High school or equivalent",
+          "College diploma",
+          "University degree",
+          "Advanced degree (MSc, MA, MD, PhD, MBA, etc.)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Advanced degree (MSc, MA, MD, PhD, MBA, etc.)",
+        "inputType": "radio",
+        "availableOptions": [
+          "Less than high school or equivalent",
+          "High school or equivalent",
+          "College diploma",
+          "University degree",
+          "Advanced degree (MSc, MA, MD, PhD, MBA, etc.)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Prefer not to say",
+        "inputType": "radio",
+        "availableOptions": [
+          "Less than high school or equivalent",
+          "High school or equivalent",
+          "College diploma",
+          "University degree",
+          "Advanced degree (MSc, MA, MD, PhD, MBA, etc.)",
+          "Prefer not to say"
+        ],
+        "optionsObserved": true,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "Fable",
+    "ats": "Workable",
+    "url": "https://apply.workable.com/fable-1/j/2535E7A852/apply/",
+    "collectionDate": "2026-11-26T21:35:53.830Z",
+    "status": "observed",
+    "title": "Software Engineer (4-month contract) - Fable - Application",
+    "questions": [
+      {
+        "originalQuestion": "*First name",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "*Last name",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "*Email",
+        "inputType": "email",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Headline (Optional)",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Address (Optional)SVGs not supported by this browser.",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "SVGs not supported by this browser. Choose file",
+        "inputType": "file",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "Cover letter (Optional)",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "YES",
+        "inputType": "radio",
+        "availableOptions": [
+          "YES",
+          "NO"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "NO",
+        "inputType": "radio",
+        "availableOptions": [
+          "YES",
+          "NO"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "YES",
+        "inputType": "radio",
+        "availableOptions": [
+          "YES",
+          "NO"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "NO",
+        "inputType": "radio",
+        "availableOptions": [
+          "YES",
+          "NO"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "*Describe an MCP server, AI tool integration or agent you\u2019ve built. What was your role, which models, SDKs or frameworks did you use, and how was it used?",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "*Tell us about a time an AI model misused or ignored a tool you built. How did you find the problem, and what did you change?",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "*How do you use AI-assisted development tools day to day, and how do you make sure the output is secure, correct and maintainable?",
+        "inputType": "textarea",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "YES",
+        "inputType": "radio",
+        "availableOptions": [
+          "YES",
+          "NO"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "NO",
+        "inputType": "radio",
+        "availableOptions": [
+          "YES",
+          "NO"
+        ],
+        "optionsObserved": true,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      },
+      {
+        "originalQuestion": "*What is your hourly rate expectation for this role?",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": true,
+        "visible": true,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "MLSE",
+    "ats": "Workday",
+    "url": "https://mlse.wd3.myworkdayjobs.com/en-US/MLSE/job/XMLNAME--C--Software-Engineer_JR0000866",
+    "collectionDate": "2026-11-26T21:36:04.301Z",
+    "status": "no-application-fields-observed",
+    "title": "[C] Software Engineer",
+    "questions": []
+  },
+  {
+    "employer": "General Dynamics Mission Systems Canada",
+    "ats": "SmartRecruiters",
+    "url": "https://jobs.smartrecruiters.com/gdmsi/744000162792867",
+    "collectionDate": "2026-11-26T21:36:04.988Z",
+    "status": "job-description-only",
+    "title": "General Dynamics Missions System International Software Engineer \u2013 Defence & Sonar Systems \u00a0C++/Java | SmartRecruiters",
+    "questions": [],
+    "observedNonApplicationControls": [
+      {
+        "originalQuestion": "Copy the link and open WeChat to share.",
+        "inputType": "text",
+        "availableOptions": [],
+        "optionsObserved": false,
+        "required": false,
+        "visible": false,
+        "conditionalDependencies": null
+      }
+    ]
+  },
+  {
+    "employer": "General Dynamics Mission Systems Canada",
+    "ats": "SmartRecruiters",
+    "url": "https://jobs.smartrecruiters.com/oneclick-ui/company/GDMSI/publication/fe438faa-2c3a-40ec-94d9-0a8dfa28bc77?dcr_ci=GDMSI",
+    "collectionDate": "2026-11-26T21:38:18.229Z",
+    "status": "no-application-fields-observed",
+    "title": "Easy apply - Software Engineer \u2013 Defence & Sonar Systems \u00a0C++/Java - General Dynamics Mission Systems - Canada",
+    "questions": []
+  }
+]

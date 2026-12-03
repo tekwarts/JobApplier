@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>You · ApplyKit</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="tiles.css"><link rel="stylesheet" href="you.css"></head>
+<body>
+<!-- You: laid out like System Settings. Six places: your card (About you), Home, Applications, Résumés, Answers, Settings. The sidebar swaps the pane in place. -->
+<div class="frame">
+  <nav class="side" aria-label="You">
+    <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 12.4l3 3 6.5-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>ApplyKit</div>
+    <label class="search" for="side-q"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.2 3.2"/></svg><span class="sr">Search settings</span><input id="side-q" type="search" placeholder="Search" autocomplete="off"></label>
+    <a href="#about" data-sec="about" class="me" id="me" data-keys="about you profile name email phone country visa sponsorship authorization citizen permit salary pay compensation remote hybrid onsite relocate notice start contract full-time gender race ethnicity veteran disability pronouns identity private facts eligibility"><span class="av" id="me-av" aria-hidden="true"></span><span class="t"><b id="me-name">You</b><small id="me-sub">About you</small></span></a>
+    <a href="#home" data-sec="home" data-icon="home" data-keys="home today summary week goal attention">Home</a>
+    <a href="#applications" data-sec="applications" data-icon="applications" data-keys="applications applied submitted interview offer rejected status sent history export csv">Applications <b class="count quiet" id="nav-waiting" hidden></b></a>
+    <a href="#resumes" data-sec="resumes" data-icon="resumes" data-keys="résumé resume cv pdf file default version story experience work history education jobs skills">Résumés</a>
+    <a href="#answers" data-sec="answers" data-icon="answers" data-keys="answers questions saved learned review">Answers <b class="count" id="nav-pending" hidden></b></a>
+    <a href="#settings" data-sec="settings" data-icon="settings" data-keys="settings sites accounts workday password login sign in automatic fill trust pause data export import backup delete clear restore keyboard shortcuts">Settings</a>
+    <p class="no-match" id="side-none" hidden>No matches</p>
+  </nav>
+  <main class="main" id="main">
+    <section id="pane-home" class="pane" data-pane="home"><div id="overview" class="sec"></div></section>
+    <section id="pane-applications" class="pane" data-pane="applications"><div id="applications" class="sec"></div></section>
+    <section id="pane-resumes" class="pane" data-pane="resumes"><div id="resumes" class="sec"></div><div id="story" class="sec"></div></section>
+    <section id="pane-about" class="pane" data-pane="about"><div id="about-head"></div><div id="work" class="sec"></div><div id="looking" class="sec"></div><div id="private" class="sec"></div><div id="facts" class="sec"></div></section>
+    <section id="pane-answers" class="pane" data-pane="answers"><div id="answers" class="sec"></div></section>
+    <section id="pane-settings" class="pane" data-pane="settings"><div class="sh pane-title"><div class="ttl"><span id="settings-tile"></span><h1>Settings</h1></div></div><div id="sites" class="sec"></div><div id="data" class="sec"></div></section>
+    <section id="detail" class="detail" hidden aria-live="polite"></section>
+  </main>
+</div>
+<dialog id="add-sheet" class="sheet" aria-labelledby="add-title">
+  <div class="sheet-h"><h2 id="add-title">Add a résumé</h2><button type="button" class="btn quiet" id="add-close">Cancel</button></div>
+  <label class="drop" id="add-drop" for="add-file">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M12 17v-6M9 14l3-3 3 3"/></svg>
+    <b id="add-drop-title">Drop a PDF</b><span>or click to choose. It's read on this Mac.</span>
+    <input id="add-file" type="file" accept=".pdf,.doc,.docx" class="sr">
+  </label>
+  <p class="err" id="add-error" role="alert" hidden></p>
+  <div class="sheet-alt"><button type="button" class="btn quiet" id="add-copy">Copy the default</button><button type="button" class="btn quiet" id="add-blank">Start blank</button></div>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="resume-store.js"></script><script src="client.js"></script><script src="application-policy.js"></script><script src="profile-model.js"></script><script src="resume-text.js"></script><script src="pdf-layout.js"></script><script src="resume-parser.js"></script><script src="resume-import.js"></script><script src="icons.js"></script><script src="answer-bank.js"></script><script src="resume-editor.js"></script><script src="you.js"></script>
+</body></html>

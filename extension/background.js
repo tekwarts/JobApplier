@@ -1,0 +1,346 @@
+// UI pages are authenticated by their extension URL, including when opened in a tab.
+importScripts('resume-store.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js');
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(error => console.error('ApplyKit storage:', error.message));
+const scripts = ['rules.js', 'history-rules.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'page-context.js', 'language-model.js', 'history-platforms.js', 'form-engine.js', 'application-tracker.js', 'content.js'];
+// A popup fill lets that tab report its application to the dashboard for a while, even without automatic access.
+const manualTrackKey = tabId => `applykit:track:${tabId}`;
+const MANUAL_TRACK_MS = 2 * 60 * 60 * 1000;
+const inFlight = new Map();
+const sessionKey = tabId => `applykit:${tabId}`;
+async function getSession(tabId) {
+  if (!chrome.storage.session) return null;
+  const key = sessionKey(tabId), state = (await chrome.storage.session.get(key))[key];
+  if (!state || state.expiresAt <= Date.now()) { if (state) await chrome.storage.session.remove(key); return null; }
+  return state;
+}
+async function frames(tabId, topUrl) {
+  const found = chrome.webNavigation ? await chrome.webNavigation.getAllFrames({ tabId }) : null;
+  return found?.length ? found : [{ frameId: 0, parentFrameId: -1, url: topUrl }];
+}
+async function targets(tabId, topUrl) {
+  const list = await frames(tabId, topUrl), origin = new URL(topUrl).origin, eligible = [], notes = [];
+  const inherited = (frame, visited = new Set()) => {
+    if (!frame || visited.has(frame.frameId)) return null; visited.add(frame.frameId);
+    if (/^https?:/.test(frame.url)) return new URL(frame.url);
+    if (/^about:(blank|srcdoc)/.test(frame.url)) return inherited(list.find(f => f.frameId === frame.parentFrameId), visited);
+    return null;
+  };
+  for (const frame of list) {
+    const url = inherited(frame); if (!url) continue;
+    if (frame.frameId === 0 || url.origin === origin) { eligible.push(frame); continue; }
+    if (ApplyKitAdapters.detect(url.hostname) === 'Standard form') continue;
+    if (await chrome.permissions?.contains({ origins: [url.origin + '/*'] })) eligible.push(frame);
+    else notes.push(`Embedded ${ApplyKitAdapters.detect(url.hostname)} form needs access. Click Enable embedded ATS forms in the popup, then fill again, or open the form directly.`);
+  }
+  return { eligible, notes };
+}
+async function performFill(message) {
+  const { profiles = [] } = await chrome.storage.local.get('profiles');
+  const profile = profiles.find(p => p.id === message.profileId);
+  if (!profile) throw new Error('Choose a saved profile first.');
+  const resume = message.resumeId ? await ApplyKitResumeStore.get(message.resumeId) : null;
+  if (message.resumeId && !resume) throw new Error('That resume was deleted. Choose another.');
+  const tab = await chrome.tabs.get(message.tabId);
+  if (!/^https?:/.test(tab.url || '')) throw new Error('Open a job application on an HTTP or HTTPS page first.');
+  if (message.expectedOrigin && new URL(tab.url).origin !== message.expectedOrigin) return null;
+  const expiresAt = message.expiresAt || Date.now() + 15 * 60 * 1000;
+  if (message.auto && chrome.storage.session) await chrome.storage.session.set({ [sessionKey(tab.id)]: { origin: new URL(tab.url).origin, profileId: profile.id, resumeId: resume?.id || '', expiresAt } });
+  else if (chrome.storage.session) await chrome.storage.session.remove(sessionKey(tab.id));
+  if (chrome.storage.session) await chrome.storage.session.set({ [manualTrackKey(tab.id)]: { origin: new URL(tab.url).origin, profileId: profile.id, resumeId: resume?.id || '', expiresAt: Date.now() + MANUAL_TRACK_MS } });
+  const { eligible, notes } = await targets(tab.id, tab.url);
+  const results = await Promise.allSettled(eligible.map(async frame => {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frame.frameId] }, files: ['react-select-bridge.js'], world: 'MAIN' }).catch(() => {});
+    const injection = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frame.frameId] }, files: scripts });
+    const documentId = injection?.find(r => r.frameId === frame.frameId)?.documentId;
+    const report = await chrome.tabs.sendMessage(tab.id, { type: 'applykit:fill', profile, resume, overwrite: message.overwrite === true, auto: message.auto === true, expiresAt }, documentId ? { documentId } : { frameId: frame.frameId });
+    if (!report) throw new Error('The form script did not reply. Reload the application page and retry.');
+    if (report.error) throw new Error(report.error);
+    return report;
+  }));
+  const reports = results.filter(r => r.status === 'fulfilled').map(r => r.value), failures = results.filter(r => r.status === 'rejected').map(r => r.reason?.message || 'Frame unavailable');
+  if (!reports.length) throw new Error(`Could not access the application form. Reload the page and click ApplyKit again. ${failures.join(' ')}`);
+  return {
+    filled: reports.flatMap(r => r.filled || []), attached: reports.flatMap(r => r.attached || []),
+    unmatched: [...new Set(reports.flatMap(r => r.unmatched || []))], preserved: reports.reduce((n, r) => n + (r.preserved || 0), 0),
+    uploadNotes: [...new Set([...reports.flatMap(r => r.uploadNotes || []).filter(note => !reports.some(r => r.attached?.length) || !note.startsWith('No resume upload field')), ...notes, ...failures.map(error => `A frame could not be filled: ${error}`)])],
+    historyNotes: [...new Set(reports.flatMap(r => r.historyNotes || []).filter(note => { const kind = /saved (work|education) entries/.exec(note)?.[1]; return !kind || reports.reduce((n,r) => n + (r.historyGroups?.[kind] || 0), 0) < (kind === 'work' ? profile.workHistory : profile.education)?.length; }))], platform: [...new Set(reports.map(r => r.platform).filter(Boolean))].join(' / ') || 'Standard form', frames: reports.length, auto: message.auto === true
+  };
+}
+function fill(message) {
+  if (inFlight.has(message.tabId)) return inFlight.get(message.tabId);
+  const task = performFill(message).finally(() => inFlight.delete(message.tabId)); inFlight.set(message.tabId, task); return task;
+}
+async function stop(tabId) {
+  if (chrome.storage.session) await chrome.storage.session.remove(sessionKey(tabId));
+  const tab = await chrome.tabs.get(tabId);
+  const list = await frames(tabId, tab.url || '');
+  await Promise.allSettled(list.map(frame => chrome.tabs.sendMessage(tabId, { type: 'applykit:stop' }, { frameId: frame.frameId })));
+  return { stopped: true };
+}
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  const trusted = sender.id === chrome.runtime.id && ['options.html', 'sidepanel.html', 'you.html', 'welcome.html'].some(page => sender.url?.split(/[?#]/)[0] === chrome.runtime.getURL(page));
+  if (!trusted || message.type === 'application:sync-auto') return;
+  (async () => {
+    switch (message.type) {
+      case 'resume:list': return ApplyKitResumeStore.list();
+      case 'resume:save': return ApplyKitResumeStore.save(message.resume);
+      case 'resume:delete': return ApplyKitResumeStore.remove(message.id);
+      case 'resume:download': return ApplyKitResumeStore.get(message.id);
+      case 'application:fill': return fill(message);
+      case 'application:stop': return stop(message.tabId);
+      case 'application:state': return getSession(message.tabId);
+      default: throw new Error(`Unknown ApplyKit request: ${message.type}`);
+    }
+  })().then(result => respond({ ok: true, result }), error => respond({ ok: false, error: error.message }));
+  return true;
+});
+chrome.tabs.onUpdated?.addListener((tabId, change, tab) => {
+  // A new page in the tab starts without a badge; its content script sets one if it is an application.
+  if (change.status === 'loading' && change.url) chrome.action?.setBadgeText?.({ tabId, text: '' })?.catch?.(() => {});
+  if (change.status !== 'complete') return;
+  getSession(tabId).then(async session => {
+    if (!session) return;
+    if (!tab.url || new URL(tab.url).origin !== session.origin) { await chrome.storage.session.remove(sessionKey(tabId)); return; }
+    await fill({ tabId, ...session, expectedOrigin: session.origin, auto: true, overwrite: false });
+  }).catch(error => console.warn('ApplyKit automatic fill:', error.message));
+});
+chrome.webNavigation?.onCommitted?.addListener(details => {
+  if (details.frameId !== 0) return;
+  getSession(details.tabId).then(async session => { if (session && new URL(details.url).origin !== session.origin) await chrome.storage.session.remove(sessionKey(details.tabId)); }).catch(() => {});
+});
+chrome.tabs.onRemoved?.addListener(tabId => { chrome.storage.session?.remove([sessionKey(tabId), manualTrackKey(tabId)]).catch(() => {}); });
+// Dashboard context for a tab the user filled from the popup: same origin, not expired.
+async function manualTrackContext(sender) {
+  if (sender.id !== chrome.runtime.id || !sender.tab?.id || !/^https?:/.test(sender.url || '') || !chrome.storage.session) return null;
+  const key = manualTrackKey(sender.tab.id), record = (await chrome.storage.session.get(key))[key];
+  if (!record || record.expiresAt < Date.now() || record.origin !== new URL(sender.url).origin) return null;
+  const { profiles = [] } = await chrome.storage.local.get('profiles');
+  const profile = profiles.find(p => p.id === record.profileId);
+  const resume = record.resumeId ? (await ApplyKitResumeStore.list()).find(r => r.id === record.resumeId) : null;
+  return profile ? { profile, resume } : null;
+}
+
+// Automatic execution is installed only for origins the user has granted to ApplyKit.
+const automaticScripts = ['rules.js','history-rules.js','adapters.js','application-policy.js','question-engine.js','page-context.js','language-model.js','history-platforms.js','form-engine.js','upload-manager.js','workday-auth.js','successfactors-auth.js','application-tracker.js','profile-match.js','capsule.js','auto-bootstrap.js'];
+let automaticRegistration=Promise.resolve();
+function syncAutomaticScripts(){
+  const next=automaticRegistration.then(registerAutomaticScripts);
+  automaticRegistration=next.catch(()=>{});return next;
+}
+// Seeds bundled profiles once per seedVersion. Profiles already present (even edited) are kept as is,
+// and the default profile is selected only when no valid profile is selected.
+async function seedDefaultProfile() {
+  const seed=globalThis.ApplyKitDefaultProfile;if(!seed)return;
+  const state=await chrome.storage.local.get(['profiles','selectedProfile','defaultProfileSeeded']);
+  const seeded=state.defaultProfileSeeded||0;if(seeded>=seed.seedVersion)return;
+  const profiles=(state.profiles||[]).map(p=>({...p}));
+  for(const profile of seed.profiles||[seed.profile]){
+    if(profiles.some(p=>p.id===profile.id))continue;
+    // Bundled profiles are added on the first seed only; any the user deleted later stay deleted.
+    // (The mock profile arrived in seed v2, so a v1 install still receives it once.)
+    if(seeded&&(profile.id===seed.profile.id||seeded>=2))continue;
+    profiles.push({...profile,updatedAt:Date.now()});
+  }
+  // v3: profiles seeded before structured languages existed receive the bundled language levels (never overwriting edits).
+  for(const profile of profiles){const bundled=(seed.profiles||[]).find(p=>p.id===profile.id);if(bundled?.languages&&!Array.isArray(profile.languages))profile.languages=bundled.languages.map(l=>({...l}));}
+  // v4: seeded profiles receive bundled common-question answers; any value the user already set wins.
+  // v5: also marks the bundled profile's history complete (it was seeded incomplete and has no other entries).
+  if(seeded<5)for(const profile of profiles){const bundled=(seed.profiles||[]).find(p=>p.id===profile.id);if(bundled?.applicationPreferences)profile.applicationPreferences=ApplyKitPolicy.merge(JSON.parse(JSON.stringify(bundled.applicationPreferences)),profile.applicationPreferences||{});if(bundled?.historyComplete===true&&profile.historyComplete===false&&seeded&&seeded<5)profile.historyComplete=true;}
+  // v6: conflict-of-interest profile fields are filled only where unset.
+  if(seeded<6)for(const profile of profiles){const bundled=(seed.profiles||[]).find(p=>p.id===profile.id);if(bundled)for(const key of ['relativesAtEmployer','knowsEmployee','governmentOfficial','seniorCommercialReferral','conflictOfInterest'])if(!profile[key]&&bundled[key])profile[key]=bundled[key];}
+  // v7: phone device type (Workday "Phone Device Type") where unset.
+  if(seeded<7)for(const profile of profiles){const bundled=(seed.profiles||[]).find(p=>p.id===profile.id);if(bundled?.phoneType&&!profile.phoneType)profile.phoneType=bundled.phoneType;}
+  // v8: street address, postal code and previous-employment defaults where unset.
+  if(seeded<8)for(const profile of profiles){const bundled=(seed.profiles||[]).find(p=>p.id===profile.id);if(bundled)for(const key of ['address','postalCode','previouslyEmployed','previouslyApplied'])if(!profile[key]&&bundled[key])profile[key]=bundled[key];}
+  // v9: veteran/military answers seeded as non-disclosure in v4 become the bundled No; user-changed values are kept.
+  if(seeded&&seeded<9)for(const profile of profiles){const bundled=(seed.profiles||[]).find(p=>p.id===profile.id),d=profile.applicationPreferences?.demographics;if(bundled&&d)for(const key of ['VETERAN_STATUS','PROTECTED_VETERAN_STATUS','MILITARY_SERVICE'])if(d[key]==='non-disclosure'&&bundled.applicationPreferences?.demographics?.[key])d[key]=bundled.applicationPreferences.demographics[key];}
+  // v10: the default address moved; replace the previous bundled address only where the user has not changed it.
+  if(seeded&&seeded<10)for(const profile of profiles){const bundled=(seed.profiles||[]).find(p=>p.id===profile.id);if(bundled&&profile.address==='75 St Nicholas Street'&&profile.postalCode==='M4Y 0A5'){profile.address=bundled.address;profile.postalCode=bundled.postalCode;}}
+  const selectedProfile=profiles.some(p=>p.id===state.selectedProfile)?state.selectedProfile:profiles.some(p=>p.id===seed.profile.id)?seed.profile.id:profiles[0]?.id||'';
+  // 11: profiles the user made for the same person as the bundled profile (same name and email) take its veteran /
+  // military answers (No) where they never set their own, so Yes/No-only service questions are answered.
+  if(seeded<11){const base=(seed.profiles||[])[0],same=p=>base&&String(p.email||'').toLowerCase()===String(base.email||'').toLowerCase()&&String(p.lastName||'').toLowerCase()===String(base.lastName||'').toLowerCase();
+    for(const profile of profiles){if(profile.id===base?.id||!same(profile))continue;const src=base.applicationPreferences?.demographics||{};profile.applicationPreferences=profile.applicationPreferences||{};const d=profile.applicationPreferences.demographics=profile.applicationPreferences.demographics||{};
+      for(const key of ['VETERAN_STATUS','PROTECTED_VETERAN_STATUS','MILITARY_SERVICE'])if((d[key]===undefined||d[key]==='non-disclosure')&&src[key]&&src[key]!=='non-disclosure')d[key]=src[key];}}
+  await chrome.storage.local.set({profiles,selectedProfile,defaultProfileSeeded:seed.seedVersion});
+}
+async function registerAutomaticScripts() {
+  if(!chrome.scripting.getRegisteredContentScripts || !chrome.permissions?.getAll)return;
+  const state=await chrome.storage.local.get('applicationPreferences');
+  if(!state.applicationPreferences)await chrome.storage.local.set({applicationPreferences:ApplyKitPolicy.defaults()});
+  await seedDefaultProfile();
+  const permissions=await chrome.permissions.getAll();
+  const origins=(permissions.origins||[]).filter(origin=>/^https?:\/\//.test(origin));
+  const ids=['applykit-react-select','applykit-automatic'];
+  const previous=await chrome.scripting.getRegisteredContentScripts({ids});
+  if(previous.length)await chrome.scripting.unregisterContentScripts({ids:previous.map(script=>script.id)});
+  // react-select-bridge.js runs in the page's MAIN world so React dropdowns can be selected through their own API.
+  if(origins.length)await chrome.scripting.registerContentScripts([{id:'applykit-react-select',matches:origins,js:['react-select-bridge.js'],world:'MAIN',runAt:'document_idle',allFrames:true,persistAcrossSessions:true},{id:'applykit-automatic',matches:origins,js:automaticScripts,runAt:'document_idle',allFrames:true,persistAcrossSessions:true}]);
+}
+async function automaticContext(sender,key) {
+  if(sender.id!==chrome.runtime.id||!sender.tab?.id||!/^https?:/.test(sender.url||''))throw Error('Untrusted automatic-fill request.');
+  const origin=new URL(sender.url).origin;
+  if(!await chrome.permissions?.contains({origins:[origin+'/*']}))throw Error('Enable ApplyKit access for this application website first.');
+  const saved=await chrome.storage.local.get(['profiles','selectedProfile','applicationPreferences','resumeSelections']);
+  const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);
+  // A paused site shows the Capsule's Paused state; "Fill automatically" off means every site asks first.
+  if((preferences.automatic.disabledSites||[]).includes(new URL(sender.url).hostname))return {enabled:false,reason:'site'};
+  const profile=(saved.profiles||[]).find(profile=>profile.id===saved.selectedProfile)||((saved.profiles||[]).length===1?saved.profiles[0]:null);
+  if(!profile)throw Error('Choose an application profile in ApplyKit once to enable automatic filling.');
+  const effective=ApplyKitPolicy.effective(saved.applicationPreferences,profile);
+  const selected={...profile};
+  for(const key of ['address','postalCode','city','state','country','timeZone'])if(!selected[key])selected[key]=effective.location[key]||'';
+  const resumeId=saved.resumeSelections?.[profile.id]??profile.resumeId;
+  const resume=resumeId?await ApplyKitResumeStore.get(resumeId):null;
+  // Only the selected profile/file is disclosed to an enabled application context.
+  const policy=await fillPolicy(trustKeyFor(sender,key),preferences);
+  return {enabled:true,auto:policy.auto,policy,profile:selected,resume,preferences:effective};
+}
+// Tap to fill: each ATS platform (or, for company sites, each host) asks first. After three accepted fills the Capsule
+// offers to fill that platform automatically from then on. "Fill automatically on every site" skips the asking.
+function trustKeyFor(sender,key){const k=String(key||'').trim().slice(0,120);return k||new URL(sender.url).hostname;}
+async function fillPolicy(key,preferences){
+  const {fillTrust={}}=await chrome.storage.local.get('fillTrust');const t=fillTrust[key]||{};
+  const auto=preferences.automatic.enabled!==false&&(preferences.automatic.mode==='always'||t.auto===true);
+  return {key,auto,accepts:Number(t.accepts)||0,asked:Boolean(t.asked)};
+}
+async function updateTrust(key,change){
+  const {fillTrust={}}=await chrome.storage.local.get('fillTrust');
+  const t={accepts:0,...(fillTrust[key]||{})};change(t);t.updatedAt=Date.now();fillTrust[key]=t;
+  const keys=Object.keys(fillTrust);if(keys.length>300)for(const k of keys.sort((a,b)=>(fillTrust[a].updatedAt||0)-(fillTrust[b].updatedAt||0)).slice(0,keys.length-300))delete fillTrust[k];
+  await chrome.storage.local.set({fillTrust});return t;
+}
+chrome.runtime.onMessage.addListener((message,sender,respond)=>{
+  const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
+  const allowed=['application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile'];
+  // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
+  if(message.type==='application:badge'&&sender.tab&&sender.frameId===0&&sender.id===chrome.runtime.id){
+    const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
+    Promise.all([chrome.action.setBadgeText({tabId,text}),text?chrome.action.setBadgeBackgroundColor({tabId,color:/^#[0-9a-f]{6}$/i.test(message.color||'')?message.color:'#34c759'}):null,text&&chrome.action.setBadgeTextColor?chrome.action.setBadgeTextColor({tabId,color:'#ffffff'}):null]).then(()=>respond({ok:true,result:{}}),e=>respond({ok:false,error:e.message}));return true;}
+  if(message.type==='application:sync-auto'&&trusted){syncAutomaticScripts().then(()=>respond({ok:true,result:{registered:true}}),error=>respond({ok:false,error:error.message}));return true;}
+  // The Companion and You can change how a platform fills (its "Fill automatically on this site" switch).
+  if(message.type==='application:fill-trust'&&trusted){const key=String(message.key||'').slice(0,120);if(!key){respond({ok:false,error:'Missing site.'});return;}
+    updateTrust(key,t=>{t.auto=message.auto===true;t.asked=true;}).then(t=>respond({ok:true,result:{key,auto:t.auto,accepts:t.accepts,asked:t.asked}}),e=>respond({ok:false,error:e.message}));return true;}
+  if(!allowed.includes(message.type)||!sender.tab)return;
+  (async()=>{
+    // Dashboard tracking also works after a popup fill, on sites without automatic access or with automatic filling off.
+    // Resuming a paused site has to work while the site is paused.
+    if(message.type==='application:enable-site'){const saved=await chrome.storage.local.get('applicationPreferences');const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);const host=new URL(sender.url).hostname;
+      preferences.automatic.disabledSites=(preferences.automatic.disabledSites||[]).filter(h=>h!==host);await chrome.storage.local.set({applicationPreferences:preferences});return {enabled:true};}
+    // Where the Capsule sits on this site: left, centre or right of the bottom edge.
+    if(message.type==='application:capsule-detent'){const host=new URL(sender.url).hostname,{capsuleDetents={}}=await chrome.storage.local.get('capsuleDetents');
+      if(message.detent===undefined)return {detent:capsuleDetents[host]||'center'};
+      const d=['left','right'].includes(message.detent)?message.detent:'center';if(d==='center')delete capsuleDetents[host];else capsuleDetents[host]=d;await chrome.storage.local.set({capsuleDetents});return {detent:d};}
+    let current;try{current=await automaticContext(sender,message.key);}catch(error){const manual=message.type==='application:track'&&await manualTrackContext(sender);if(manual)return trackApplication(message.job,manual);throw error;}
+    if(!current.enabled){const manual=message.type==='application:track'&&await manualTrackContext(sender);return manual?trackApplication(message.job,manual):current;}
+    if(message.type==='application:auto-profile')return current;
+    // The salary you gave the same company last time, for the Hold to Submit summary. Read locally; nothing is sent anywhere.
+    if(message.type==='application:past-salary'){
+      const company=String(message.company||'').trim().toLowerCase();if(!company)return null;
+      const {applications=[]}=await chrome.storage.local.get('applications');
+      const past=applications.filter(a=>String(a.company||'').trim().toLowerCase()===company&&a.key!==message.key&&a.appliedAt&&a.snapshot?.answers).sort((a,b)=>String(b.appliedAt).localeCompare(String(a.appliedAt)));
+      for(const a of past){const x=a.snapshot.answers.find(x=>/salary|compensation|pay expectation|desired pay|expected pay/i.test(x.q||'')&&/\d/.test(x.a||''));if(x)return {company:a.company,answer:x.a,appliedAt:a.appliedAt};}
+      return null;
+    }
+    if(message.type==='application:fill-accepted'){const key=trustKeyFor(sender,message.key);const t=await updateTrust(key,t=>{t.accepts=(Number(t.accepts)||0)+1;});return {key,auto:current.auto||t.auto===true,accepts:t.accepts,asked:Boolean(t.asked)};}
+    if(message.type==='application:fill-trust'){const key=trustKeyFor(sender,message.key);const t=await updateTrust(key,t=>{t.auto=message.auto===true;t.asked=true;});return {key,auto:t.auto,accepts:t.accepts,asked:true};}
+    // Answers the user typed but did not save at submission wait in You → Answers to review. Nothing is applied.
+    if(message.type==='application:queue-answers'){
+      const text=(v,max)=>String(v||'').replace(/\s+/g,' ').trim().slice(0,max);
+      const incoming=(Array.isArray(message.answers)?message.answers:[]).slice(0,20).map(a=>({id:crypto.randomUUID(),question:text(a.question,1000),answer:String(a.answer||'').trim().slice(0,5000),country:text(a.country,80),profileId:current.profile.id,learnedFrom:learnedFrom(sender.url),queuedAt:new Date().toISOString()})).filter(a=>a.question&&a.answer);
+      const {pendingAnswers=[]}=await chrome.storage.local.get('pendingAnswers');
+      const next=[...incoming,...pendingAnswers.filter(p=>!incoming.some(a=>a.question===p.question&&a.profileId===p.profileId))].slice(0,100);
+      await chrome.storage.local.set({pendingAnswers:next});return {queued:incoming.length};
+    }
+    // The submission moment: this week's submitted count (Monday–Sunday, local time) and the weekly goal.
+    if(message.type==='application:week'){const {applications=[],weeklyGoal}=await chrome.storage.local.get(['applications','weeklyGoal']);const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));
+      const start=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      return {count:applications.filter(a=>a.appliedAt&&a.appliedAt>=start&&a.status!=='In progress'&&a.status!=='Withdrawn').length,goal:Number(weeklyGoal)||10};}
+    // The floating ball lists profile names (only) and can switch the selected profile.
+    if(message.type==='application:profiles'){const saved=await chrome.storage.local.get(['profiles']);return {profiles:(saved.profiles||[]).map(p=>({id:p.id,name:p.name})),selected:current.profile.id};}
+    if(message.type==='application:select-profile'){const saved=await chrome.storage.local.get(['profiles']);if(!(saved.profiles||[]).some(p=>p.id===message.profileId))throw Error('That profile no longer exists.');await chrome.storage.local.set({selectedProfile:message.profileId});return {selected:message.profileId};}
+    if(message.type==='application:track')return trackApplication(message.job,current);
+    // The job-site login goes only to a Workday or SuccessFactors host's own content script, never with profile data.
+    // The same saved job-site login serves SuccessFactors career sites (career*.sapsf.com/.eu).
+    if(message.type==='application:workday-credentials'||message.type==='application:site-credentials'){
+      if(!['Workday','SuccessFactors'].includes(ApplyKitAdapters.detect(new URL(sender.url).hostname)))throw Error('The saved job-site login is only available on Workday and SuccessFactors sites.');
+      const {workdayAccount:account}=await chrome.storage.local.get('workdayAccount');
+      if(!account?.password||account.enabled===false)return null;
+      return {email:account.email||current.profile.email||'',password:account.password,autoCreate:account.autoCreate!==false};
+    }
+    if(message.type==='application:open-preferences'){const section=/^[a-z-]{1,20}$/.test(message.section||'')?message.section:'answers';const base=chrome.runtime.getURL('you.html'),url=base+'#'+section,[open]=await chrome.tabs.query({url:base+'*'}).catch(()=>[]);
+      // One You window: reuse the open tab instead of piling up new ones.
+      if(open){await chrome.tabs.update(open.id,{url,active:true});await chrome.windows.update(open.windowId,{focused:true}).catch(()=>{});}else await chrome.tabs.create({url});return {opened:true};}
+    const saved=await chrome.storage.local.get(['profiles','applicationPreferences']);
+    if(message.type==='application:disable-site'){
+      const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);preferences.automatic.disabledSites=[...new Set([...(preferences.automatic.disabledSites||[]),new URL(sender.url).hostname])];await chrome.storage.local.set({applicationPreferences:preferences});return {disabled:true};
+    }
+    const question=String(message.question||'').trim(),answer=String(message.answer||'').trim();
+    if(!question||!answer||question.length>1000||answer.length>5000||ApplyKitQuestions.classify(question)==='LEGAL_CONSENT')throw Error('This answer cannot be saved as an automatic application rule.');
+    const country=message.country?String(message.country):null;
+    const entry={question,answer,...(country?{country}:{}),learnedFrom:learnedFrom(sender.url),savedAt:new Date().toISOString()};
+    const profiles=(saved.profiles||[]).map(profile=>{
+      if(profile.id!==current.profile.id)return profile;
+      const p=profile.applicationPreferences||{},answers=(p.answers||[]).filter(rule=>!(rule.question===question&&rule.country===entry.country));
+      if(answers.length>=100)throw Error('Keep confirmed answers to 100 or fewer per profile.');
+      return {...profile,applicationPreferences:{...p,answers:[...answers,entry]}};
+    });await chrome.storage.local.set({profiles});return {saved:true};
+  })().then(result=>respond({ok:true,result}),error=>respond({ok:false,error:error.message}));return true;
+});
+// The employer a saved answer was learned on, for "Learned from Citi" in Answers: the board name on hosted job boards,
+// the tenant on Workday-style hosts, otherwise the site's own name.
+function learnedFrom(url){
+  try{
+    const u=new URL(url),host=u.hostname.replace(/^www\./,''),first=u.pathname.split('/').filter(Boolean)[0]||'';
+    const nice=s=>decodeURIComponent(s).replace(/[-_]\d+$/,'').replace(/[-_]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase()).trim();
+    if(/(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|gem\.com|smartrecruiters\.com|bamboohr\.com)$/.test(host)&&first&&!/^(j|jobs?|embed|en|en-us)$/i.test(first))return nice(first);
+    const label=host.split('.').find(x=>!/^(jobs|careers?|apply|job-boards|boards|recruiting|wd\d+|fa|en)$/i.test(x))||host;
+    return nice(label);
+  }catch{return '';}
+}
+// Applications dashboard records: one per job, keyed by the normalized job URL.
+const APPLICATION_STATUSES=['In progress','Submitted','Interview','Offer','Rejected','Withdrawn'];
+function localDate(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
+let trackQueue=Promise.resolve();
+function trackApplication(job={},current){
+  const task=trackQueue.then(async()=>{
+    const text=(value,max=300)=>String(value||'').replace(/\s+/g,' ').trim().slice(0,max);
+    const key=text(job.key,600);if(!key)throw Error('Missing job key.');
+    let url='';try{const parsed=new URL(String(job.url||''));if(/^https?:$/.test(parsed.protocol))url=parsed.href.slice(0,2000);}catch{}
+    const {applications=[]}=await chrome.storage.local.get('applications');
+    const now=new Date().toISOString();let entry=applications.find(a=>a.key===key);
+    if(!entry){entry={id:crypto.randomUUID(),key,startedAt:now,appliedAt:'',status:'In progress',notes:'',source:'auto'};applications.unshift(entry);if(applications.length>2000)applications.length=2000;}
+    const open=entry.status==='In progress';
+    // Once submitted, the record keeps the profile and resume that were actually sent.
+    const fill=(field,value)=>{if(value&&(open||!entry[field]))entry[field]=value;};
+    fill('company',text(job.company,200));fill('jobTitle',text(job.jobTitle,300));fill('url',url);fill('platform',text(job.platform,80));fill('location',text(job.location,200));
+    fill('profileId',current.profile?.id);fill('profileName',text(current.profile?.name,200));fill('resumeName',text(current.resume?.name,200));
+    if(job.submitted&&open){entry.status='Submitted';entry.appliedAt=localDate();
+      // What was sent: each answer and the résumé file name, as they were at submission.
+      const snap=job.snapshot;if(snap&&Array.isArray(snap.answers))entry.snapshot={answers:snap.answers.slice(0,80).map(a=>({q:text(a?.q,300),a:text(a?.a,600)})).filter(a=>a.q),resume:text(snap.resume||current.resume?.name,200),at:text(snap.at,40)||now};}
+    entry.updatedAt=now;await chrome.storage.local.set({applications});return {id:entry.id,status:entry.status};
+  });
+  trackQueue=task.catch(()=>{});return task;
+}
+function refreshAutomaticTabs() {
+  chrome.tabs.query({}).then(tabs=>Promise.allSettled(tabs.filter(tab=>/^https?:/.test(tab.url||'')).map(tab=>chrome.tabs.sendMessage(tab.id,{type:'applykit:auto-refresh'})))).catch(()=>{});
+}
+// Clicking the toolbar icon opens the side panel (profile card with copy buttons, live application status).
+const panelOnClick=()=>chrome.sidePanel?.setPanelBehavior?.({openPanelOnActionClick:true}).catch(console.error);
+panelOnClick();
+chrome.runtime.onInstalled?.addListener(details=>{panelOnClick();syncAutomaticScripts().catch(console.error);
+  // A new install opens the one-minute welcome: drop a résumé, confirm it, where you can work, privacy.
+  if(details?.reason==='install')chrome.tabs.create({url:chrome.runtime.getURL('welcome.html')}).catch(()=>{});});
+chrome.runtime.onStartup?.addListener(()=>syncAutomaticScripts().catch(console.error));
+chrome.permissions?.onAdded?.addListener(()=>syncAutomaticScripts().catch(console.error));
+chrome.permissions?.onRemoved?.addListener(()=>{syncAutomaticScripts().catch(console.error);refreshAutomaticTabs();});
+chrome.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&['applicationPreferences','selectedProfile','profiles','resumeSelections','workdayAccount'].some(key=>changes[key]))refreshAutomaticTabs();});
+chrome.webNavigation?.onHistoryStateUpdated?.addListener(details=>{chrome.tabs.sendMessage(details.tabId,{type:'applykit:auto-refresh'},{frameId:details.frameId}).catch(()=>{});});
+syncAutomaticScripts().catch(error=>console.warn('ApplyKit automatic registration:',error.message));
+
+// Keyboard: ⌥⇧F fills the active application page (⌥⇧A opens the panel through the action command).
+chrome.commands?.onCommand?.addListener(async command=>{
+  if(command!=='fill-page')return;
+  const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+  if(tab?.id&&/^https?:/.test(tab.url||''))chrome.tabs.sendMessage(tab.id,{type:'applykit:auto-fill'}).catch(()=>{});
+});

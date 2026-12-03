@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welcome · ApplyKit</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="welcome.css"></head>
+<body>
+<!-- First run: one 560pt column, one question per step. Site access is asked later, on the first application. -->
+<main class="col">
+  <p class="step" id="step-label" aria-live="polite">Step 1 of 4</p>
+
+  <section class="pane" id="s1" aria-labelledby="h1">
+    <h1 id="h1">Start with your résumé.</h1>
+    <label class="drop" id="drop" for="file">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M12 17v-6M9 14l3-3 3 3"/></svg>
+      <b id="drop-title">Drop a PDF</b><span id="drop-sub">or click to choose one. It stays on this Mac.</span>
+      <input id="file" type="file" accept=".pdf,.doc,.docx,application/pdf" class="sr">
+    </label>
+    <p class="error" id="error" role="alert" hidden></p>
+    <p class="fine"><a href="you.html#resumes" id="manual">Start without a résumé</a></p>
+  </section>
+
+  <section class="pane" id="s2" aria-labelledby="h2" hidden>
+    <h1 id="h2">Here's what we found.</h1>
+    <div class="found" id="found"></div>
+    <p class="fine">Amber rows are ones we're not sure about. Fix them now, or later in You.</p>
+    <button type="button" class="cta" id="looks-right">Looks right</button>
+  </section>
+
+  <section class="pane" id="s3" aria-labelledby="h3" hidden>
+    <h1 id="h3">Where can you work without sponsorship?</h1>
+    <div class="cc" id="countries" role="group" aria-labelledby="h3"></div>
+    <p class="fine">We'll only answer work-authorization questions for countries you choose here. Everything else waits for you.</p>
+    <button type="button" class="cta" id="countries-next">Continue</button>
+  </section>
+
+  <section class="pane" id="s4" aria-labelledby="h4" hidden>
+    <h1 id="h4">Your identity stays private.</h1>
+    <span class="lock">🔒 Private by default</span>
+    <p class="body">Questions about gender, race, sexual orientation, veteran status and disability are always answered "Prefer not to say". You can change this later in You.</p>
+    <p class="body">Nothing is sent until you hold Submit in the capsule, or press the site's own button. ApplyKit fills, you review.</p>
+    <button type="button" class="cta" id="finish">Open any job application</button>
+  </section>
+
+  <section class="pane" id="s5" aria-labelledby="h5" hidden>
+    <h1 id="h5">You're set.</h1>
+    <p class="body">Open any job application. A small capsule appears at the bottom of the page: tap <b>Fill</b>, or press <kbd>⌥⇧F</kbd>.</p>
+    <a class="cta ghost" href="you.html">Open You</a>
+  </section>
+
+  <div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+</main>
+<script src="resume-store.js"></script><script src="client.js"></script><script src="application-policy.js"></script><script src="profile-model.js"></script><script src="resume-text.js"></script><script src="pdf-layout.js"></script><script src="resume-parser.js"></script><script src="resume-import.js"></script><script src="welcome.js"></script>
+</body></html>

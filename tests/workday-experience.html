@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Synthetic Workday "My Experience" step modelled on Workday markup (automation ids, id prefixes,
+     Add/Add Another buttons, date sections, button listboxes, search prompts). Not a captured page. -->
+<html><head><meta charset="utf-8"><title>Workday My Experience fixture</title>
+<style>[role=listbox]{border:1px solid #888;padding:4px;position:absolute;background:#fff} [role=group]{margin:8px 0;padding:8px;border:1px solid #ddd}</style></head>
+<body><form onsubmit="event.preventDefault();window.__submitted=true"><div data-automation-id="applyFlowPage"><h2>My Experience</h2>
+<div role="group" aria-labelledby="Work-Experience-section"><h3 id="Work-Experience-section">Work Experience</h3><div class="panels"></div><button data-automation-id="add-button" aria-label="Add Work Experience">Add</button></div>
+<div role="group" aria-labelledby="Education-section"><h3 id="Education-section">Education</h3><div class="panels"></div><button data-automation-id="add-button" aria-label="Add Education">Add</button></div>
+<div role="group" aria-labelledby="Languages-section"><h3 id="Languages-section">Languages</h3><div class="panels"></div><button data-automation-id="add-button" aria-label="Add Languages">Add</button></div>
+<button type="button" data-automation-id="pageFooterNextButton" onclick="window.__advanced=true">Save and Continue</button></div></form>
+<script>
+let uid = 30;
+const sections = { 'Work-Experience-section': 'workExperience', 'Education-section': 'education', 'Languages-section': 'language' };
+const titles = { workExperience: 'Work Experience', education: 'Education', language: 'Languages' };
+function text(id, label, name, req) { return `<div data-automation-id="formField-${name}"><label for="${id}">${label}${req ? '*' : ''}</label><input type="text" id="${id}" name="${name}"></div>`; }
+function date(prefix, name, label, yearOnly) {
+  const month = yearOnly ? '' : `<input type="text" role="spinbutton" aria-label="Month" data-automation-id="dateSectionMonth-input" id="${prefix}${name}-dateSectionMonth-input" placeholder="MM" maxlength="2">`;
+  return `<div data-automation-id="formField-${name}"><label id="${prefix}${name}-label">${label}</label><div id="${prefix}${name}" data-automation-id="dateInputWrapper">${month}<input type="text" role="spinbutton" aria-label="Year" data-automation-id="dateSectionYear-input" id="${prefix}${name}-dateSectionYear-input" placeholder="YYYY" maxlength="4"></div></div>`;
+}
+function listbox(id, label, name, options) { return `<div data-automation-id="formField-${name}"><label for="${id}">${label}</label><button type="button" id="${id}" name="${name}" aria-haspopup="listbox" data-options='${JSON.stringify(options).replace(/'/g,'&#39;')}'>Select One</button></div>`; }
+function prompt(id, label, name, options) { return `<div data-automation-id="formField-${name}"><label for="${id}">${label}</label><div data-automation-id="multiSelectContainer"><div data-automation-id="selectedItems"></div><input type="text" id="${id}" data-automation-id="searchBox" data-options='${JSON.stringify(options).replace(/'/g,'&#39;')}' placeholder="Search"></div></div>`; }
+function panel(kind, n) {
+  const p = `${kind}-${uid++}--`;
+  const head = `<h4 id="${titles[kind].replace(/ /g,'-')}-${n}-panel">${titles[kind]} ${n}</h4><button type="button" data-automation-id="panel-set-delete-button">Delete</button>`;
+  let body = '';
+  if (kind === 'workExperience') body = text(p+'jobTitle','Job Title','jobTitle',1) + text(p+'companyName','Company','companyName',1) + text(p+'location','Location','location') +
+    `<div data-automation-id="formField-currentlyWorkHere"><input type="checkbox" id="${p}currentlyWorkHere" name="currentlyWorkHere"><label for="${p}currentlyWorkHere">I currently work here</label></div>` +
+    date(p,'startDate','From') + date(p,'endDate','To') + `<div data-automation-id="formField-roleDescription"><label for="${p}roleDescription">Role Description</label><textarea id="${p}roleDescription" name="roleDescription"></textarea></div>`;
+  if (kind === 'education') body = prompt(p+'schoolName','School or University','schoolName',['Shanghai University','Shanghai Jiao Tong University','University of Toronto','Other']) +
+    listbox(p+'degree','Degree','degree',['High School Diploma','Associate Degree',"Bachelor's Degree","Master's Degree",'Doctorate (PhD)']) +
+    prompt(p+'fieldOfStudy','Field of Study','fieldOfStudy',['Information Engineering','Computer Science','Electrical Engineering']) + text(p+'gradeAverage','Overall Result (GPA)','gradeAverage') +
+    date(p,'firstYearAttended','From',true) + date(p,'lastYearAttended','To (Actual or Expected)',true);
+  if (kind === 'language') body = listbox(p+'language','Language','language',['Chinese','English','French','Spanish']) +
+    `<div data-automation-id="formField-native"><input type="checkbox" id="${p}native" name="native"><label for="${p}native">I am fluent in this language.</label></div>` +
+    ['Reading','Speaking','Writing'].map((a,i)=>listbox(`${p}languageProficiency-${i}`, a, 'languageProficiency', ['Beginner','Intermediate','Advanced','Fluent'])).join('');
+  const div = document.createElement('div'); div.setAttribute('role','group'); div.setAttribute('aria-labelledby', `${titles[kind].replace(/ /g,'-')}-${n}-panel`); div.innerHTML = head + body; return div;
+}
+document.addEventListener('click', e => {
+  const add = e.target.closest('[data-automation-id="add-button"]');
+  if (add) { const sec = add.closest('[role=group]'), kind = sections[sec.getAttribute('aria-labelledby')], list = sec.querySelector('.panels');
+    setTimeout(() => { list.append(panel(kind, list.children.length + 1)); add.textContent = 'Add Another'; add.setAttribute('aria-label', 'Add Another ' + titles[kind]); }, 120); return; }
+  const del = e.target.closest('[data-automation-id="panel-set-delete-button"]'); if (del) { del.closest('[role=group]').remove(); return; }
+  const lb = e.target.closest('button[aria-haspopup="listbox"]');
+  if (lb) { document.querySelectorAll('.portal').forEach(n => n.remove());
+    const portal = document.createElement('div'); portal.className = 'portal'; portal.setAttribute('role','listbox');
+    for (const o of JSON.parse(lb.dataset.options)) { const li = document.createElement('div'); li.setAttribute('role','option'); li.setAttribute('data-automation-id','promptOption'); li.textContent = o;
+      li.onclick = () => { lb.textContent = o; portal.remove(); }; portal.append(li); }
+    setTimeout(() => document.body.append(portal), 80); }
+});
+document.addEventListener('keydown', e => {
+  const box = e.target.closest?.('[data-automation-id="searchBox"]'); if (!box || e.key !== 'Enter') return;
+  document.querySelectorAll('.portal').forEach(n => n.remove());
+  const q = box.value.toLowerCase(), portal = document.createElement('div'); portal.className = 'portal'; portal.setAttribute('role','listbox');
+  for (const o of JSON.parse(box.dataset.options).filter(o => o.toLowerCase().includes(q) || o === 'Other')) {
+    const li = document.createElement('div'); li.setAttribute('role','option'); li.setAttribute('data-automation-id','promptOption'); li.textContent = o;
+    li.onclick = () => { const s = document.createElement('div'); s.setAttribute('data-automation-id','selectedItem'); s.textContent = o; box.previousElementSibling.append(s); box.value = ''; portal.remove(); }; portal.append(li); }
+  setTimeout(() => document.body.append(portal), 150);
+});
+</script></body></html>

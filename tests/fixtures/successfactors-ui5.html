@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Career Opportunities: Senior Software Engineer (replica)</title>
+<!-- Replica of the SAP SuccessFactors application wizard (Munich Re, observed 2026-12-02; see
+     tests/research/sapsf-application-fields.md). Same UI5 v2.15 components, labels and attributes; one step shown. -->
+<script type="importmap">{"imports":{}}</script>
+<script type="module">
+  const v = '2.15.0', base = `https://cdn.jsdelivr.net/npm/@ui5/webcomponents@${v}/dist/`;
+  await Promise.all(['Input.js','features/InputSuggestions.js','SuggestionItem.js','Label.js','CheckBox.js','FileUploader.js','Select.js','Option.js','Button.js']
+    .map(f => import(base + f + '/+esm')));
+  window.__ui5Ready = true;
+</script>
+<style>body{font-family:sans-serif;max-width:720px;margin:24px auto} .item{display:grid;gap:4px;margin:12px 0} ui5-input{width:100%}</style>
+</head><body>
+<h1>Senior Software Engineer (14375)</h1>
+<section id="step1"><h2>1. Getting Started</h2>
+  <div class="item"><ui5-label for="proceed">How would you like to proceed?</ui5-label><ui5-select id="proceed" accessible-name="How would you like to proceed?"><ui5-option selected>Resume/CV</ui5-option></ui5-select></div>
+  <div class="item"><span>Resume/CV</span><span>Automatically prefill your application by uploading your resume.</span>
+    <ui5-file-uploader id="resume" accept=".pdf,.doc,.docx,.txt,.rtf" placeholder="All files will be replaced on each upload"><ui5-button>Browse</ui5-button></ui5-file-uploader></div>
+</section>
+<section id="step2"><h2>2. Profile Information</h2></section>
+<script type="module">
+  while (!window.__ui5Ready) await new Promise(r => setTimeout(r, 50));
+  const lists = {
+    'Mobile Phone - Country': ['Canada (+1)', 'United States (+1)', 'Germany (+49)', 'United Kingdom (+44)'],
+    'Country': ['Canada', 'Germany', 'United Kingdom', 'United States'],
+    'State/Region/Province': ['Alberta', 'British Columbia', 'Ontario', 'Quebec'],
+    'Have you worked for Munich Re Group or its affiliates before?': ['Yes', 'No'],
+    'How did you hear about this position?': ['Company Website', 'LinkedIn', 'Indeed', 'Employee Referral', 'Other'],
+    'Do you currently have unrestricted authorization to work in the country in which the position is located?': ['Yes', 'No'],
+    'What is your gender?': ['Female', 'Male', 'Non-binary', 'I prefer not to answer'],
+    'Which of the following best describes your ethnicity?': ['Asian', 'Black', 'Hispanic or Latino', 'White', 'Two or more', 'I prefer not to answer'],
+    'Do you identify as a member of the LGBTQ+ community?': ['Yes', 'No', 'I prefer not to answer'],
+    'Are you a person living with a disability?': ['Yes', 'No', 'I prefer not to answer'],
+  };
+  const text = ['First Name', 'Middle Name', 'Last Name', 'Email', 'Mobile Phone', 'Home Phone', 'Address Line 1', 'Address Line 2', 'City', 'Zip/Postal Code',
+    'Target TOTAL annual compensation expectation (base + bonus)', 'As applicable, please provide further details as requested.'];
+  const required = new Set(['First Name', 'Last Name', 'Email', 'Mobile Phone', 'Address Line 1', 'City', 'Target TOTAL annual compensation expectation (base + bonus)']);
+  const step = document.getElementById('step2'); let n = 0;
+  const order = ['First Name', 'Middle Name', 'Last Name', 'Email', 'Mobile Phone - Country', 'Mobile Phone', 'Home Phone', 'Address Line 1', 'Address Line 2', 'Country', 'State/Region/Province', 'City', 'Zip/Postal Code',
+    'Target TOTAL annual compensation expectation (base + bonus)', 'Have you worked for Munich Re Group or its affiliates before?', 'How did you hear about this position?', 'As applicable, please provide further details as requested.',
+    'Do you currently have unrestricted authorization to work in the country in which the position is located?', 'What is your gender?', 'Which of the following best describes your ethnicity?', 'Do you identify as a member of the LGBTQ+ community?', 'Are you a person living with a disability?'];
+  window.__changes = [];
+  for (const name of order) {
+    const id = 'f' + (n++), item = document.createElement('div'); item.className = 'item';
+    const label = document.createElement('ui5-label'); label.setAttribute('for', id); label.textContent = name; if (required.has(name) || lists[name]) label.setAttribute('required', '');
+    const input = document.createElement('ui5-input'); input.id = id; input.setAttribute('accessible-name', name); input.setAttribute('type', 'Text');
+    if (name === 'Last Name') input.value = 'Morgan';
+    if (name === 'Country') input.value = 'Canada';
+    if (lists[name]) {
+      input.setAttribute('show-suggestions', ''); input.setAttribute('show-clear-icon', ''); input.setAttribute('placeholder', 'Select'); input.dataset.testid = 'value-help-input';
+      // Suggestions load as the user types (SuccessFactors fetches them); only matching items are listed.
+      input.addEventListener('input', () => {
+        input.querySelectorAll('ui5-suggestion-item').forEach(s => s.remove());
+        const q = (input.value || '').toLowerCase();
+        for (const opt of lists[name].filter(o => !q || o.toLowerCase().includes(q))) { const s = document.createElement('ui5-suggestion-item'); s.setAttribute('text', opt); input.append(s); }
+      });
+      // Like SuccessFactors, only a value picked from the list counts.
+      input.addEventListener('selection-change', e => { input.dataset.picked = e.detail.item?.text || ''; });
+    } else input.setAttribute('maxlength', '100');
+    input.addEventListener('change', () => __changes.push(name + '=' + input.value));
+    item.append(label, input); step.append(item);
+  }
+  for (const name of ['Opt in to receive SMS communications', 'I Accept']) {
+    const item = document.createElement('div'); item.className = 'item';
+    const cb = document.createElement('ui5-checkbox'); cb.setAttribute('accessible-name', name); cb.setAttribute('text', name); cb.setAttribute('required', '');
+    if (name === 'I Accept') { const p = document.createElement('p'); p.textContent = 'I confirm that the information provided is accurate and I accept the data privacy statement.'; item.append(p); }
+    item.append(cb); step.append(item);
+  }
+  window.__fixtureReady = true;
+</script>
+</body></html>

@@ -1,0 +1,618 @@
+// Registered on every http(s) site by default; it only acts on pages that look like job applications. No page load or mutation can trigger submission.
+(() => {
+  const VERSION='2.2.0';
+  if(globalThis.__applyKitAutomatic?.version===VERSION)return;
+  globalThis.__applyKitAutomatic?.stop();
+  const E=globalThis.ApplyKitFormEngine;
+  // seen: fields already handled on this page (filled, preserved or left for you); corrected: one parser fix each.
+  let state={cancelled:false,touched:new WeakSet(),manual:new WeakSet(),manualKeys:new Set(),added:new WeakSet(),attempts:new WeakMap(),machineParsed:new WeakSet(),expected:new Map(),seen:new Set(),corrected:new Set()};
+  let lastPhase='',lastReport=null;
+  let observer,timer,running=false,pending=false,selection=null,priorSelection=null,context,host,shadow,summary,details,lastManual,upload,route=location.href,enabled=true,generation=0,fillPaused=false;
+  const counts=new Set();
+  state.filledKeys=counts;
+  const send=async message=>{const reply=await chrome.runtime.sendMessage(message);if(!reply?.ok)throw Error(reply?.error||'ApplyKit could not load the selected application profile.');return reply.result;};
+  // Listbox buttons count as fields: some steps (Workday "Application Questions") contain nothing else.
+  function fields(){return E.all('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed],button[aria-haspopup="listbox"]');}
+  function formDetected(){
+    const nodes=fields().filter(el=>!el.disabled&&el.type!=='password');
+    const file=nodes.some(el=>el.type==='file'&&ApplyKitRules.fileKind([E.label(el),el.id,el.name].join(' '),0))||Boolean(globalThis.ApplyKitUpload?.candidates().length);
+    const contact=nodes.filter(el=>E.visible(el)&&['firstName','fullName','email','phone'].includes(ApplyKitRules.classify(E.label(el),el.autocomplete||'')||ApplyKitAdapters.alias(el.name||el.id)));
+    // Workday's SPA has no <form>: applyFlowPage wraps every application step.
+    const container=document.querySelector('form,[class*="application"],[data-automation-id="jobApplicationPage"],[data-automation-id="applyFlowPage"]');
+    const screening=nodes.some(el=>E.visible(el)&&!['search','password','hidden','submit','reset'].includes(el.type)&&!/^search\b/i.test(E.label(el))&&!el.closest('header,[data-automation-id="utilityMenu"],[data-automation-id="globalNavigation"]'));
+    const continuation=Boolean(selection)||ApplyKitAdapters.detect(location.hostname,document,location)!=='Standard form'&&/apply|application/i.test(location.pathname);
+    // Experience steps can show only Add buttons (Workday "My Experience", Workable profile sections).
+    const repeatable=Boolean(document.querySelector('[role="group"][aria-labelledby$="-section"] [data-automation-id="add-button"],[data-ui="experience"] [data-ui="add-section"],[data-ui="education"] [data-ui="add-section"]'));
+    if(!jobApplication(file||repeatable))return false;
+    return file||repeatable||contact.length>=2&&Boolean(container)||Boolean(container)&&screening&&continuation;
+  }
+  // ApplyKit runs on every website by default, so a contact form alone (sign-up, checkout, newsletter) must not
+  // receive profile data: outside known ATS platforms, the page has to look like a job application.
+  const jobWords=/\b(?:careers?|jobs?|apply|applying|application|applicants?|candidates?|recruit\w*|talent|hiring|vacanc(?:y|ies)|positions?|openings?|requisitions?|req)\b/i;
+  function jobApplication(resumeOrHistory){
+    if(selection||resumeOrHistory)return true;
+    if(ApplyKitAdapters.detect(location.hostname,document,location)!=='Standard form')return true;
+    if(jobWords.test(decodeURIComponent(location.hostname+' '+location.pathname).replace(/[-_./]+/g,' ')))return true;
+    const headings=[document.title,...[...document.querySelectorAll('h1,h2,legend')].slice(0,12).map(el=>el.textContent)].join(' ');
+    return jobWords.test(headings)||/\b(?:resume|cv|cover letter|work experience|work authori[sz]ation|sponsorship)\b/i.test(headings);
+  }
+  // ── The Capsule (capsule.js draws it; this wires it to the engine) ─────────────────────────────────────────
+  // One element on the page, one primary action per state: offer → filling → review / ready → submitted → learn.
+  let ui=null,profileList=[],activeProfile='',switching='',offerNext=null,paused=false,policy=null,trustAsked=false,progressTimer=0,progressTotal=0,learnTimer=0,suggested=new Set();
+  const confirmed=new Set(),remembered=new Set(),flashed=new WeakSet(),resolutionsById=new Map();
+  // Later passes only report new fields, so answers are kept per field for the whole page.
+  const allResolutions=()=>[...resolutionsById.values()];
+  const phases={LOADING_PROFILE:'Loading your profile…',UPLOADING_RESUME:'Attaching your résumé…',WAITING_FOR_RESUME_PARSING:'Waiting for the site to read your résumé…',VALIDATING:'Checking the page…',WORKDAY_SIGNING_IN:'Signing in…',WORKDAY_CREATING_ACCOUNT:'Creating your account…',WORKDAY_SIGNED_IN:'Signed in'};
+  function friendly(phase){if(/^READY_FOR_REVIEW/.test(phase))return 'Ready for your review — you submit.';if(/^SCANNING/.test(phase))return 'Filling…';return phases[phase]||phase;}
+  const role=p=>String(p?.name||'').replace(/\.(pdf|docx?)$/i,'').split(/\s*[-–—|·:(]\s*/)[0].trim()||'Profile';
+  // The résumé version shown in "Fill with Alex · Backend": a short code in parentheses, else the role part of the profile name.
+  const versionName=p=>{const name=String(p?.name||''),code=name.match(/\(([^)]{2,24})\)/)?.[1];const r=role(p);if(code)return code;if(!r||r.length<5||new RegExp(String(p?.firstName||'^$'),'i').test(r))return String(p?.jobTitle||r||'');return r;};
+  const firstName=p=>String(p?.preferredName||p?.firstName||'').trim()||role(p);
+  const clean=text=>String(text||'').replace(/\s+/g,' ').replace(/^[\s*✱]+|[\s*✱]+$/g,'').trim();
+  const platformName=()=>ApplyKitAdapters.detect(location.hostname,document,location);
+  const trustKey=()=>{const p=platformName();return p==='Standard form'?location.hostname:p;};
+  const ACCEPTED='applykit:accepted',LEARN='applykit:learn',SNAPSHOT='applykit:snapshot';
+  const wasAccepted=()=>{try{return sessionStorage.getItem(ACCEPTED)===trustKey();}catch{return false;}};
+  const PRIVATE=new Set(Object.keys(ApplyKitPolicy.defaults().demographics));
+  const scopeLabel=()=>context?.country?`Remember for ${context.country} jobs`:'Remember everywhere';
+  function capsule(){
+    if(ui)return ui;
+    ui=ApplyKitCapsule.create({
+      fill:()=>fillOffer(),
+      menu:menuItems,
+      jump:item=>focusField(item.el),
+      answer:(item,value,remember)=>answerInline(item,value,remember),
+      resolved:item=>{if(item.level==='check')confirmed.add(item.id);},
+      allResolved:()=>showReady(),
+      trust:yes=>{trustAsked=true;send({type:'application:fill-trust',key:trustKey(),auto:yes}).then(r=>{policy=r||policy;}).catch(()=>{});showReady(true);},
+      resume:()=>send({type:'application:enable-site'}).then(()=>{paused=false;ui.set({kind:'hidden'});refresh();}).catch(showError),
+      learnSave:(on)=>learnSave(on),learnSkip:()=>learnSkip(),
+      detent:detent=>send({type:'application:capsule-detent',detent}).catch(()=>{}),
+      press:()=>pressPrimary(),goSubmit:()=>goToSubmit(),changed:st=>badge(st),
+    });
+    host=ui.host;
+    send({type:'application:capsule-detent'}).then(r=>{if(r?.detent)ui.setDetent(r.detent);}).catch(()=>{});
+    loadProfiles();
+    return ui;
+  }
+  function menuItems(){
+    const items=[{label:'Fill again',run:()=>fillNow()}];
+    if(selection?.resume)items.push({label:'Attach résumé again',run:()=>{state.uploadedResumeId=null;upload=null;state.forceUpload=true;schedule();}});
+    if(profileList.length>1){items.push('-',{heading:'Fill as'});for(const p of profileList)items.push({label:versionName(p),checked:p.id===activeProfile,run:()=>{if(p.id!==activeProfile)useProfile(p.id);}});}
+    items.push('-',{label:'Answers & settings…',run:()=>send({type:'application:open-preferences'}).catch(showError)},
+      {label:'Pause on this site',run:()=>send({type:'application:disable-site'}).then(()=>{stop();paused=true;capsule().set({kind:'paused'});}).catch(showError)});
+    return items;
+  }
+  async function loadProfiles(){
+    try{const {profiles=[],selected}=await send({type:'application:profiles'});profileList=profiles;activeProfile=selection?.profile.id||selected||'';}
+    catch{profileList=[];}
+    suggestProfile();
+  }
+  // "Using Backend. This role looks like Data / ML. Switch?" Suggested once per page, never switched silently.
+  function suggestProfile(){
+    const M=globalThis.ApplyKitProfileMatch,title=context?.jobTitle||ApplyKitPageContext?.fromDocument?.(document,location,document.referrer)?.jobTitle;
+    if(!ui||!M||!title||profileList.length<2||suggested.has(location.pathname))return;
+    const match=M.best(profileList,title);if(!match||match.profile.id===activeProfile)return;
+    suggested.add(location.pathname);
+    // Before filling, the better résumé simply becomes the offer: one tap fills with it. The ⋯ menu still lists the others.
+    if(ui.state.kind==='offer'){ui.set({...ui.state,version:versionName(match.profile),best:true,bestId:match.profile.id});return;}
+    ui.suggest({title:`${versionName(match.profile)} fits this job`,sub:'Using '+versionName(profileList.find(p=>p.id===activeProfile)),action:'Switch',run:()=>useProfile(match.profile.id)});
+  }
+  function fillOffer(){const st=ui?.state;if(st?.kind==='offer'&&st.bestId&&st.bestId!==activeProfile)return useProfile(st.bestId);fillNow();}
+  function fillNow(){
+    try{sessionStorage.setItem(ACCEPTED,trustKey());}catch{}
+    // Only the page itself counts as a filled site; embedded frames (reCAPTCHA, tag managers, widgets) never do.
+    if(!state.acceptSent&&window.top===window){state.acceptSent=true;send({type:'application:fill-accepted',key:trustKey()}).then(r=>{policy=r||policy;}).catch(()=>{});}
+    offerNext=null;paused=false;state.seen=new Set();state.corrected=new Set();globalThis.ApplyKitWorkdayAuth?.reset();globalThis.ApplyKitSuccessFactorsAuth?.reset();state.attempts=new WeakMap();state.touched=new WeakSet();enabled=true;state.cancelled=false;
+    capsule().set({kind:'filling',text:'Filling…',done:0,total:0});schedule();
+  }
+  // Switching profile: values ApplyKit entered for the previous profile are replaced; anything the user typed stays.
+  async function useProfile(id){
+    if(switching)return;switching=id;
+    try{
+      if(id!==activeProfile||!selection)await send({type:'application:select-profile',profileId:id});
+      if(selection&&selection.profile.id!==id){
+        for(const [el] of state.expected){
+          if(!el.isConnected||state.manual.has(el)||state.manualKeys.has(E.identity(el)))continue;
+          state.machineParsed.add(el);
+          if(el.tagName==='TEXTAREA'||el.tagName==='INPUT'&&/^(text|email|tel|url|number|)$/.test(el.type||'')&&!el.closest('[role="combobox"]')&&!el.getAttribute('role')){
+            setValue(el,'');state.expected.delete(el);
+          }
+        }
+        priorSelection=selection;selection=null;counts.clear();generation++;state.overwriteNext=true;
+      }
+      activeProfile=id;offerNext=null;fillNow();
+    }catch(error){showError(error);}
+    finally{switching='';}
+  }
+  function setValue(el,value){
+    const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value')?.set;setter?setter.call(el,value):el.value=value;
+    el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));el.dispatchEvent(new FocusEvent('focusout',{bubbles:true,composed:true}));
+  }
+  // An answer typed in the Review sheet goes into the real field, counts as the user's own, and is remembered only
+  // when the user left "Remember for …" on.
+  function answerInline(item,value,remember){
+    const el=item.el;if(!el?.isConnected)return;
+    state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);
+    setValue(el,value);
+    const question=clean(E.questionFor(el)||item.question);
+    if(remember&&question){remembered.add(question);send({type:'application:save-answer',question,answer:value,country:context?.country||null}).catch(()=>{});}
+    else recordLearn(el,value);
+    schedule();
+  }
+  // ── Review model: Needs you (we don't know) and Check (we guessed) ──
+  const GUESS=new Set(['level-salary-default','profile-evidence']);
+  const PROVENANCE={'level-salary-default':'A typical figure for this level, not one you gave','profile-evidence':'From your résumé'};
+  const isEssay=el=>el?.tagName==='TEXTAREA'||el?.isContentEditable;
+  const inlineable=el=>el&&el.tagName==='INPUT'&&/^(text|email|tel|url|number|)$/i.test(el.type||'')&&!el.closest('[role="combobox"]')&&!el.getAttribute('role')&&!el.readOnly;
+  function reviewModel(){
+    const items=[],seen=new Set();
+    for(const i of fieldItems()){
+      if(i.status!=='missing'&&i.status!=='invalid')continue;
+      const id='n:'+E.identity(i.el);if(seen.has(id))continue;seen.add(id);
+      const inline=inlineable(i.el)&&!isEssay(i.el);
+      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),
+        provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
+        remember:inline&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))?{label:scopeLabel(),on:true}:null,
+        suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined});
+    }
+    const all=fields();
+    for(const r of allResolutions()){
+      if(r.fillResult!=='populated'||!(GUESS.has(r.source)||(r.confidence||1)<=.85))continue;
+      const id='c:'+r.fieldIdentity;if(seen.has(id)||confirmed.has(id))continue;
+      const el=all.find(x=>E.identity(x)===r.fieldIdentity);if(!el||!E.visible(el)||state.manual.has(el)||state.manualKeys.has(r.fieldIdentity))continue;
+      const value=String(E.displayValue(el)||r.resolvedAnswer||'').trim();if(!value)continue;
+      seen.add(id);
+      items.push({id,el,level:'check',question:clean(r.originalQuestion||r.fieldLabel)||'This answer',value:value.length>40?value.slice(0,38)+'…':value,provenance:r.source==='profile-evidence'&&r.reason?r.reason:PROVENANCE[r.source]||'A best guess from your profile'});
+    }
+    return items;
+  }
+  // Essay questions: your two closest saved answers (by shared words), offered as starting points. Never filled silently.
+  function pastAnswers(question){
+    const words=q=>new Set((String(q).toLowerCase().match(/[a-z]{4,}/g)||[]).filter(w=>!/^(your|what|with|have|this|that|would|about|which|when|where|please|describe|tell)$/.test(w)));
+    const w=words(question);if(!w.size)return [];
+    const list=[...(selection?.preferences?.answers||[]),...(selection?.profile?.applicationPreferences?.answers||[])];
+    const seen=new Set(),out=[];
+    for(const a of list){const ans=String(a?.answer||'').trim();if(ans.length<30||seen.has(ans))continue;seen.add(ans);const o=words(a.question);let n=0;for(const x of w)if(o.has(x))n++;const score=n/Math.max(1,Math.min(w.size,o.size));if(score>=.34)out.push({score,question:String(a.question).slice(0,200),answer:ans.slice(0,2000)});}
+    return out.sort((a,b)=>b.score-a.score).slice(0,2).map(({question,answer})=>({question,answer}));
+  }
+  // ── The page's own primary button: Continue on a step, Submit on the last one. Pressed only from the Capsule. ──
+  const PRIMARY=/^(?:submit(?: (?:my |your )?application)?|apply(?: now| for this (?:job|position|role))?|send(?: (?:my )?application)?|finish|continue|next|save (?:and|&) continue|review(?: (?:my |your )?application)?)$/i;
+  const buttonText=b=>clean(b.tagName==='INPUT'?b.value:(b.getAttribute('aria-label')&&!b.textContent.trim()?b.getAttribute('aria-label'):b.textContent));
+  function formRoot(){
+    const wd=document.querySelector('[data-automation-id="applyFlowPage"]');if(wd)return wd;
+    const forms=[...document.forms].filter(f=>E.visible(f)||f.offsetHeight);
+    return forms.sort((a,b)=>b.elements.length-a.elements.length)[0]||document.body;
+  }
+  function submitCandidates(){
+    const root=formRoot();
+    return [...root.querySelectorAll('button,input[type=submit],[role="button"]')].filter(b=>E.visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('[data-applykit-ui],header,nav')&&PRIMARY.test(buttonText(b)));
+  }
+  function primaryAction(){
+    let el=document.querySelector('[data-automation-id="pageFooterNextButton"]');
+    if(!(el&&E.visible(el)&&!el.disabled)){
+      let list=submitCandidates();
+      if(list.length>1){const typed=list.filter(b=>b.type==='submit');if(typed.length)list=typed;}
+      if(list.length!==1)return null;el=list[0];
+    }
+    const label=buttonText(el).slice(0,40)||'Continue';
+    const final=/\b(?:submit|apply|send|finish)\b/i.test(label)&&!/\b(?:continue|next|review|save)\b/i.test(label);
+    return {el,label,final,verb:/apply/i.test(label)?'Apply':/send/i.test(label)?'Send':/finish/i.test(label)?'Finish':'Submit'};
+  }
+  let pressTimer=0;
+  function pressPrimary(){
+    const p=primaryAction();
+    if(!p||reviewModel().length){showReview();return;}
+    capsule().set({kind:'filling',text:p.final?(p.verb==='Submit'?'Submitting…':p.verb+'ing…'):'Continuing…',done:0,total:0});
+    p.el.click();
+    // If the site stays on this page (a validation error), show what it flagged.
+    clearTimeout(pressTimer);pressTimer=setTimeout(()=>{if(ui?.state.kind==='filling'&&/…$/.test(ui.state.text||'')&&!tracked()?.submitted){validate(lastReport||{});showReview();}},6000);
+  }
+  function goToSubmit(){const b=submitCandidates().at(-1);if(b)focusField(b);}
+  function stepInfo(){
+    const bar=document.querySelector('[data-automation-id="progressBar"]');
+    if(bar){const steps=[...bar.querySelectorAll('[data-automation-id^="progressBar"][data-automation-id$="Step"]')];const at=steps.findIndex(x=>x.getAttribute('data-automation-id')==='progressBarActiveStep');
+      if(steps.length>1)return {index:Math.max(0,at),total:steps.length,name:clean(steps[Math.max(0,at)]?.querySelector('label')?.textContent||steps[Math.max(0,at)]?.textContent||'').replace(/^(?:current step|step)\s*\d+\s*(?:of\s*\d+)?\s*/i,'').slice(0,40)};}
+    const cur=document.querySelector('[aria-current="step"]');
+    if(cur){const list=cur.closest('ol,ul,[role="list"]'),items=list?[...list.children]:[];const at=items.indexOf(cur.closest('li')||cur);if(items.length>1&&at>=0)return {index:at,total:items.length,name:clean(cur.textContent).slice(0,40)};}
+    return null;
+  }
+  // What will be sent, for the Hold to Submit summary.
+  let pastNote=null,pastKey='';
+  function sendSummary(){
+    const job=tracked(),items=answeredItems(),company=job?.company||context?.company||'';
+    const salary=items.find(i=>/salary|compensation|pay expectation|desired pay|expected pay/i.test(i.label));
+    const typed=items.filter(i=>i.source==='Typed by you').length;
+    const priv=allResolutions().filter(r=>r.fillResult==='populated'&&/demographic|non-disclosure/.test(r.source||'')).length;
+    if(company&&pastKey!==company+'|'+(salary?.value||'')){pastKey=company+'|'+(salary?.value||'');pastNote=null;
+      send({type:'application:past-salary',company,key:job?.key||''}).then(r=>{
+        const num=v=>{const m=String(v||'').replace(/,/g,'').match(/\d+(?:\.\d+)?\s*k?/i);return m?parseFloat(m[0])*(/k/i.test(m[0])?1000:1):NaN;};
+        if(r?.answer&&salary&&Math.abs(num(r.answer)-num(salary.value))>1){const when=new Date(r.appliedAt+'T12:00:00');pastNote=`Last time you told ${r.company} ${r.answer} (${isNaN(when)?r.appliedAt:when.toLocaleDateString(undefined,{month:'short',day:'numeric'})}).`;if(ui?.state.kind==='ready'&&ui.state.summary)ui.set({...ui.state,summary:{...ui.state.summary,warn:pastNote}});}
+      }).catch(()=>{});}
+    const rows=[['Role',job?.jobTitle||context?.jobTitle||document.title.slice(0,60)],['Résumé',selection?.resume?.name||(globalThis.ApplyKitUpload?.candidates()||[]).find(el=>el.files?.length)?.files[0].name||'None attached'],['Answers',`${items.length}${typed?`, ${typed} typed by you`:''}`]];
+    if(salary)rows.push(['Salary',salary.value]);
+    if(priv)rows.push(['Private',`${priv} × Prefer not to say`]);
+    return {company,rows:rows.filter(([,v])=>v),warn:pastNote};
+  }
+  // Toolbar badge: how many things need you on this tab, or a check when ready.
+  let lastBadge='';
+  function badge(st){
+    if(window.top!==window)return;
+    const text=st.kind==='review'?String(st.count||st.items?.length||''):['ready','submitted','saved','learn'].includes(st.kind)?'✓':'';
+    const key=text+st.kind;if(key===lastBadge)return;lastBadge=key;
+    send({type:'application:badge',text,color:st.kind==='review'?'#ff9f0a':'#34c759'}).catch(()=>{});
+  }
+  function summaryLine(){
+    const items=fieldItems(),filled=items.filter(i=>i.status==='filled'||i.status==='yours').length;
+    const priv=allResolutions().filter(r=>r.fillResult==='populated'&&/demographic|non-disclosure/.test(r.source||'')).length;
+    return `${filled} filled`+(priv?` · ${priv} private`:'');
+  }
+  function showReview(){
+    const c=capsule(),items=reviewModel();
+    if(!items.length)return showReady();
+    c.set({kind:'review',items,count:items.length,summary:summaryLine(),step:stepInfo()});
+  }
+  function showReady(afterTrust){
+    const c=capsule();
+    if(!afterTrust&&!trustAsked&&policy&&!policy.auto&&!policy.asked&&policy.accepts>=3){c.set({kind:'trust',platform:platformName()==='Standard form'?location.hostname.replace(/^www\./,''):platformName()});return;}
+    const items=fieldItems(),filled=items.filter(i=>i.status==='filled').length;
+    const p=primaryAction(),step=stepInfo();
+    if(!p&&platformName()==='Standard form'&&!/apply|application|career|job/i.test(location.hostname))c.set({kind:'best-effort',filled});
+    else c.set({kind:'ready',filled,step,primary:p?{label:p.label,final:p.final,verb:p.verb}:null,canGo:!p&&submitCandidates().length>0,summary:p?.final?sendSummary():null});
+  }
+  // Progress ring while the engine fills, and a soft green halo on each field as it is filled.
+  function startProgress(){
+    if(progressTimer)return;
+    progressTotal=Math.max(1,fieldItems().filter(i=>!(i.status==='yours')).length);
+    progressTimer=setInterval(()=>{
+      const fresh=[...state.expected.keys()].filter(el=>!flashed.has(el)&&el.isConnected);
+      fresh.forEach(el=>flashed.add(el));if(fresh.length)ui?.flash(fresh);
+      if(ui?.state.kind==='filling')ui.set({kind:'filling',text:ui.state.text,done:Math.min(counts.size,progressTotal),total:progressTotal});
+    },150);
+  }
+  function stopProgress(){clearInterval(progressTimer);progressTimer=0;}
+  // Sign-in walls: plain words, and never a retry that could lock the account.
+  function authNotice(message){
+    const c=capsule();
+    if(/won't try again|won’t try again/i.test(message))c.set({kind:'notice',tone:'amber',text:/already has an account/i.test(message)?'That password didn\'t work.':/creation failed/i.test(message)?'Couldn\'t create the account.':'That password didn\'t work.',sub:"We won't retry, so your account stays unlocked."});
+    else if(/verification|verify/i.test(message))c.set({kind:'notice',tone:'accent',text:'Account created.',sub:'Open the verification email, then come back.'});
+    else if(/save your .*password/i.test(message))c.set({kind:'notice',tone:'amber',text:'Sign in yourself',sub:'or save a job-site login in ApplyKit',action:{label:'Settings',quiet:true,run:()=>send({type:'application:open-preferences',section:'sites'}).catch(()=>{})}});
+    else if(/create it yourself/i.test(message))c.set({kind:'notice',tone:'amber',text:'Create the account yourself.',sub:'Automatic account creation is off.'});
+    else c.set({kind:'notice',tone:'amber',text:message.length>70?message.slice(0,68)+'…':message});
+  }
+  function status(phase,report){
+    lastPhase=phase;if(report){lastReport=report;for(const r of report.resolutions||[])if(r.fieldIdentity)resolutionsById.set(r.fieldIdentity,r);}
+    const c=capsule(),ready=/^READY_FOR_REVIEW/.test(phase);
+    if(ready){stopProgress();
+      const job=tracked();try{sessionStorage.setItem(SNAPSHOT,JSON.stringify({key:job?.key||'',answers:answeredItems().slice(0,80).map(a=>({q:a.label,a:a.value})),resume:selection?.resume?.name||'',at:new Date().toISOString()}));}catch{}
+      if(c.state.kind==='learn'||c.state.kind==='submitted'||c.state.kind==='saved')return;
+      if(c.state.kind==='trust')return;
+      return showReview();}
+    if(phases[phase]||/^SCANNING/.test(phase)){
+      if(phase==='WORKDAY_SIGNED_IN')return;
+      if(/^(?:WORKDAY_SIGNING_IN|WORKDAY_CREATING_ACCOUNT)$/.test(phase)){c.set({kind:'filling',text:phases[phase],done:0,total:0});return;}
+      // Later passes on a page already filled (conditional questions, a re-check) stay quiet.
+      if(['review','ready','best-effort','trust','learn','submitted','saved','paused','offer'].includes(c.state.kind))return;
+      c.set({kind:'filling',text:/^SCANNING/.test(phase)?'Filling…':phases[phase],done:Math.min(counts.size,progressTotal||0),total:progressTotal||0});
+      if(/^SCANNING/.test(phase))startProgress();
+      return;
+    }
+    stopProgress();
+    if(/workday|successfactors|account|sign/i.test(phase))return authNotice(String(phase));
+    c.set({kind:'error',text:String(phase).length>80?String(phase).slice(0,78)+'…':String(phase),action:{label:'Try again',run:()=>fillNow()}});
+  }
+  function showError(error){status(error.message);}
+  // ── Learning: answers the user typed are offered once, after submission. Never mid-form, never silently saved. ──
+  function learnList(){try{return JSON.parse(sessionStorage.getItem(LEARN)||'[]');}catch{return [];}}
+  function recordLearn(el,typed){
+    if(!el?.isConnected||!selection)return;
+    const question=clean(E.questionFor(el)||''),label=E.label(el);
+    let answer=typed??(el.type==='radio'||el.getAttribute?.('role')==='radio'||el.hasAttribute?.('aria-pressed')?(el.tagName==='INPUT'?E.label(el):el.textContent.trim()):E.displayValue(el));
+    answer=String(answer||'').trim();
+    if(!question||question.length<6||!answer||answer.length>600||remembered.has(question))return;
+    if(['password','file','checkbox','hidden','email','tel','url'].includes(el.type)||ApplyKitRules.classify(label,el.autocomplete||'')||ApplyKitRules.classify(question,''))return;
+    if(/\b(consent|agree|certify|terms|privacy|signature|password)\b/i.test(question))return;
+    const known=ApplyKitQuestions.resolve(question,[],selection.profile,{...context,preferences:selection.preferences});
+    const changed=known.resolvedAnswer!==null&&known.resolvedAnswer!==undefined;
+    if(changed&&String(known.resolvedAnswer).trim().toLowerCase()===answer.toLowerCase())return;
+    const intent=ApplyKitQuestions.classify?.(question);
+    const list=learnList().filter(x=>x.question!==question);
+    list.push({question:question.slice(0,300),answer:answer.slice(0,600),country:context?.country||'',long:answer.length>80||isEssay(el),private:PRIVATE.has(intent),changed:Boolean(changed)});
+    try{sessionStorage.setItem(LEARN,JSON.stringify(list.slice(-20)));}catch{}
+  }
+  function learnCard(company){
+    const items=learnList().filter(x=>!remembered.has(x.question)).slice(0,5);
+    if(!items.length)return false;
+    capsule().set({kind:'learn',company,items:items.map(x=>({...x,scope:(x.private?'Private · off by default':x.long?'Long answer · off by default':x.country?`For ${x.country} jobs`:'Everywhere')+(x.changed?' · you changed our answer':''),on:!x.long&&!x.private}))});
+    clearTimeout(learnTimer);
+    const wait=()=>{learnTimer=setTimeout(()=>{if(document.activeElement===host)wait();else learnSkip();},12000);};wait();
+    return true;
+  }
+  async function learnSave(items){
+    clearTimeout(learnTimer);
+    if(!items.length){try{sessionStorage.removeItem(LEARN);}catch{}const job=tracked();capsule().set({kind:'submitted',company:job?.company||context?.company||''});return;}
+    let saved=0;for(const x of items){try{await send({type:'application:save-answer',question:x.question,answer:x.answer,country:x.long?null:x.country||null});remembered.add(x.question);saved++;}catch{}}
+    try{sessionStorage.removeItem(LEARN);}catch{}
+    capsule().set({kind:'saved',text:saved?'Saved.':'Couldn\'t save.',sub:saved?"You'll see these next time.":'Your answers wait in You → Answers.'});
+  }
+  function learnSkip(){
+    clearTimeout(learnTimer);
+    const items=learnList().filter(x=>!remembered.has(x.question));
+    if(items.length)send({type:'application:queue-answers',answers:items.map(x=>({question:x.question,answer:x.answer,country:x.long?'':x.country}))}).catch(()=>{});
+    try{sessionStorage.removeItem(LEARN);}catch{}
+    const job=tracked();capsule().set({kind:'submitted',company:job?.company||context?.company||''});
+  }
+  // Every visible field on the page, grouped like the user sees them, with what it holds now.
+  function fieldItems(){
+    const out=[],seen=new Set();
+    // Resume uploads are file inputs, so they are listed from the upload state rather than their (empty) value.
+    for(const el of globalThis.ApplyKitUpload?.candidates()||[]){
+      if(seen.has(el))continue;seen.add(el);
+      const done=['attachment-confirmed','server-upload-completed','file-selected'].includes(upload?.status)||Boolean(el.files?.length);
+      const required=el.required||el.getAttribute('aria-required')==='true'||/\*\s*$/.test(E.questionFor(el)||'');
+      const label=String(E.questionFor(el)||E.label(el)||'Resume').replace(/\s*\*\s*$/,'').replace(/\s+/g,' ').trim()||'Resume';
+      out.push({el,label:label.length>60?'Resume':label,required,status:done?'filled':required?'missing':'empty',value:done?(selection?.resume?.name||el.files?.[0]?.name||'Attached'):selection?.resume?'Attaching…':'No resume chosen for this profile'});
+    }
+    for(const el of fields()){
+      if(!E.visible(el)||['file','hidden','password','submit','reset','image','search'].includes(el.type)||el.closest('[data-applykit-ui],header,nav,[data-automation-id="utilityMenu"],[data-automation-id="globalNavigation"]'))continue;
+      if(el.readOnly&&el.getAttribute('role')!=='combobox'&&!el.getAttribute('aria-haspopup'))continue;
+      if(/leave (?:this|it) (?:field )?(?:blank|empty)/i.test(E.label(el)||''))continue;
+      const choice=el.type==='radio'||el.type==='checkbox'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
+      let group=el;
+      if(choice){const box=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-automation-id^="formField"],.field,.application-question');if(box&&box.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]').length>1)group=box;}
+      if(seen.has(group))continue;seen.add(group);
+      const members=group===el?[el]:[...group.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]')];
+      const picked=choice?members.filter(m=>m.checked||m.getAttribute('aria-checked')==='true'||m.getAttribute('aria-pressed')==='true'):[];
+      const question=String((group===el?E.label(el)||E.questionFor(el):E.questionFor(el)||E.label(el))||'Untitled field').replace(/\s+/g,' ').trim();
+      const value=choice?(group===el?(picked.length?'Checked':''):picked.map(m=>m.tagName==='INPUT'?E.label(m):m.textContent.trim()).join(', ')):String(E.displayValue(el)||'').trim();
+      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'));
+      const invalid=members.some(m=>m.getAttribute('aria-invalid')==='true');
+      const ours=members.some(m=>state.expected.has(m)||counts.has(E.identity(m)))&&!members.some(m=>state.manual.has(m));
+      const status=invalid?'invalid':value?(ours?'filled':'yours'):required?'missing':'empty';
+      out.push({el,label:question.replace(/\s*\*\s*$/,'').slice(0,160),value:value.length>90?value.slice(0,87)+'…':value,required,status});
+    }
+    return out;
+  }
+  function focusField(el){
+    if(!el?.isConnected)return;
+    el.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>el.focus?.({preventScroll:true}),350);
+    el.animate?.([{boxShadow:'0 0 0 0 rgba(0, 113, 227,0)'},{boxShadow:'0 0 0 6px rgba(0, 113, 227,.45)'},{boxShadow:'0 0 0 0 rgba(0, 113, 227,0)'}],{duration:1100,iterations:2});
+  }
+  function snapshot(){return new Map(fields().map(el=>[E.identity(el),el.type==='radio'||el.type==='checkbox'?String(el.checked):E.displayValue(el)]));}
+  function parsingChanges(before){for(const el of fields()){const key=E.identity(el),value=el.type==='radio'||el.type==='checkbox'?String(el.checked):E.displayValue(el);if(before.has(key)&&before.get(key)!==value&&!state.manual.has(el)&&!state.manualKeys.has(key))state.machineParsed.add(el);}}
+  function validate(report){
+    const nodes=fields(),unmatched=new Set(report.unmatched||[]);let remaining=0,failed=0;
+    for(const el of nodes){
+      if(!E.visible(el)||['file','hidden','password','submit','reset'].includes(el.type))continue;
+      const group=el.closest?.('fieldset,[role="group"],[role="radiogroup"],.ashby-application-form-field-entry,[data-field-path]');
+      const choice=el.type==='radio'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
+      // Group-level "required" markers only apply to radio-style choices; Workday groups whole sections.
+      const required=el.required||el.getAttribute('aria-required')==='true'||choice&&Boolean(group?.querySelector('label[class*="required"],[aria-required="true"]'));
+      // Radios without a group box (Lever) are answered when any radio with the same name is checked.
+      const sameName=el.type==='radio'&&el.name?[...document.getElementsByName(el.name)].some(r=>r.checked):false;
+      // A checkbox group ("select the province…") is answered when any of its boxes is ticked.
+      const boxGroup=el.type==='checkbox'?el.closest('fieldset,[role="group"],.application-question,[data-field-path],.field,ul'):null;
+      const anyBox=boxGroup&&boxGroup.querySelectorAll('input[type="checkbox"]').length>1?Boolean(boxGroup.querySelector('input[type="checkbox"]:checked')):false;
+      const populated=choice?sameName||Boolean(group?.querySelector('input:checked,[aria-checked="true"],[aria-pressed="true"]')):el.type==='checkbox'?el.checked||anyBox:Boolean(E.displayValue(el));
+      // Sites mark every box of a group required; once the group is answered, the browser's per-box "invalid" means nothing.
+      const answeredGroup=(el.type==='checkbox'&&anyBox)||(el.type==='radio'&&sameName);
+      const invalid=el.getAttribute('aria-invalid')==='true'||el.validity?.valid===false&&!answeredGroup;
+      const missing=!populated&&required;
+      const unknown=unmatched.has(E.label(el))&&!populated;
+      if(missing)remaining++;
+      if(invalid)failed++;
+      if(missing||invalid||unknown){if(!el.hasAttribute('data-applykit-review'))el.setAttribute('data-applykit-review','true');}
+      else if(el.hasAttribute('data-applykit-review')){el.removeAttribute('data-applykit-review');el.style.removeProperty('outline');el.style.removeProperty('outline-offset');}
+    }
+    if(upload?.status==='upload-failed')failed++;
+    if(ApplyKitUpload.candidates().some(el=>el.required||el.getAttribute('aria-required')==='true')&&!['attachment-confirmed','server-upload-completed'].includes(upload?.status))remaining++;
+    report.detected=nodes.length;report.remaining=remaining;report.failed=failed;report.questions=new Set((report.resolutions||[]).filter(r=>r.fillResult==='populated').map(r=>r.originalQuestion)).size;
+    if(selection?.preferences.automatic.debug)console.debug('ApplyKit answers',report.resolutions||[]);
+    return report;
+  }
+  async function run(){
+    if(running){pending=true;return;}
+    if(!enabled||(state.cancelled&&!fillPaused))return;
+    // After a popup fill this runner only keeps the Applications dashboard up to date.
+    if(fillPaused){if(formDetected())track();return;}
+    // Workday / SuccessFactors sign-in and create-account pages are handled before (and instead of) form filling.
+    // SuccessFactors career sites have the same kind of sign-in / create-account step.
+    const auth=[globalThis.ApplyKitWorkdayAuth,globalThis.ApplyKitSuccessFactorsAuth].find(a=>a?.active());
+    if(auth){
+      running=true;
+      try{const message=await auth.run(send,phase=>status(phase));if(message)status(message);}
+      catch(error){showError(error);}
+      finally{running=false;if(pending){pending=false;schedule();}}
+      return;
+    }
+    // A step with no fields (a Review page): the Capsule offers the page's Continue / Submit instead of spinning.
+    if(!formDetected()){if(ui&&ui.state.kind==='filling'&&!running){if(primaryAction())showReady(true);else ui.set({kind:'hidden'});}return;}
+    running=true;const currentGeneration=generation;
+    try{
+      const next=selection||offerNext||await send({type:'application:auto-profile',key:trustKey()});
+      if(!next?.enabled){stop();if(next?.reason==='site'){paused=true;capsule().set({kind:'paused'});}return;}
+      if(currentGeneration!==generation)return;
+      if(next.policy)policy=next.policy;
+      // Tap to fill: until this site's platform is trusted, the Capsule offers and the user taps (or presses ⌥⇧F).
+      if(!selection&&!next.auto&&!wasAccepted()){
+        offerNext=next;activeProfile=next.profile.id;
+        context=context||{...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
+        if(capsule().state.kind!=='offer'&&!paused)ui.set({kind:'offer',who:firstName(next.profile),version:versionName(next.profile)});
+        suggestProfile();return;
+      }
+      offerNext=null;
+      if(!selection)status('LOADING_PROFILE');
+      // A profile ball may have switched profiles: compare with the profile used before the switch.
+      const prior=selection||priorSelection;priorSelection=null;
+      const changed=prior&&(next.profile.id!==prior.profile.id||next.resume?.id!==prior.resume?.id);
+      // Switching profiles replaces the attached resume too, including one attached before this page load.
+      if(changed&&next.resume&&next.resume.id!==prior.resume?.id){state.forceUpload=true;state.uploadedResumeId=null;}
+      selection=next;context={...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
+      track();
+      if(!state.initialized){state.initialized=true;for(const el of fields()){const populated=['radio','checkbox'].includes(el.type)?el.checked:Boolean(E.displayValue(el));if(populated&&ApplyKitRules.classify(E.label(el),el.autocomplete||'')!=='country'){state.manual.add(el);state.manualKeys.add(E.identity(el));}}}
+      if(changed){state.touched=new WeakSet();state.attempts=new WeakMap();upload=null;}
+      if(selection.profile.id!==activeProfile){activeProfile=selection.profile.id;}
+      for(const [el,value] of state.expected){
+        if(!el.isConnected){state.expected.delete(el);continue;}
+        if(!state.manual.has(el)&&!state.manualKeys.has(E.identity(el))&&E.displayValue(el)!==value&&!state.corrected.has(E.identity(el))){state.corrected.add(E.identity(el));state.machineParsed.add(el);state.touched.delete(el);}
+      }
+      if(!upload||state.forceUpload||upload.status==='manual-upload-required'&&next.resume&&ApplyKitUpload.candidates().length&&!state.uploadedResumeId){
+        const before=snapshot();status('UPLOADING_RESUME');
+        upload=await ApplyKitUpload.attach(next.resume,state,{force:state.forceUpload,autoConsent:next.preferences?.automatic?.autoConsent===true,onStatus:value=>{upload=value;status(value.status==='uploading'?'WAITING_FOR_RESUME_PARSING':'UPLOADING_RESUME');}});state.forceUpload=false;
+        status('WAITING_FOR_RESUME_PARSING');parsingChanges(before);
+      }
+      if(state.cancelled||currentGeneration!==generation)return;
+      // Only show filling progress when this page has fields not handled yet; otherwise the pass is a quiet check.
+      const fresh=fields().some(el=>E.visible(el)&&!['file','hidden','reset','image','password','search'].includes(el.type)&&!(el.type==='submit'&&!el.hasAttribute('aria-pressed'))&&![...state.seen].some(key=>key===E.identity(el)||key.startsWith(E.identity(el)+':'))||state.machineParsed.has(el));
+      if(fresh)status('SCANNING_FIELDS → CLASSIFYING_QUESTIONS → RESOLVING_ANSWERS → FILLING_FIELDS');
+      const overwrite=Boolean(state.overwriteNext);
+      const report=await E.fill(next.profile,null,{progressive:true,overwrite,addHistory:true,context},state);
+      if(overwrite)state.lastOverwrite={filled:report.filled,preserved:report.preserved,unmatched:report.unmatched,cancelled:state.cancelled};
+      if(!state.cancelled&&currentGeneration===generation)state.overwriteNext=false;
+      if(state.cancelled)return;
+      status('VALIDATING');validate(report);status('READY_FOR_REVIEW · Final submission is manual',report);
+    }catch(error){showError(error);}
+    finally{running=false;if(pending){pending=false;schedule();}}
+  }
+  function schedule(){clearTimeout(timer);timer=setTimeout(run,250);watchSubmission();}
+  // Applications dashboard: record each job once per page, then mark it submitted on the site's confirmation.
+  const TRACKED='applykit:tracked';let trackedKey='',submissionTimer=0;
+  function tracked(){try{return JSON.parse(sessionStorage.getItem(TRACKED)||'null');}catch{return null;}}
+  function track(){
+    const T=globalThis.ApplyKitTracker;if(!T)return;
+    // Only the top page is an application; embedded frames (reCAPTCHA, payment, video) never are.
+    if(window.top!==window)return;
+    let job;try{job=T.info(document,location);}catch{return;}
+    if(T.isJobTitle&&!T.isJobTitle(job.jobTitle))return;
+    if(job.key===trackedKey)return;trackedKey=job.key;
+    const platform=ApplyKitAdapters.detect(location.hostname,document,location);
+    try{sessionStorage.setItem(TRACKED,JSON.stringify({...job,platform,submitted:tracked()?.key===job.key&&tracked()?.submitted}));}catch{}
+    send({type:'application:track',job:{...job,platform}}).catch(()=>{});
+  }
+  function watchSubmission(){
+    if(submissionTimer)return;
+    submissionTimer=setTimeout(()=>{submissionTimer=0;
+      const job=tracked();if(!job||job.submitted||!globalThis.ApplyKitTracker?.submitted(document,location))return;
+      job.submitted=true;try{sessionStorage.setItem(TRACKED,JSON.stringify(job));}catch{}
+      // What was sent, kept with the application: every answer and the résumé, as they were at submission.
+      let snap=null;try{const s=JSON.parse(sessionStorage.getItem(SNAPSHOT)||'null');if(s&&(!s.key||s.key===job.key))snap={answers:s.answers,resume:s.resume,at:s.at};}catch{}
+      send({type:'application:track',job:{...job,submitted:true,snapshot:snap}}).then(()=>{
+        stopProgress();
+        if(!learnCard(job.company||context?.company||''))capsule().set({kind:'submitted',company:job.company||context?.company||''});
+      }).catch(()=>{});
+    },1500);
+  }
+  function manual(event){
+    if(!event.isTrusted){schedule();return;}
+    const el=event.composedPath?.().find(node=>node.matches?.('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed]'))||event.target;
+    if(!event.isTrusted||!el?.matches?.('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed]'))return;
+    // Events from ApplyKit's own clicks (reported as trusted by Chrome) are not the user's answers.
+    if(E.actedRecently?.(el)){schedule();return;}
+    state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);
+    const choice=el.type==='radio'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
+    let answer=choice?(el.tagName==='INPUT'?E.label(el):el.textContent.trim()):E.displayValue(el);
+    if(el.type==='checkbox'){
+      const peers=[...(el.closest('fieldset,[role="group"],.field')?.querySelectorAll('input[type="checkbox"]')||[])];
+      answer=peers.length>1?peers.filter(peer=>peer.checked).map(E.label).join(', '):el.checked?'Yes':'No';
+    }
+    lastManual={question:E.questionFor(el),answer};recordLearn(el);
+    schedule();
+  }
+  function refresh(){
+    generation++;state.cancelled=true;
+    const previous=state;state={...previous,cancelled:false,touched:new WeakSet(),attempts:new WeakMap(),expected:new Map(),seen:new Set(),corrected:new Set()};
+    for(const [el]of previous.expected)if(!previous.manual.has(el)&&!previous.manualKeys.has(E.identity(el)))state.machineParsed.add(el);
+    selection=null;upload=null;enabled=true;offerNext=null;
+    watched=new WeakSet();watchRoots();schedule();
+  }
+  // Fields still needing the user, in page order; the side panel lists them and can scroll to each one.
+  function reviewItems(){
+    const seen=new Set(),items=[];
+    for(const el of E.all('[data-applykit-review]')){
+      if(!el.isConnected||!E.visible(el))continue;
+      const group=el.closest?.('[data-automation-id^="formField"],fieldset,[role="radiogroup"],.field,.application-question')||el;
+      if(seen.has(group))continue;seen.add(group);
+      // Sites decorate labels with required markers ("✱", "**Describe…"); the list shows clean text and a Required pill.
+      const label=String(E.questionFor(el)||E.label(el)||'Field').replace(/\s+/g,' ').replace(/^[\s*✱]+|[\s*✱]+$/g,'').trim()||'Field';
+      const required=el.required||el.getAttribute('aria-required')==='true'||/\*\s*$/.test(E.questionFor(el)||'');
+      items.push({el,label:label.length>140?label.slice(0,137)+'…':label,required});
+    }
+    return items;
+  }
+  // Why this answer: every answered field with the source of its value, in words people use.
+  const SOURCES={'confirmed-question-answer':'From a saved answer','country-preference':'From your work authorization','profile-default':'From your profile','profile-location':'From your address','profile-links':'From your profile links',
+    'profile-conflict-of-interest':'From your profile','employment-preference':'From your preferences','eligibility-preference':'From your preferences','availability-preference':'From your availability','compensation-preference':'From your salary preference',
+    'location-preference':'From your location','screening-willingness':'From your preferences','demographic-preference':'Private by default','mandatory-non-disclosure':'Private by default','consent-preference':'Auto-consent is on',
+    'level-salary-default':'Default salary for this level','confirmed-employment-history':'From your work history','confirmed-complete-history':'From your work history','confirmed-or-observed-source':'From your preferences',
+    'technology-experience-preference':'From your skills','profile-evidence':'From your resume','completed-education':'From your education','confirmed-experience-duration':'From your experience','confirmed-history-union':'From your work history','company-preference':'From your company notes'};
+  function answeredItems(){
+    const byId=new Map();for(const r of allResolutions())if(r.fillResult==='populated'||r.resolvedAnswer!=null)byId.set(r.fieldIdentity,r);
+    return fieldItems().filter(i=>i.status==='filled'||i.status==='yours').map(i=>{const r=byId.get(E.identity(i.el));
+      const source=i.status==='yours'?'Typed by you':r?(SOURCES[r.source]||'From your preferences'):i.el.type==='file'||/resume/i.test(i.label)?'Your resume':'From your profile';
+      return {el:i.el,label:String(i.label).replace(/^[\s*✱]+|[\s*✱]+$/g,''),value:i.value,source,rememberable:Boolean(r&&r.source!=='confirmed-question-answer'&&!/Private|Auto-consent/.test(source))||i.status==='yours',question:r?.originalQuestion||E.questionFor(i.el)};});
+  }
+  function statusReport(){
+    if(!selection&&!lastReport&&!offerNext&&!paused)return null;
+    const who=selection?.profile||offerNext?.profile;
+    const prim=ui?.state.kind==='ready'?ui.state.primary:null;
+    return {kind:ui?.state.kind||'',paused,trust:{key:trustKey(),platform:platformName(),auto:Boolean(policy?.auto)},step:stepInfo(),primary:prim,summary:prim?.final?ui.state.summary:null,
+      items:ui?.state.kind==='review'?reviewModel().filter(i=>!ui.isResolved(i.id)).map(({id,question,level,value,provenance})=>({id,label:question,level,value:value||'',provenance:provenance||''})):[],
+      phase:friendly(lastPhase||''),ready:/^READY_FOR_REVIEW/.test(lastPhase||''),enabled,
+      company:context?.company||'',jobTitle:context?.jobTitle||'',country:context?.country||'',platform:lastReport?.platform||ApplyKitAdapters.detect(location.hostname,document,location),
+      profile:who?{id:who.id,name:who.name}:null,resume:selection?.resume?.name||'',upload:upload?.status||'',
+      filled:counts.size,kept:fields().filter(el=>(state.manual.has(el)||state.manualKeys.has(E.identity(el)))&&E.visible(el)&&(['radio','checkbox'].includes(el.type)?el.checked:Boolean(E.displayValue(el)))).length,questions:lastReport?.questions||0,remaining:lastReport?.remaining||0,failed:lastReport?.failed||0,
+      review:reviewItems().map(({label,required},index)=>({index,label,required})),answers:answeredItems().slice(0,60).map(({label,value,source,rememberable},index)=>({index,label,value,source,rememberable})),url:location.href,title:document.title};
+  }
+  function listener(message,sender,respond){
+    if(sender.id!==chrome.runtime.id)return;
+    if(message.type==='applykit:auto-stop')stop();
+    if(message.type==='applykit:auto-refresh')refresh();
+    if(message.type==='applykit:auto-fill'){fillOffer();respond?.({ok:true});return;}
+    if(message.type==='applykit:focus-answer'){const item=answeredItems()[message.index];if(item)focusField(item.el);respond?.({ok:Boolean(item)});return;}
+    if(message.type==='applykit:remember-answer'){const item=answeredItems()[message.index];if(!item||!item.value){respond?.({ok:false});return;}
+      send({type:'application:save-answer',question:String(item.question||item.label).replace(/\s*\*\s*$/,'').trim(),answer:item.value,country:context?.country||null}).then(()=>respond?.({ok:true}),e=>respond?.({ok:false,error:e.message}));return true;}
+    if(message.type==='applykit:reattach'){if(selection?.resume){state.uploadedResumeId=null;upload=null;state.forceUpload=true;schedule();}respond?.({ok:Boolean(selection?.resume)});return;}
+    if(message.type==='applykit:use-profile'&&message.profileId){ui?.suggest(null);useProfile(message.profileId);respond?.({ok:true});return;}
+    if(message.type==='applykit:focus-item'){const item=reviewModel().find(i=>i.id===message.id);if(item){ui?.closeReview();focusField(item.el);}respond?.({ok:Boolean(item)});return;}
+    if(message.type==='applykit:press-primary'){const ok=ui?.state.kind==='ready'&&Boolean(ui.state.primary);if(ok)pressPrimary();respond?.({ok});return;}
+    if(message.type==='applykit:open-review'){if(ui?.state.kind==='review')ui.openReview();respond?.({ok:true});return;}
+    if(message.type==='applykit:auto-status'){const report=statusReport();if(report)respond?.(report);return;}
+    if(message.type==='applykit:focus-review'){
+      const item=reviewItems()[message.index];if(!item)return;
+      item.el.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>item.el.focus?.({preventScroll:true}),350);
+      item.el.animate?.([{boxShadow:'0 0 0 0 rgba(91,108,255,.0)'},{boxShadow:'0 0 0 6px rgba(91,108,255,.45)'},{boxShadow:'0 0 0 0 rgba(91,108,255,0)'}],{duration:1100,iterations:2});
+      respond?.({ok:true});
+    }
+  }
+  // A popup fill takes over filling; tracking and submission detection continue.
+  function pause(){fillPaused=true;state.cancelled=true;generation++;clearTimeout(timer);schedule();}
+  function stop(){state.cancelled=true;enabled=false;generation++;observer?.disconnect();clearTimeout(timer);}
+  // ⌥↓ / ⌥↑ walk what needs you (not inside a multi-line text box, where ⌥↓ moves by paragraph).
+  function walk(event){
+    if(!ui||ui.state.kind!=='review'||!event.altKey||event.shiftKey||event.metaKey||event.ctrlKey||!['ArrowDown','ArrowUp'].includes(event.key))return;
+    const a=document.activeElement;if(a?.tagName==='TEXTAREA'||a?.isContentEditable)return;
+    const list=ui.unresolved();if(!list.length)return;event.preventDefault();event.stopPropagation();
+    const at=list.findIndex(i=>i.el===a||i.el.contains?.(a));
+    const next=list[(at<0?(event.key==='ArrowDown'?0:list.length-1):at+(event.key==='ArrowDown'?1:-1)+list.length)%list.length];
+    if(ui.reviewOpen)ui.closeReview();focusField(next.el);
+  }
+  document.addEventListener('keydown',walk,true);
+  document.addEventListener('input',manual,true);document.addEventListener('change',manual,true);document.addEventListener('click',manual,true);
+  let watched=new WeakSet();
+  function watchRoots(root=document.documentElement){
+    if(!watched.has(root)){observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-hidden','disabled','class','style']});watched.add(root);}
+    for(const el of root.querySelectorAll('*'))if(el.shadowRoot)watchRoots(el.shadowRoot);
+  }
+  observer=new MutationObserver(mutations=>{
+    if(!enabled)return;
+    watchRoots();
+    if(location.href!==route){route=location.href;trackedKey='';state.seen=new Set();state.corrected=new Set();state.touched=new WeakSet();state.expected=new Map();state.manualKeys=new Set();state.manual=new WeakSet();state.uploadedResumeId=null;upload=null;selection=null;counts.clear();lastReport=null;resolutionsById.clear();confirmed.clear();generation++;stopProgress();progressTotal=0;
+      // The next step of a multi-step application fills again: show it.
+      if(ui&&!['offer','paused','hidden','learn','submitted','saved'].includes(ui.state.kind))ui.set({kind:'filling',text:'Filling…',done:0,total:0});}
+    if(mutations.some(m=>!m.target.closest?.('[data-applykit-ui]')&&!m.target.getRootNode?.().host?.closest?.('[data-applykit-ui]')&&(m.type==='childList'||['hidden','aria-hidden','disabled','class','style'].includes(m.attributeName))))schedule();
+  });
+  watchRoots();
+  chrome.runtime.onMessage.addListener(listener);
+  globalThis.__applyKitAutomatic={version:VERSION,inspect:()=>({capsule:ui?.state.kind||'',review:ui?reviewModel().map(({id,level,question,value})=>({id,level,question,value})):[],resolutions:allResolutions().map(r=>({q:r.originalQuestion,source:r.source,confidence:r.confidence,fill:r.fillResult,id:r.fieldIdentity})),manual:fields().filter(el=>state.manual.has(el)||state.manualKeys.has(E.identity(el))).map(el=>el.id||el.name||E.identity(el)),manualKeys:[...state.manualKeys],lastOverwrite:state.lastOverwrite||null,phase:lastPhase,overwriteNext:Boolean(state.overwriteNext),profile:selection?.profile?.id||null,report:lastReport&&{filled:lastReport.filled,preserved:lastReport.preserved,unmatched:lastReport.unmatched}}),useProfile:id=>useProfile(id),pause,stop(){stop();chrome.runtime.onMessage.removeListener(listener);document.removeEventListener('input',manual,true);document.removeEventListener('change',manual,true);document.removeEventListener('click',manual,true);document.removeEventListener('keydown',walk,true);stopProgress();ui?.destroy();}};
+  schedule();
+})();

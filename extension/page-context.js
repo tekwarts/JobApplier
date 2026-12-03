@@ -1,0 +1,50 @@
+(() => {
+  const provinces=/\b(?:ontario|quebec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|newfoundland|prince edward island|toronto|montreal|vancouver|calgary|ottawa|mississauga|waterloo|edmonton|winnipeg)\b/;
+  const states=/\b(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|wisconsin|wyoming|irving|tampa|jacksonville|san francisco|seattle|chicago|boston|redwood city|san jose|santa clara|sunnyvale|mountain view|palo alto|menlo park|san mateo|oakland|berkeley|cupertino|fremont|los angeles|san diego|irvine|austin|dallas|houston|denver|atlanta|miami|ashburn|reston|herndon|washington dc|new york city|brooklyn|manhattan|philadelphia|pittsburgh|phoenix|portland|minneapolis|detroit|nashville|charlotte|raleigh|salt lake city|las vegas|baltimore|columbus|indianapolis|st louis|kansas city|san antonio|bellevue|redmond|kirkland|cambridge ma|somerville|jersey city|hoboken|stamford|plano|frisco|boulder|tempe|scottsdale)\b/;
+  function placeCountry(text){const direct=ApplyKitQuestions.jurisdiction(text);if(direct)return direct;const q=ApplyKitQuestions.normalize(text);const ca=provinces.test(q),us=states.test(q);return ca&&!us?'Canada':us&&!ca?'United States':null;}
+  function fromDocument(document,location,referrer='') {
+    let posting;
+    for(const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+      if((script.textContent||'').length>500000)continue;
+      try{const data=JSON.parse(script.textContent),nodes=Array.isArray(data)?data:[data,...(data['@graph']||[])];posting=nodes.find(node=>[node['@type']].flat().includes('JobPosting'));if(posting)break;}catch{}
+    }
+    const countryValues=[posting?.jobLocation].flat().flatMap(place=>[place?.address?.addressCountry].flat()).filter(Boolean).map(value=>typeof value==='string'?value:value.name);
+    let country=[...new Set(countryValues.map(value=>({CA:'Canada',US:'United States',GB:'United Kingdom',UK:'United Kingdom'}[value]||ApplyKitQuestions.jurisdiction(value))))].filter(Boolean);
+    let company=posting?.hiringOrganization?.name||'';
+    if(!company&&location.hostname==='jobs.ashbyhq.com')try{company=decodeURIComponent(location.pathname.split('/')[1]||'');}catch{}
+    if(!company)company=(document.title.match(/\s@\s(.+)$/)?.[1]||document.querySelector('[data-company-name]')?.getAttribute('data-company-name')||'');
+    if(!company&&/lever\.co$/.test(location.hostname))company=document.title.match(/^(.+?) - /)?.[1]||'';
+    if(!company&&/greenhouse\./.test(location.hostname))company=document.title.match(/ at (.+)$/)?.[1]||'';
+    if(!country.length){
+      const labels=[...document.querySelectorAll('h2,h3,[data-automation-id="locations"],.posting-categories .location')];
+      const places=labels.filter(el=>/^(?:job )?locations?$/i.test(el.textContent.trim())).map(el=>el.nextElementSibling?.textContent||el.parentElement?.querySelector('p')?.textContent||'');
+      // Greenhouse job boards (.job__location; classic boards #header .location), Ashby, SmartRecruiters and others.
+      for(const node of document.querySelectorAll('.posting-categories .location,[data-automation-id="locations"],.job__location,#header .location,.app-title + .location,[data-qa="job-location"],[itemprop="jobLocation"],.job-location,.jobLocation'))places.push(node.textContent);
+      country=[...new Set(places.map(placeCountry).filter(Boolean))];
+    }
+    // Workday application steps carry no posting data, but the URL keeps the location slug: /job/Mississauga-Ontario-Canada/Title_JR123/apply
+    if(!country.length&&/\/job\/([^/]+)\/[^/]+/.test(location.pathname)){let slug='';try{slug=decodeURIComponent(location.pathname.match(/\/job\/([^/]+)\//)[1]);}catch{}country=[placeCountry(slug.replace(/[-_]+/g,' '))].filter(Boolean);}
+    if(!company&&/\.myworkday(?:jobs|site)\.com$/.test(location.hostname))company=location.hostname.split('.')[0];
+    // Remember the posting's facts for later application steps of the same job in this tab.
+    const key='applykit:job:'+location.hostname+(location.pathname.split('/apply')[0]);
+    try{const store=globalThis.sessionStorage;if(store){if(country.length===1||company){const prior=JSON.parse(store.getItem(key)||'{}');store.setItem(key,JSON.stringify({country:country.length===1?country[0]:prior.country,company:company||prior.company}));}const saved=JSON.parse(store.getItem(key)||'{}');if(!country.length&&saved.country)country=[saved.country];if(!company&&saved.company)company=saved.company;}}catch{}
+    // Job title: posting data, then the page heading, then Workday's URL slug (/job/<place>/Software-Engineer-III_1040032/).
+    let jobTitle=posting?.title||[...document.querySelectorAll('h1,[data-automation-id="jobPostingHeader"]')].map(el=>el.textContent.trim()).find(Boolean)||'';
+    if(!jobTitle&&/\/job\/[^/]+\/([^/]+)/.test(location.pathname)){try{jobTitle=decodeURIComponent(location.pathname.match(/\/job\/[^/]+\/([^/]+)/)[1]).replace(/_[A-Za-z]*-?\d[\w-]*$/,'').replace(/-+/g,' ').trim();}catch{}}
+    if(!jobTitle)jobTitle=document.querySelector('h2')?.textContent?.trim()||document.title;
+    // Experience requirements ("5+ years of experience") help place the job's level; application steps reuse the posting's.
+    const postingText=String(posting?.description||document.querySelector('[data-automation-id="jobPostingDescription"],.posting-page,.job-description,#content,main')?.innerText||'').replace(/<[^>]+>/g,' ');
+    const requirement=(postingText.match(/[^.\n]{0,80}\b\d{1,2}\s*\+?\s*(?:-\s*\d{1,2}\s*)?(?:or more\s+)?years?\b[^.\n]{0,60}\b(?:experience|exp)\b[^.\n]{0,40}/gi)||[]).slice(0,4).join(' · ');
+    let jobDescription=requirement;
+    try{const store=globalThis.sessionStorage;if(store){const prior=JSON.parse(store.getItem(key)||'{}');if(requirement)store.setItem(key,JSON.stringify({...prior,requirement}));else jobDescription=prior.requirement||'';}}catch{}
+    let discoverySource=null;
+    try{
+      const url=new URL(location.href),parameters=['utm_source','source','ref','gh_src','lever-source'];
+      const raw=parameters.map(key=>url.searchParams.get(key)||'').join(' ')+' '+referrer;
+      if(/linkedin/i.test(raw))discoverySource='LinkedIn';else if(/indeed/i.test(raw))discoverySource='Indeed';
+      // Opaque source IDs and referral tokens are not evidence of a personal referral.
+    }catch{}
+    return {company,country:country.length===1?country[0]:null,jobTitle,jobDescription,discoverySource,url:location.href};
+  }
+  globalThis.ApplyKitPageContext={fromDocument};if(typeof module!=='undefined')module.exports={fromDocument};
+})();

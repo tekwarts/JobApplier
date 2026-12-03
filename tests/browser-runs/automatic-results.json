@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-30T21:22:15.977Z",
+  "environment": "Ego Chromium real DOM; mocked Chrome runtime; synthetic data: forms, no employer uploads",
+  "results": [
+    {
+      "name": "zero-click original PDF upload, parser correction, Canada rules, nondisclosure, unknown and legal consent (auto-consent off)",
+      "pass": true
+    },
+    {
+      "name": "trusted manual correction survives conditional rescans without duplicate upload",
+      "pass": true
+    },
+    {
+      "name": "Ashby segmented Yes/No choices and preservation of pre-existing manual values",
+      "pass": true
+    },
+    {
+      "name": "global disable stops all automatic filling",
+      "pass": true
+    },
+    {
+      "name": "file selection is not server success; changed selected PDF requires explicit replacement",
+      "pass": true
+    },
+    {
+      "name": "upload failure continues filling other fields",
+      "pass": true
+    },
+    {
+      "name": "explicit checkbox groups and dropdown failures do not block later fields",
+      "pass": true
+    },
+    {
+      "name": "conditional fields inside an existing open Shadow DOM are detected automatically",
+      "pass": true
+    },
+    {
+      "name": "a later application step containing only screening questions fills without another click",
+      "pass": true
+    },
+    {
+      "name": "existing server attachment prevents a duplicate upload after input replacement",
+      "pass": true
+    }
+  ]
+}

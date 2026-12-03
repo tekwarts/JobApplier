@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Greenhouse field IDs and original file attachment",
+    "pass": true
+  },
+  {
+    "name": "Ashby opaque fields with system names",
+    "pass": true
+  },
+  {
+    "name": "React-style searchable portal dropdown commits selection",
+    "pass": true
+  },
+  {
+    "name": "Workday-style button listbox",
+    "pass": true
+  },
+  {
+    "name": "Saved radio answers; consent remains manual",
+    "pass": true
+  },
+  {
+    "name": "Add history rows without submitting",
+    "pass": true
+  }
+]
