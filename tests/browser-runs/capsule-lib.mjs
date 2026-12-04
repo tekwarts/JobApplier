@@ -26,6 +26,7 @@ export async function inject(page, { auto = false, accepts = 0, asked = false, p
         : m.type === "application:select-profile" ? (current = list.find(p => p.id === m.profileId), { selected: current.id })
         : m.type === "application:fill-accepted" ? (trust.accepts++, { key: m.key, ...trust })
         : m.type === "application:fill-trust" ? (trust = { ...trust, auto: m.auto, asked: true }, { key: m.key, ...trust })
+        : m.type === "application:track" ? (m.job?.submitted ? { id: "fixture-app", status: "Submitted" } : { id: "fixture-app", status: "In progress" })
         : m.type === "application:past-salary" ? past
         : m.type === "application:capsule-detent" ? { detent: m.detent || window.__detent || 'center' }
         : {};

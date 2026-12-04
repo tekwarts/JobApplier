@@ -68,7 +68,7 @@
       profiles:()=>dockProfiles(),
       pickProfile:id=>pickProfile(id),
       job:()=>({jobTitle:context?.jobTitle||tracked()?.jobTitle||'',company:context?.company||tracked()?.company||''}),
-      resolved:item=>{if(item.level==='check')confirmed.add(item.id);},
+      resolved:item=>{if(item.level==='check')confirmed.add(item.id);if(item.el)multiOpen.delete(E.identity(item.el));},
       allResolved:()=>showReady(),
       trust:yes=>{trustAsked=true;send({type:'application:fill-trust',key:trustKey(),auto:yes}).then(r=>{policy=r||policy;}).catch(()=>{});showReady(true);},
       resume:()=>send({type:'application:enable-site'}).then(()=>{paused=false;ui.set({kind:'hidden'});refresh();}).catch(showError),
@@ -181,7 +181,7 @@
   // options: chips for a few, a select menu for many, tick boxes for "check all that apply".
   // Dropdowns (div/button role=combobox, react-select inputs) list their options only when asked; they are read once,
   // when the question becomes current in the dock. Type-to-search boxes (city lookups) have no fixed list.
-  const comboChoices=new Map();
+  const comboChoices=new Map(),multiOpen=new Set();
   const customCombo=el=>el&&el.tagName!=='SELECT'&&(el.getAttribute('role')==='combobox'||el.getAttribute('aria-haspopup')==='listbox');
   const placeholderOption=l=>/^(?:select|select one|select\.\.\.|choose|please select|--|—)$/i.test(String(l).trim());
   async function loadComboChoices(item){
@@ -205,7 +205,8 @@
     let label='';
     if(customCombo(el)){
       const c=comboChoices.get(E.identity(el));if(!c?.labels)return;
-      const want=[].concat(index).map(i=>c.labels[i]).filter(Boolean);if(!want.length)return;
+      const want=[].concat(index).map(i=>c.labels[i]).filter(Boolean);if(!want.length&&!c.multi)return;
+      if(c.multi)multiOpen.add(E.identity(el));
       state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);
       const profile=selection?.profile||{};
       (async()=>{
@@ -235,7 +236,8 @@
   function reviewModel(){
     const items=[],seen=new Set();
     for(const i of fieldItems()){
-      if(i.status!=='missing'&&i.status!=='invalid')continue;
+      // A "check all that apply" question being ticked in the dock stays open until the user moves on.
+      if(i.status!=='missing'&&i.status!=='invalid'&&!multiOpen.has(E.identity(i.el)))continue;
       const id='n:'+E.identity(i.el);if(seen.has(id))continue;seen.add(id);
       const inline=inlineable(i.el)&&!isEssay(i.el),choices=choicesFor(i.el);
       items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,multi:Boolean(choices?.multi),loading:comboChoices.get(E.identity(i.el))==='loading',
@@ -375,7 +377,9 @@
     const rows=[['Role',job?.jobTitle||context?.jobTitle||document.title.slice(0,60)],['Profile',selection?.profile?versionName(selection.profile):''],['Answers',`${items.length}${typed?`, ${typed} typed by you`:''}`]];
     if(salary)rows.push(['Salary',salary.value]);
     if(priv)rows.push(['Private',`${priv} × Prefer not to say`]);
-    return {company,rows:rows.filter(([,v])=>v),warn:pastNote};
+    // Every field and the answer that goes with it, as the employer will see it.
+    const fields=items.map(i=>({label:i.label.slice(0,160),value:String(i.value||'').slice(0,300)})).filter(f=>f.label&&f.value).slice(0,150);
+    return {company,rows:rows.filter(([,v])=>v),fields,warn:pastNote};
   }
   // Toolbar badge: how many things need you on this tab, or a check when ready.
   let lastBadge='';
@@ -479,7 +483,7 @@
   }
   async function learnSave(items){
     clearTimeout(learnTimer);
-    if(!items.length){try{sessionStorage.removeItem(LEARN);}catch{}const job=tracked();capsule().set({kind:'submitted',company:job?.company||context?.company||''});return;}
+    if(!items.length){try{sessionStorage.removeItem(LEARN);}catch{}const job=tracked();capsule().set({kind:'submitted',added:historyAdded,company:job?.company||context?.company||''});return;}
     let saved=0;for(const x of items){try{await send({type:'application:save-answer',question:x.question,answer:x.answer,country:x.long?null:x.country||null});remembered.add(x.question);saved++;}catch{}}
     try{sessionStorage.removeItem(LEARN);}catch{}
     capsule().set({kind:'saved',text:saved?'Saved.':'Couldn\'t save.',sub:saved?"You'll see these next time.":'Your answers wait in You → Answers.'});
@@ -489,7 +493,7 @@
     const items=learnList().filter(x=>!remembered.has(x.question));
     if(items.length)send({type:'application:queue-answers',answers:items.map(x=>({question:x.question,answer:x.answer,country:x.long?'':x.country}))}).catch(()=>{});
     try{sessionStorage.removeItem(LEARN);}catch{}
-    const job=tracked();capsule().set({kind:'submitted',company:job?.company||context?.company||''});
+    const job=tracked();capsule().set({kind:'submitted',added:historyAdded,company:job?.company||context?.company||''});
   }
   // Every visible field on the page, grouped like the user sees them, with what it holds now.
   function fieldItems(){
@@ -636,7 +640,7 @@
   }
   function schedule(){clearTimeout(timer);timer=setTimeout(run,250);watchSubmission();}
   // Applications dashboard: record each job once per page, then mark it submitted on the site's confirmation.
-  const TRACKED='applykit:tracked';let trackedKey='',submissionTimer=0;
+  const TRACKED='applykit:tracked';let trackedKey='',submissionTimer=0,historyAdded=false;
   function tracked(){try{return JSON.parse(sessionStorage.getItem(TRACKED)||'null');}catch{return null;}}
   function track(){
     const T=globalThis.ApplyKitTracker;if(!T)return;
@@ -656,19 +660,21 @@
       const sending=ui?.state.kind==='submitting';
       let job=tracked();if(!sending&&(!job||job.submitted))return;
       if(!globalThis.ApplyKitTracker?.submitted(document,location,{lenient:sending}))return;
-      if(job?.submitted){capsule().set({kind:'submitted',company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});return;}
+      if(job?.submitted){capsule().set({kind:'submitted',added:historyAdded,company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});return;}
       if(!job){try{job={...globalThis.ApplyKitTracker.info(document,location),platform:ApplyKitAdapters.detect(location.hostname,document,location)};}catch{job={key:location.href,url:location.href,company:context?.company||'',jobTitle:context?.jobTitle||''};}}
       job.submitted=true;try{sessionStorage.setItem(TRACKED,JSON.stringify(job));}catch{}
       // What was sent, kept with the application: every answer and the résumé, as they were at submission.
       let snap=null;try{const s=JSON.parse(sessionStorage.getItem(SNAPSHOT)||'null');if(s&&(!s.key||s.key===job.key))snap={answers:s.answers,resume:s.resume,at:s.at};}catch{}
-      send({type:'application:track',job:{...job,submitted:true,snapshot:snap}}).then(()=>{
+      send({type:'application:track',job:{...job,submitted:true,snapshot:snap}}).then(r=>{
+        // Only a record the history really holds is announced as added to it.
+        historyAdded=r?.status==='Submitted';
         stopProgress();
         // Answers typed on this application wait in Answers → New to review; the dock only celebrates and leaves.
         const items=learnList().filter(x=>!remembered.has(x.question));
         if(items.length)send({type:'application:queue-answers',answers:items.map(x=>({question:x.question,answer:x.answer,country:x.long?'':x.country}))}).catch(()=>{});
         try{sessionStorage.removeItem(LEARN);}catch{}
-        capsule().set({kind:'submitted',company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});
-      }).catch(()=>{});
+        capsule().set({kind:'submitted',added:historyAdded,company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});
+      }).catch(()=>{historyAdded=false;stopProgress();capsule().set({kind:'submitted',added:false,company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});});
     },1500);
   }
   function manual(event){notify();

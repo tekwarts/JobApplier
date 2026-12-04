@@ -81,10 +81,10 @@ function QuestionSheet({ ctl }) {
     </> : <>
       {item.provenance ? <p className="-mt-1 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance}</p> : null}
       {item.choices?.length && item.multi ? <>
+          <p className="-mt-1 m-0 text-[12.5px] text-ink-3">Tick all that apply.</p>
           <div role="group" aria-label={item.question} className="flex max-h-[220px] flex-wrap gap-2 overflow-auto">{item.choices.map((c, i) => { const on = ticked.includes(i);
-            return <Choice key={i} on={on} aria-pressed={on} title={c.label} onClick={() => setTicked(on ? ticked.filter(x => x !== i) : [...ticked, i])}>
-              <span className="inline-flex items-center gap-1.5">{on ? <Icon name="check" size={12} strokeWidth={2.4} /> : null}{c.label}</span></Choice>; })}</div>
-          <div className="flex justify-end"><Button size="sm" disabled={!ticked.length} onClick={() => choose(ticked)}>{ticked.length > 1 ? `Use ${ticked.length} choices` : 'Use this'}</Button></div></>
+            return <Choice key={i} on={on} aria-pressed={on} title={c.label} onClick={() => { const next = on ? ticked.filter(x => x !== i) : [...ticked, i]; setTicked(next); handlers.choose?.(item, next, remember && Boolean(item.remember)); }}>
+              <span className="inline-flex items-center gap-1.5">{on ? <Icon name="check" size={12} strokeWidth={2.4} /> : null}{c.label}</span></Choice>; })}</div></>
         : item.choices?.length > 10 ? <div className="relative">
           <select aria-label={item.question} defaultValue="" onChange={e => { if (e.target.value !== '') choose(Number(e.target.value)); }}
             className="h-[44px] w-full cursor-pointer appearance-none rounded-xl border border-line bg-white pl-3 pr-9 text-sm shadow-field outline-none transition focus:border-accent focus:shadow-ring">
@@ -107,17 +107,21 @@ function QuestionSheet({ ctl }) {
     <div className="flex items-center gap-2 pt-0.5">
       {item.remember && item.level !== 'check' ? <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-2"><Switch checked={remember} label={item.remember.label} onChange={v => { setRemember(v); store.drafts.set(item.id + ':r', v); }} />{item.remember.label}</label> : null}
       <span className="flex-1" />
-      {left > 1 ? <Button variant="tint" size="sm" onClick={() => ctl.go(ctl.nextAfter(item.id))}>Skip</Button> : null}</div></>;
+      {item.multi && ticked.length ? <Button size="sm" onClick={() => ctl.resolveItem(item)}>Next</Button>
+        : left > 1 ? <Button variant="tint" size="sm" onClick={() => ctl.go(ctl.nextAfter(item.id))}>Skip</Button> : null}</div></>;
 }
 function Choice({ on, children, ...rest }) {
   return <button type="button" {...rest} className={cx('h-[38px] max-w-full truncate rounded-full px-4 text-[13.5px] transition', on ? 'bg-accent-wash font-semibold text-accent-deep shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white font-medium shadow-[inset_0_0_0_1px_#DADCE1] hover:shadow-[inset_0_0_0_1px_#B9BEC8]')}>{children}</button>;
 }
-function ReviewSheet({ st }) {
-  const m = st.summary || {};
+function ReviewSheet({ st, ctl }) {
+  const m = st.summary || {}, fields = m.fields || [];
   return <>
-    <h2 className="m-0 text-[15px] font-semibold">What {m.company || 'the employer'} will receive</h2>
-    <dl className="m-0 overflow-hidden rounded-xl bg-[#FAFBFC] shadow-[0_0_0_1px_#EEF0F3]">{(m.rows || []).map(([k, v]) => <div key={k} className="flex gap-2.5 border-b border-line-2 px-3 py-2 text-[13px] last:border-b-0">
-      <dt className="w-[130px] flex-none text-ink-3">{k}</dt><dd className="m-0 min-w-0 flex-1 truncate font-medium" title={v}>{v}</dd></div>)}</dl>
+    <div className="flex flex-wrap items-center gap-2.5"><h2 className="m-0 min-w-0 flex-1 text-[15px] font-semibold">What {m.company || 'the employer'} will receive</h2><ProfileChip ctl={ctl} enabled /></div>
+    {fields.length ? <dl aria-label="Fields and answers" tabIndex={0} className="m-0 max-h-[min(300px,40vh)] overflow-auto overscroll-contain rounded-xl bg-[#FAFBFC] shadow-[0_0_0_1px_#EEF0F3]">
+      {fields.map((f, i) => <div key={i} className="flex gap-3 border-b border-line-2 px-3 py-2 text-[13px] last:border-b-0">
+        <dt className="w-[45%] min-w-0 flex-none text-ink-3" title={f.label}><span className="line-clamp-2">{f.label}</span></dt>
+        <dd className="m-0 min-w-0 flex-1 font-medium" title={f.value}><span className="line-clamp-3 break-words">{f.value}</span></dd></div>)}</dl>
+      : <p className="m-0 text-[13px] text-ink-3">No answers yet.</p>}
     {m.warn ? <p className="m-0 text-xs font-medium text-warn">{m.warn}</p> : null}
     <p className="m-0 text-xs text-ink-3">ApplyKit presses {m.company ? `${m.company}’s` : 'the page’s'} own “{st.primary?.label || 'Submit'}” button, nothing else.</p></>;
 }
@@ -127,12 +131,12 @@ function SubmittingSheet({ company }) {
       <g style={{ animation: 'spin .9s linear infinite', transformOrigin: '42px 42px' }}><path d="M42 6a36 36 0 0 1 36 36" fill="none" stroke="#3366F0" strokeWidth="5" strokeLinecap="round" /></g></svg>
     <div className="text-[17px] font-bold">Submitting to {company || 'the employer'}…</div><div className="text-[13px] text-ink-3">Pressing the site’s own Submit button</div></div>;
 }
-function SuccessSheet({ title }) {
+function SuccessSheet({ title, added }) {
   return <div role="status" className="flex flex-col items-center gap-2.5 px-2 pb-1.5 pt-3.5 text-center">
     <div className="fid-badge h-[84px] w-[84px] rounded-full"><svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><circle cx="42" cy="42" r="36" fill="#EEFAF4" />
       <circle className="fid-ring" cx="42" cy="42" r="36" fill="none" stroke="#1FA971" strokeWidth="5" strokeLinecap="round" transform="rotate(-90 42 42)" />
       <path className="fid-check" d="M28 43l10 10 19-21" fill="none" stroke="#1FA971" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
-    <div className="fade-up-1 text-[17px] font-bold">Successfully added to application history</div>
+    <div className="fade-up-1 text-[17px] font-bold">{added ? 'Successfully added to application history' : 'Application sent'}</div>
     {title ? <div className="fade-up-2 text-[13px] text-ink-3">{title}</div> : null}</div>;
 }
 function Menu({ ctl, onClose }) {
@@ -166,11 +170,11 @@ export function Dock({ ctl }) {
     if (ui.qOpen && !ui.picker) sheet = <QuestionSheet ctl={ctl} />;
   } else if (kind === 'ready') {
     const p = st.primary, step = stepOf(st);
-    if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || job || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} />; }
+    if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || job || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
     else if (p) { glyph = <Glyph kind="check" />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = st.step?.name || job; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn(p.label || 'Continue', () => handlers.press?.(), 'primary', <Kbd>⌘↩</Kbd>)]; }
     else { glyph = <Glyph kind="check" />; main = 'All filled'; sub = 'Submit on the page when you’re ready'; chip = <ProfileChip ctl={ctl} enabled />; if (st.canGo) buttons = [btn('Go to Submit', () => handlers.goSubmit?.(), 'tint')]; }
   } else if (kind === 'submitting') { glyph = <Glyph kind="ring" spin />; main = 'Submitting…'; sub = 'Don’t close this tab'; sheet = <SubmittingSheet company={st.company || ji.company} />; menuOk = false; }
-  else if (['submitted', 'saved', 'learn'].includes(kind)) { sheet = <SuccessSheet title={[st.jobTitle || ji.jobTitle, st.company || ji.company].filter(Boolean).join(' · ')} />; menuOk = false; }
+  else if (['submitted', 'saved', 'learn'].includes(kind)) { sheet = <SuccessSheet added={st.added === true} title={[st.jobTitle || ji.jobTitle, st.company || ji.company].filter(Boolean).join(' · ')} />; menuOk = false; }
   else if (kind === 'trust') { glyph = <Glyph kind="logo" />; main = `Fill ${st.platform} forms automatically?`; sub = 'You can change this in Settings'; buttons = [btn('Not now', () => handlers.trust?.(false), 'tint'), btn('Turn on', () => handlers.trust?.(true))]; menuOk = false; }
   else if (kind === 'best-effort') { glyph = <Glyph kind="hollow" />; main = 'Filled what we could'; sub = 'This site isn’t a known form. Check every field.'; chip = <ProfileChip ctl={ctl} enabled />; }
   else if (kind === 'paused') { glyph = <Glyph kind="hollow" />; main = 'Paused on this site'; sub = 'ApplyKit won’t fill here'; buttons = [btn('Resume', () => handlers.resume?.(), 'tint')]; }
