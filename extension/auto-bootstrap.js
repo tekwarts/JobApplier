@@ -569,6 +569,52 @@
     if(selection?.preferences.automatic.debug)console.debug('ApplyKit answers',report.resolutions||[]);
     return report;
   }
+  // ── Job posting → application: press the posting's own Apply button once, so the user lands on the form (or the
+  // site's sign-in, which the Workday / SuccessFactors sign-in then handles). Workday's "Start Your Application" chooser
+  // gets "Apply Manually": ApplyKit fills every field itself. One press per page per tab; never in frames; never on a
+  // page with several different Apply targets (a search-results list), and never sign-in-with-LinkedIn style buttons.
+  const APPLY=/^(?:apply|apply now|apply here|apply online|apply for (?:this|the) (?:job|position|role|opportunity|vacancy)|apply (?:to|for) (?:this )?(?:job|position|role)|apply for job|start (?:your |my )?application|i(?:'|’)?m interested)$/i;
+  const AUTO_APPLY='applykit:auto-apply:';
+  function applyTarget(){
+    if(window.top!==window||paused)return null;
+    const shown=el=>el&&E.visible(el)&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&!el.closest('[data-applykit-ui],nav,footer,[role="dialog"][aria-hidden="true"]');
+    if(/(^|\.)myworkday(?:jobs|site)\.com$/i.test(location.hostname)){
+      // The chooser offers Autofill with Resume / Apply Manually / Use My Last Application.
+      const manual=[...document.querySelectorAll('[data-automation-id="applyManually"]')].find(shown);if(manual)return {el:manual,what:'manual'};
+      const adventure=[...document.querySelectorAll('[data-automation-id="adventureButton"]')].find(el=>shown(el)&&APPLY.test(clean(el.textContent)));
+      return adventure?{el:adventure,what:'apply'}:null;
+    }
+    const posting=[...document.querySelectorAll('script[type="application/ld+json"]')].some(s=>/"JobPosting"/.test(s.textContent||''))||/\/(?:jobs?|careers?|postings?|positions?|vacanc(?:y|ies)|openings?|requisitions?|o)\//i.test(location.pathname)||/^(?:jobs\.(?:lever\.co|ashbyhq\.com|smartrecruiters\.com)|apply\.workable\.com)$/i.test(location.hostname);
+    if(!posting)return null;
+    const list=[...document.querySelectorAll('a,button,[role="button"],input[type="button"],input[type="submit"]')].filter(el=>shown(el)&&APPLY.test(buttonText(el))&&!/linkedin|indeed|seek|google|facebook|resume|later|save/i.test(el.className+' '+(el.getAttribute('aria-label')||'')));
+    // A posting often repeats its Apply (top link + bottom button); a results list has one per job.
+    const isLink=el=>el.tagName==='A'&&el.getAttribute('href')&&!/^#|^javascript:/i.test(el.getAttribute('href'));
+    const links=list.filter(isLink),hrefs=new Set(links.map(el=>el.href.split('#')[0])),buttons=list.filter(el=>!isLink(el));
+    if(!list.length||hrefs.size>1||buttons.length>2)return null;
+    return {el:links[0]||buttons[0],what:'apply'};
+  }
+  let applying=false;
+  function autoApply(){
+    if(applying)return true;
+    const target=applyTarget();if(!target)return false;
+    const key=AUTO_APPLY+target.what+':'+location.href.split('#')[0];
+    try{if(sessionStorage.getItem(key))return false;sessionStorage.setItem(key,'1');}catch{return false;}
+    applying=true;
+    (async()=>{
+      try{
+        // Same gate as filling: a paused site or a disabled automatic mode means hands off.
+        const next=await send({type:'application:auto-profile',key:trustKey(),job:topJob()}).catch(()=>null);
+        if(!next?.enabled||!target.el.isConnected)return;
+        const c=capsule();c.set({kind:'notice',tone:'blue',text:target.what==='manual'?'Starting your application…':'Opening the application…',sub:[context?.jobTitle||ApplyKitPageContext.fromDocument(document,location).jobTitle].filter(Boolean).join('')});
+        const wrap=target.el.parentElement?.querySelector(':scope > [data-automation-id="click_filter"]');
+        const el=wrap&&E.visible(wrap)?wrap:target.el;
+        for(const type of ['pointerdown','mousedown','pointerup','mouseup'])el.dispatchEvent(new MouseEvent(type,{bubbles:true,cancelable:true,composed:true}));
+        el.click();
+        setTimeout(()=>{if(ui?.state.kind==='notice'&&/^(?:Opening|Starting)/.test(ui.state.text||''))ui.set({kind:'hidden'});},6000);
+      }finally{applying=false;schedule();}
+    })();
+    return true;
+  }
   async function run(){
     if(running){pending=true;return;}
     if(!enabled||(state.cancelled&&!fillPaused))return;
@@ -585,7 +631,7 @@
       return;
     }
     // A step with no fields (a Review page): the Capsule offers the page's Continue / Submit instead of spinning.
-    if(!formDetected()){if(ui&&ui.state.kind==='filling'&&!running){if(primaryAction())showReady(true);else ui.set({kind:'hidden'});}return;}
+    if(!formDetected()){if(autoApply())return;if(ui&&ui.state.kind==='filling'&&!running){if(primaryAction())showReady(true);else ui.set({kind:'hidden'});}return;}
     running=true;const currentGeneration=generation;
     try{
       const next=selection||offerNext||await send({type:'application:auto-profile',key:trustKey(),job:topJob()});

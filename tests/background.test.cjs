@@ -148,3 +148,59 @@ test('⌥⇧F asks the active application tab to fill', async () => {
   await events.command('fill-page');
   assert.equal(calls.filter(c => c[0] === 'message').length, 0);
 });
+
+test('Workday: after Create Account sends the candidate to Sign In, ApplyKit signs in once more', async () => {
+  const store = new Map();
+  globalThis.sessionStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  globalThis.location = { hostname: 'td.wd3.myworkdayjobs.com' };
+  // A sign-in form whose submit always succeeds (the form then disappears).
+  let present = true;
+  const input = id => ({ id, value: '', disabled: false, getClientRects: () => [1], closest: () => null, focus() {}, blur() {}, dispatchEvent() {} });
+  const email = input('email'), password = input('password');
+  const button = { disabled: false, getClientRects: () => [1], closest: () => null, parentElement: { querySelectorAll: () => [] }, dispatchEvent() {}, click() { present = false; }, textContent: 'Sign In' };
+  const scope = { querySelectorAll: sel => !present ? [] : /verifyPassword|createAccountCheckbox/.test(sel) ? [] : /email|username/.test(sel) ? [email] : /signInSubmitButton/.test(sel) ? [button] : [] };
+  password.closest = sel => /role="dialog"/.test(sel) ? scope : null;
+  globalThis.document = { querySelectorAll: sel => !present ? [] : /password/.test(sel) ? [password] : [], body: { innerText: '' } };
+  globalThis.HTMLInputElement = class {}; globalThis.Event = class { constructor(t) { this.type = t; } }; globalThis.FocusEvent = globalThis.Event; globalThis.MouseEvent = globalThis.Event;
+  delete require.cache[require.resolve('../extension/workday-auth.js')];
+  const auth = require('../extension/workday-auth.js');
+  store.set('applykit:workday-auth', JSON.stringify({ signin: true, create: true }));
+  const message = await auth.run(async () => ({ email: 'a@example.com', password: 'pw', autoCreate: true }));
+  assert.equal(message, ''); assert.equal(email.value, 'a@example.com'); assert.equal(present, false);
+});
+
+test('Workday: a site that hides existing accounts and wants verification never loops sign in → create', async () => {
+  const session = new Map(), local = new Map();
+  globalThis.sessionStorage = { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: k => session.delete(k) };
+  globalThis.localStorage = { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) };
+  globalThis.location = { hostname: 'td.wd3.myworkdayjobs.com' };
+  // TD's behaviour: sign-in always says "wrong email or password"; Create Account always "succeeds" and shows Sign In.
+  let mode = 'signin', error = false, creates = 0, signins = 0;
+  const el = (extra = {}) => ({ value: '', checked: false, disabled: false, textContent: '', getClientRects: () => [1], closest: () => null, focus() {}, blur() {}, dispatchEvent() {}, getAttribute: () => null, parentElement: { querySelectorAll: () => [] }, ...extra });
+  const email = el(), password = el(), verify = el(), terms = el({ click() { terms.checked = true; } }), errEl = el({ textContent: 'You may have entered the wrong email address or password or your account might be locked.' });
+  const submit = el({ click() { if (mode === 'signin') { signins++; error = true; } else { creates++; mode = 'none'; setTimeout(() => { mode = 'signin'; }, 300); } } });
+  const createLink = el({ click() { mode = 'create'; error = false; } }), signInLink = el({ click() { mode = 'signin'; error = false; } });
+  const scope = { querySelectorAll: sel => mode === 'none' ? [] : /verifyPassword/.test(sel) ? (mode === 'create' ? [verify] : []) : /createAccountCheckbox/.test(sel) ? (mode === 'create' ? [terms] : []) : /"email"/.test(sel) ? [email] : /SubmitButton/.test(sel) ? [submit] : [] };
+  password.closest = sel => /role="dialog"/.test(sel) ? scope : null;
+  globalThis.document = { body: { innerText: '' }, querySelectorAll: sel => {
+    if (mode === 'none') return [];
+    if (/errorMessage/.test(sel)) return error ? [errEl] : [];
+    if (/password/.test(sel) && !/verify/.test(sel.split(':not')[0])) return [password];
+    if (/createAccountLink/.test(sel)) return mode === 'signin' ? [createLink] : [];
+    if (/signInLink/.test(sel)) return mode === 'create' ? [signInLink] : [];
+    return []; } };
+  globalThis.HTMLInputElement = class {}; globalThis.Event = class { constructor(t) { this.type = t; } }; globalThis.FocusEvent = globalThis.Event; globalThis.MouseEvent = globalThis.Event;
+  delete require.cache[require.resolve('../extension/workday-auth.js')];
+  const auth = require('../extension/workday-auth.js');
+  const login = async () => ({ email: 'a@example.com', password: 'pw', autoCreate: true });
+  let message = '';
+  for (let i = 0; i < 14; i++) { message = await auth.run(login); await new Promise(r => setTimeout(r, 350)); }
+  assert.equal(creates, 1, 'one account creation');
+  assert.ok(signins <= 4, `sign-in submissions are capped (${signins})`);
+  assert.match(message, /verif/i);
+  // A new tab on the same site: no second account creation.
+  // A new tab opening on Create Account (Apply Manually): it goes to Sign In and tries once, never creates again.
+  session.clear(); mode = 'create'; error = false; const before = signins;
+  for (let i = 0; i < 4; i++) { message = await auth.run(login); await new Promise(r => setTimeout(r, 350)); }
+  assert.equal(creates, 1); assert.equal(signins, before + 1, 'the new tab signs in once'); assert.match(message, /verif/i);
+});

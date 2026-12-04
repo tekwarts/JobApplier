@@ -195,6 +195,18 @@ export function Dock({ ctl }) {
   else if (kind === 'error') { glyph = <Glyph kind="red" />; main = 'Something went wrong'; sub = st.text || ''; if (st.action) buttons = [btn(st.action.label, st.action.run, 'tint')]; }
   if (ui.picker && ['offer', 'review', 'ready', 'best-effort'].includes(kind)) sheet = <PickerSheet ctl={ctl} />;
   const hasBar = Boolean(glyph);
+  // Fold: the dock shrinks to a bubble in the corner (remembered for this tab) and keeps working; a tap opens it again.
+  const fold = v => { try { sessionStorage.setItem('applykit:dock-folded', v ? '1' : '0'); } catch {} setMenu(false); store.ui$({ folded: v }); };
+  if (ui.folded && hasBar) {
+    const count = kind === 'review' ? ctl.unresolved().length : 0;
+    return <div data-dock-root="1" className={cx('fixed right-4 font-sans text-ink antialiased transition-[bottom,opacity] duration-300', ui.off && 'pointer-events-none opacity-0')} style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>
+      <button type="button" onClick={() => fold(false)} aria-label={`Open ApplyKit: ${main}${sub ? ', ' + sub : ''}`} title={`${main}${sub ? ' · ' + sub : ''}`}
+        className="relative grid h-[52px] w-[52px] animate-cardIn place-items-center rounded-full bg-white shadow-dock transition-transform hover:scale-105">
+        {glyph}
+        {count ? <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-warn-dot px-1 text-[11px] font-bold text-white">{count}</span> : null}
+      </button>
+      <span className="sr-only" role="status" aria-live="polite">{say || main}</span></div>;
+  }
   const sheetKey = kind + (ui.picker ? ':p' : kind === 'review' ? ':' + (ctl.curItem()?.id || '') : '');
   return <div data-dock-root="1" className={cx('fixed left-1/2 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center gap-2 font-sans text-ink antialiased transition-[bottom,opacity]', ui.framed ? 'duration-150' : 'duration-500', ui.off && 'pointer-events-none opacity-0')}
     style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>
@@ -209,6 +221,7 @@ export function Dock({ ctl }) {
         onKeyDown={e => { if (e.key === 'Escape') store.ui$(ui.picker ? { picker: false } : { qOpen: false }); }}>{sheet}</section> : null}
       {hasBar ? <div role="group" aria-label="ApplyKit" className="flex min-h-[62px] items-center gap-2.5 py-2.5 pl-3.5 pr-2.5">
         {glyph}<Text main={main} sub={sub} tone={subTone} />{chip}{buttons}
+          <IconButton icon="chevron" label="Fold the dock" onClick={e => { e.stopPropagation(); fold(true); }} />
           {menuOk ? <IconButton icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}
       </div> : null}
     </div>
