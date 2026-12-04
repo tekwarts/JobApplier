@@ -4,10 +4,14 @@
     education: ['school', 'degree', 'degreeLevel', 'fieldOfStudy', 'location', 'startDate', 'endDate', 'gpa', 'description'],
   };
 
+  // Optional details the profile page edits (work mode, country, minor, grade scale); kept only when set.
+  const optional = { work: ['workMode', 'country'], education: ['minor', 'gpaScale', 'country'] };
+
   function normalizeEntry(kind, value = {}) {
     return {
       id: typeof value.id === 'string' ? value.id : '',
       ...Object.fromEntries(schemas[kind].map(key => [key, String(value[key] || '').trim()])),
+      ...Object.fromEntries(optional[kind].filter(key => String(value[key] || '').trim()).map(key => [key, String(value[key]).trim()])),
       current: value.current === true,
       ...(kind === 'work' ? {bullets:String(value.description || '').split('\n').filter(Boolean),technologies:Array.isArray(value.technologies)?value.technologies:[]} : {}),
       ...(value.current ? { endDate: '' } : {}),
@@ -90,7 +94,7 @@
     return { profile, defaulted, missing };
   }
 
-  const api = { schemas, normalizeEntry, validateHistory, extraFields, withImportDefaults, yearsOfExperience };
+  const api = { schemas, optional, normalizeEntry, validateHistory, extraFields, withImportDefaults, yearsOfExperience };
   globalThis.ApplyKitProfileModel = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

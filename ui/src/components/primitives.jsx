@@ -43,7 +43,7 @@ export function IconButton({ icon, label, className = '', size = 34, tone, ...re
 export function Chip({ icon, country, tone, className = '', children, onClick, pressed }) {
   const T = onClick ? 'button' : 'span';
   return <T type={onClick ? 'button' : undefined} onClick={onClick} aria-pressed={onClick && pressed !== undefined ? String(pressed) : undefined}
-    className={cx('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs', pressed ? 'bg-accent-wash text-accent-deep shadow-[inset_0_0_0_1.5px_#3366F0]' : tone === 'good' ? 'bg-good-wash text-good-deep' : tone === 'warn' ? 'bg-[#FFF5EA] text-[#B25E0B]' : 'bg-tint text-ink-2', onClick && 'cursor-pointer hover:bg-tint-2', className)}>
+    className={cx('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs', pressed ? 'bg-accent-wash text-accent-deep shadow-[inset_0_0_0_1.5px_#3366F0]' : tone === 'good' ? 'bg-good-wash text-good-deep' : tone === 'warn' ? 'bg-[#FFF5EA] text-[#B25E0B]' : tone === 'blue' ? 'bg-accent-wash text-accent-deep' : tone === 'pink' ? 'bg-[#FDEDF4] text-[#B8326E]' : 'bg-tint text-ink-2', onClick && 'cursor-pointer hover:bg-tint-2', className)}>
     {country ? <Flag country={country} width={16} /> : icon ? <Icon name={icon} size={12} /> : null}{children}</T>;
 }
 export function Kbd({ children, className = '' }) { return <kbd className={cx('rounded-md bg-white/20 px-1.5 text-[11px] font-semibold opacity-80', className)}>{children}</kbd>; }

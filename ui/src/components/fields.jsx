@@ -22,7 +22,7 @@ export function TextField({ label, value = '', onCommit, onChange, icon = 'pen',
         onChange={e => { setDraft(e.target.value); onChange?.(e.target.value); if (err) setErr(''); }}
         onKeyDown={e => { if (e.key === 'Enter' && !multiline) { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { setDraft(value ?? ''); e.currentTarget.blur(); } }}
         className={cx('w-full resize-none rounded-2xl bg-transparent pl-[58px] pr-4 text-[15px] font-medium text-ink outline-none', multiline ? 'block min-h-[116px] pb-3 pt-8 font-normal leading-relaxed' : 'h-full pt-[22px]', suffix && 'pr-20')} />
-      <label htmlFor={id} className={cx('pointer-events-none absolute left-[58px] transition-all', filled || focus ? 'top-3 text-[11.5px] font-semibold tracking-[.02em]' : 'top-[21px] text-[15px] text-ink-5',
+      <label htmlFor={id} className={cx('pointer-events-none absolute left-[58px] right-3 truncate transition-all', filled || focus ? 'top-3 text-[11.5px] font-semibold tracking-[.02em]' : 'top-[21px] text-[15px] text-ink-5',
         err ? 'text-bad' : focus ? 'text-[color:var(--ac,#3366F0)]' : (filled || focus) && 'text-[#7A808C]')}>{label}</label>
       {suffix ? <span className="pointer-events-none absolute bottom-[11px] right-4 text-[13px] text-ink-4">{suffix}</span> : null}
       {hint && focus && !filled ? <span className="pointer-events-none absolute bottom-[11px] right-4 text-xs text-ink-5">{hint}</span> : null}
@@ -70,4 +70,38 @@ export function ChoiceField({ label, icon = 'help', value, options, onChange, cl
     <Tile icon={icon} tone="var" size={32} className="absolute left-3 top-[14px]" />
     <span className="min-w-[140px] flex-1 text-[14px] font-medium leading-snug">{label}</span>
     <Segmented value={value} options={options} onChange={onChange} label={label} size="sm" /></div>;
+}
+
+// A month (or just a year) picked from a small calendar card: never a native date box. Stores YYYY-MM or YYYY.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const monthLabel = v => { const m = /^(\d{4})(?:-(\d{2}))?$/.exec(v || ''); return m ? (m[2] ? `${MONTHS[+m[2] - 1]} ${m[1]}` : m[1]) : ''; };
+export function MonthField({ label, value = '', onChange, icon = 'calendar', disabled, disabledText = '', className = '', style }) {
+  const m = /^(\d{4})(?:-(\d{2}))?$/.exec(value || ''), [year, setYear] = useState(m ? +m[1] : new Date().getFullYear());
+  const [open, setOpen] = useState(false), ref = useRef(null);
+  useEffect(() => { if (open && m) setYear(+m[1]); }, [open]); // eslint-disable-line
+  useEffect(() => {
+    if (!open) return;
+    const away = e => { if (ref.current && !e.composedPath().includes(ref.current)) setOpen(false); };
+    const esc = e => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const pick = v => { setOpen(false); if (v !== value) onChange(v); };
+  const shown = disabled ? disabledText : monthLabel(value);
+  return <div ref={ref} className={cx('relative', className)} style={style}>
+    <button type="button" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${shown || 'not set'}`} onClick={() => setOpen(!open)}
+      className={cx('relative flex h-[62px] w-full items-center rounded-2xl border bg-white pl-[58px] pr-9 text-left shadow-field transition disabled:cursor-default', open ? 'border-[color:var(--ac,#3366F0)] shadow-ring' : 'border-line hover:border-line-hover hover:shadow-lift')}>
+      <Tile icon={icon} tone="var" size={32} className="absolute left-3 top-[14px]" />
+      <span className={cx('absolute left-[58px] transition-all', shown ? 'top-3 text-[11.5px] font-semibold tracking-[.02em]' : 'top-[21px] text-[15px] text-ink-5', open ? 'text-[color:var(--ac,#3366F0)]' : shown && 'text-[#7A808C]')}>{label}</span>
+      {shown ? <span className={cx('mt-[22px] truncate text-[15px] font-medium', disabled && 'text-ink-3')}>{shown}</span> : null}
+      {!disabled ? <Icon name="calendar" size={13} className="absolute right-3.5 top-[24px] text-ink-4" /> : null}</button>
+    {open ? <div role="dialog" aria-label={label} className="absolute left-0 top-[calc(100%+6px)] z-50 w-[264px] animate-pop rounded-2xl bg-white p-3 shadow-pop">
+      <div className="mb-2 flex items-center gap-1">
+        <button type="button" aria-label="Previous year" onClick={() => setYear(y => y - 1)} className="grid h-8 w-8 place-items-center rounded-[9px] text-ink-3 hover:bg-tint"><Icon name="chevronLeft" size={14} /></button>
+        <button type="button" onClick={() => pick(String(year))} title="Use the year only" className={cx('h-8 flex-1 rounded-[9px] text-[15px] font-semibold hover:bg-tint', value === String(year) && 'bg-[color:var(--acs,#EEF3FF)] text-[color:var(--ac,#3366F0)]')}>{year}</button>
+        <button type="button" aria-label="Next year" onClick={() => setYear(y => y + 1)} className="grid h-8 w-8 place-items-center rounded-[9px] text-ink-3 hover:bg-tint"><Icon name="chevronRight" size={14} /></button></div>
+      <div className="grid grid-cols-4 gap-1">{MONTHS.map((name, i) => { const v = `${year}-${String(i + 1).padStart(2, '0')}`, on = v === value;
+        return <button key={name} type="button" aria-pressed={on} onClick={() => pick(v)} className={cx('h-9 rounded-[9px] text-[13.5px] font-medium transition', on ? 'bg-[color:var(--ac,#3366F0)] text-white' : 'hover:bg-tint')}>{name}</button>; })}</div>
+      {value ? <button type="button" onClick={() => pick('')} className="mt-2 h-8 w-full rounded-[9px] text-[13px] font-medium text-ink-3 hover:bg-tint">Clear</button> : null}</div> : null}
+  </div>;
 }

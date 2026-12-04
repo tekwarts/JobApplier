@@ -27,7 +27,7 @@ function Drawer({ a, act, move, close }) {
   if (ended) tl.push(['x', 'gray', PL().label(a.status), a.updatedAt]);
   if (PL().followUpDue(a)) tl.push(['bell', 'orange', `No reply for ${PL().daysSince([a.appliedAt, a.followedUpAt].filter(Boolean).sort().pop())} days`, '']);
   tl.push(a.appliedAt ? ['send', 'blue', a.source === 'manual' ? 'Added by you' : 'Sent with ApplyKit', a.appliedAt] : ['doc', 'gray', 'Started, not sent yet', a.startedAt]);
-  return <aside aria-label="Application details" className="sticky top-4 grid min-w-0 animate-slide grid-cols-[minmax(0,1fr)] gap-4 overflow-hidden rounded-[20px] bg-white p-[18px] shadow-[0_0_0_1px_#ECEDF0,0_10px_30px_rgba(16,24,40,.06)]" style={{ '--ac': '#6B4CD6', '--acs': '#F2EFFF', '--ring': 'rgba(107,76,214,.14)' }}>
+  return <aside aria-label="Application details" className="grid min-w-0 animate-slide grid-cols-[minmax(0,1fr)] gap-4 overflow-hidden rounded-[20px] bg-white p-[18px] shadow-[0_0_0_1px_#ECEDF0,0_10px_30px_rgba(16,24,40,.06)]" style={{ '--ac': '#6B4CD6', '--acs': '#F2EFFF', '--ring': 'rgba(107,76,214,.14)' }}>
     <div className="flex items-start gap-3"><Logo name={a.company} size={48} /><div className="flex min-w-0 flex-1 flex-col"><b className="text-base leading-snug">{a.jobTitle || 'Application'}</b><span className="text-[13px] text-ink-3">{[a.company, a.location].filter(Boolean).join(' · ')}</span></div>
       <IconButton icon="x" label="Close details" onClick={close} /></div>
     <div className="relative flex pt-1"><span className="absolute left-[16.6%] right-[16.6%] top-[20px] h-0.5 bg-[#ECEDF0]" />
@@ -49,18 +49,17 @@ function Drawer({ a, act, move, close }) {
       <Button variant="danger" size="sm" icon="trash" onClick={() => { act.updateApp(a.id, e => { e._delete = true; }, `Deleted ${a.company || 'application'}`); close(); }}>Delete</Button></div></aside>;
 }
 
+const STAGES = [['started', 'Started', 'doc', 'gray', ['In progress']], ['applied', 'Applied', 'send', 'blue', ['Submitted']], ['interviewing', 'Interviewing', 'chat', 'violet', ['Interview']], ['offer', 'Offer', 'trophy', 'green', ['Offer']], ['closed', 'Closed', 'x', 'gray', ['Rejected', 'Withdrawn']]];
+const COLOR = { started: '#A3A7B0', applied: '#3366F0', interviewing: '#7B5CE0', offer: '#1FA971', closed: '#C3C6CE' };
+
 export function History({ S, act, route }) {
   const all = S.applications.filter(PL().isJob), c = PL().counts(all), goal = Number(S.weeklyGoal) || 10;
-  const [filter, setFilter] = useState(() => { const st = { applied: 'applied', interviewing: 'interviewing', offer: 'offer', started: 'started', closed: 'closed', withdrawn: 'closed' }; return st[route.stage] || 'all'; });
+  const [filter, setFilter] = useState(() => ({ applied: 'applied', interviewing: 'interviewing', offer: 'offer', started: 'started', closed: 'closed', withdrawn: 'closed' })[route.stage] || '');
   const [q, setQ] = useState(''), [sel, setSel] = useState(route.app || ''), [adding, setAdding] = useState(false), [draft, setDraft] = useState({ company: '', role: '', url: '' });
   useEffect(() => { if (route.app) setSel(route.app); }, [route.app]);
-  const fdef = FILTERS.find(([k]) => k === filter), query = q.trim().toLowerCase();
-  const shown = all.filter(a => (!fdef[2] || fdef[2].includes(a.status)) && (!query || [a.company, a.jobTitle, a.platform, a.location].join(' ').toLowerCase().includes(query))).sort((a, b) => String(day(b)).localeCompare(String(day(a))));
+  const query = q.trim().toLowerCase(), match = a => !query || [a.company, a.jobTitle, a.platform, a.location].join(' ').toLowerCase().includes(query);
   const selected = all.find(a => a.id === sel);
   const move = (a, status) => { if (a.status !== status) act.writeApps(apps => PL().move(apps, a.id, status), `Moved ${a.company || 'application'} to ${PL().label(status)}`); };
-  const C = 2 * Math.PI * 16, pct = Math.min(1, c.week / goal);
-  const stat = (icon, tone, value, label, f) => <button type="button" onClick={() => setFilter(f)} className="flex items-center gap-3.5 rounded-[18px] bg-white px-4 py-3.5 text-left shadow-[0_0_0_1px_#ECEDF0] transition hover:shadow-[0_0_0_1px_#D9DCE2,0_4px_14px_rgba(16,24,40,.06)]">
-    <Tile icon={icon} tone={tone} size={40} /><span className="flex flex-col"><b className="text-xl font-bold">{value}</b><span className="text-[12.5px] text-ink-3">{label}</span></span></button>;
   const add = async () => {
     const company = draft.company.trim(), jobTitle = draft.role.trim(); let url = draft.url.trim();
     if (!company || !jobTitle) return; if (url) { try { url = new URL(url).href; } catch { url = ''; } }
@@ -69,39 +68,36 @@ export function History({ S, act, route }) {
     setAdding(false); setDraft({ company: '', role: '', url: '' });
   };
   const exportCsv = () => {
-    const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`, rows = [['Company', 'Role', 'Status', 'Applied', 'Platform', 'Location', 'Link', 'Notes'], ...shown.map(a => [a.company, a.jobTitle, a.status, a.appliedAt, a.platform, a.location, a.url, a.notes])];
+    const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`, rows = [['Company', 'Role', 'Status', 'Applied', 'Platform', 'Location', 'Link', 'Notes'], ...all.map(a => [a.company, a.jobTitle, a.status, a.appliedAt, a.platform, a.location, a.url, a.notes])];
     const url = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' })), el = document.createElement('a'); el.href = url; el.download = `applykit-applications-${todayKey()}.csv`; el.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
-  return <div className="grid gap-5">
-    <PageTitle title="History" action={<Button icon="plus" onClick={() => setAdding(!adding)}>Add</Button>}><Button variant="quiet" onClick={exportCsv}>Export CSV</Button></PageTitle>
-    <div className="grid grid-cols-4 gap-3 max-lg:grid-cols-2">
-      <div className="flex items-center gap-3.5 rounded-[18px] bg-white px-4 py-3.5 shadow-[0_0_0_1px_#ECEDF0]">
-        <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="#E6ECFB" strokeWidth="5" /><circle cx="20" cy="20" r="16" fill="none" stroke={c.week >= goal ? '#1FA971' : '#3366F0'} strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 20 20)" /></svg>
-        <span className="flex flex-col"><span className="flex items-center gap-1.5"><b className="text-xl font-bold">{c.week}</b>
-          <Select variant="pill" label="Weekly goal" value={goal} align="left" options={[3, 5, 8, 10, 15, 20, 25, 30].concat([goal]).filter((v, i, x) => x.indexOf(v) === i).sort((x, y) => x - y).map(v => ({ value: v, label: `of ${v}` }))} onChange={v => chrome.storage.local.set({ weeklyGoal: v })}
-            renderValue={cur => <span className="text-[12.5px] text-ink-3">{cur?.label}</span>} /></span><span className="text-[12.5px] text-ink-3">this week</span></span></div>
-      {stat('wait', 'orange', c.applied || 0, 'Waiting', 'applied')}{stat('chat', 'violet', c.interviewing || 0, 'Interviews', 'interviewing')}{stat('trophy', 'green', c.offer || 0, 'Offers', 'offer')}</div>
+  const close = () => { setSel(''); if (location.hash.startsWith('#application/')) history.replaceState(null, '', '#history'); };
+  return <div className="grid gap-4">
+    <PageTitle title="Application history" action={<Button icon="plus" onClick={() => setAdding(!adding)}>Add</Button>}>
+      <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-3"><b className="text-ink">{c.week}</b>this week, goal
+        <Select variant="pill" label="Weekly goal" value={goal} align="right" options={[3, 5, 8, 10, 15, 20, 25, 30].concat([goal]).filter((v, i, x) => x.indexOf(v) === i).sort((x, y) => x - y).map(v => ({ value: v, label: String(v) }))} onChange={v => chrome.storage.local.set({ weeklyGoal: v })} /></span>
+      <Button variant="quiet" onClick={exportCsv}>Export CSV</Button><SearchField size="sm" value={q} onChange={setQ} placeholder="Company or role" className="w-[240px]" /></PageTitle>
     {adding ? <div className="rounded-[20px] bg-white p-4 shadow-card"><Grid cols={6}>
       <TextField label="Company" icon="building" style={span(3)} value={draft.company} onChange={v => setDraft(d => ({ ...d, company: v }))} autoFocus />
       <TextField label="Role" icon="bag" style={span(3)} value={draft.role} onChange={v => setDraft(d => ({ ...d, role: v }))} />
       <TextField label="Link (optional)" icon="link" style={span(6)} value={draft.url} hint="https://" onChange={v => setDraft(d => ({ ...d, url: v }))} /></Grid>
       <div className="mt-3 flex justify-end gap-2"><Button variant="tint" onClick={() => setAdding(false)}>Cancel</Button><Button disabled={!draft.company.trim() || !draft.role.trim()} onClick={add}>Add as applied today</Button></div></div> : null}
-    <div className="flex flex-wrap items-center gap-2">
-      {FILTERS.map(([k, l, sts]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
-        className={cx('inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] transition', filter === k ? 'bg-white font-semibold text-ink shadow-[0_0_0_1px_#D9E3FB,0_2px_6px_rgba(51,102,240,.1)]' : 'bg-[#F1F2F4] font-medium text-ink-2 hover:text-ink')}>
-        {sts ? <Dot color={TONE[sts[0]]} /> : null}{l}<span className="text-xs opacity-70">{sts ? all.filter(a => sts.includes(a.status)).length : all.length}</span></button>)}
-      <span className="flex-1" /><SearchField size="sm" value={q} onChange={setQ} placeholder="Company or role" className="w-[240px]" /></div>
+    <div role="group" aria-label="Stages" className="grid grid-cols-5 gap-2.5 max-lg:grid-cols-3">
+      {STAGES.map(([k, l, icon, tone, sts]) => { const n = all.filter(a => sts.includes(a.status)).length, on = filter === k;
+        return <button key={k} type="button" aria-pressed={on} onClick={() => setFilter(on ? '' : k)} className="flex items-center gap-3 rounded-2xl bg-white px-3.5 py-3 text-left transition hover:shadow-[0_0_0_1px_#D9DCE2,0_4px_14px_rgba(16,24,40,.06)]"
+          style={{ boxShadow: on ? `0 0 0 2px ${COLOR[k]}` : '0 0 0 1px #ECEDF0' }}><Tile icon={icon} tone={tone} size={36} /><span className="flex flex-col"><b className="text-xl font-bold">{n}</b><span className="text-[12.5px] text-ink-3">{l}</span></span></button>; })}</div>
     {!all.length ? <div className="rounded-2xl bg-white p-8 text-center text-sm text-ink-3 shadow-card">No applications yet. Each application you submit with ApplyKit appears here, with exactly what you sent.</div>
-      : <div className={cx('grid items-start gap-4', selected ? 'grid-cols-[minmax(0,1fr)_360px] max-xl:grid-cols-1' : 'grid-cols-1')}>
-        <div className="rounded-[18px] bg-white shadow-[0_0_0_1px_#ECEDF0]">{shown.length ? shown.slice(0, 300).map(a => { const isNew = a.appliedAt === todayKey(), on = sel === a.id;
-          return <div key={a.id} role="button" tabIndex={0} onClick={e => { if (!e.target.closest('[aria-haspopup]') && !e.target.closest('[role=listbox]')) setSel(on ? '' : a.id); }}
-            onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); setSel(on ? '' : a.id); } }}
-            className={cx('relative flex cursor-pointer items-center gap-3.5 border-b border-[#F1F2F4] px-4 py-3 transition last:border-b-0', on ? 'bg-[#F5F8FF]' : 'hover:bg-[#FAFBFC]')}>
-            <Logo name={a.company} /><div className="flex min-w-0 flex-1 flex-col gap-1"><div className="flex min-w-0 items-center gap-2"><b className="truncate text-[14.5px]">{a.jobTitle || a.company || 'Application'}</b>{isNew ? <Chip tone="good">New</Chip> : null}</div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] text-ink-3"><span className="inline-flex items-center gap-1"><Icon name="building" size={12} />{a.company || '—'}</span>
-                {day(a) ? <span className="inline-flex items-center gap-1"><Icon name="calendar" size={12} />{PL().relative(a.appliedAt || a.startedAt) || prettyDay(day(a))}</span> : null}
-                {a.profileName ? <span className="inline-flex items-center gap-1"><Icon name="doc" size={12} />{role({ name: a.profileName })}</span> : null}</div></div>
-            {PL().followUpDue(a) ? <Chip icon="bell" tone="warn">Follow up</Chip> : null}<StatusMenu a={a} move={move} /></div>; }) : <p className="m-0 p-8 text-center text-sm text-ink-3">Nothing here.</p>}</div>
-        {selected ? <Drawer key={selected.id} a={selected} act={act} move={move} close={() => { setSel(''); if (location.hash.startsWith('#application/')) history.replaceState(null, '', '#applications'); }} /> : null}</div>}
+      : <div className="grid grid-cols-5 items-start gap-3 max-xl:grid-cols-3 max-md:grid-cols-1">
+        {STAGES.map(([k, l, , , sts]) => { const list = all.filter(a => sts.includes(a.status) && match(a)).sort((a, b) => String(day(b)).localeCompare(String(day(a))));
+          return <section key={k} aria-label={l} className={cx('grid min-w-0 content-start gap-2 rounded-[18px] bg-[#F3F4F2] p-2.5 transition-opacity', filter && filter !== k && 'opacity-40')}>
+            <div className="flex items-center gap-2 px-1.5 pt-1 text-[13px] font-semibold"><Dot color={COLOR[k]} />{l}<span className="ml-auto text-xs font-medium text-ink-4">{list.length}</span></div>
+            {list.slice(0, 100).map(a => { const on = sel === a.id;
+              return <button key={a.id} type="button" onClick={() => setSel(on ? '' : a.id)} className={cx('grid w-full gap-2 rounded-[14px] bg-white p-3 text-left transition hover:-translate-y-px', on ? 'shadow-[0_0_0_2px_#3366F0,0_6px_16px_rgba(51,102,240,.12)]' : 'shadow-[0_0_0_1px_#ECEDF0,0_1px_2px_rgba(16,24,40,.04)] hover:shadow-[0_0_0_1px_#DADDE3,0_6px_16px_rgba(16,24,40,.07)]')}>
+                <span className="flex items-center gap-2.5"><Logo name={a.company} size={32} /><span className="flex min-w-0 flex-1 flex-col"><b className="truncate text-[13.5px]">{a.jobTitle || a.company || 'Application'}</b><span className="truncate text-xs text-ink-3">{a.company || '—'}</span></span></span>
+                <span className="flex flex-wrap gap-x-2.5 gap-y-1 text-[11.5px] text-ink-3">{day(a) ? <span className="inline-flex items-center gap-1"><Icon name="calendar" size={11} />{PL().relative(a.appliedAt || a.startedAt) || prettyDay(day(a))}</span> : null}
+                  {a.profileName ? <span className="inline-flex items-center gap-1"><Icon name="user" size={11} />{role({ name: a.profileName })}</span> : null}</span>
+                {PL().followUpDue(a) ? <Chip icon="bell" tone="warn" className="justify-self-start">Follow up</Chip> : a.appliedAt === todayKey() ? <Chip tone="good" className="justify-self-start">Added today</Chip> : null}</button>; })}
+            {!list.length ? <p className="m-0 px-2 py-4 text-center text-[12.5px] text-ink-4">Nothing here</p> : null}</section>; })}</div>}
+    {selected ? <div className="fixed bottom-4 right-4 top-4 z-40 w-[380px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[22px] shadow-pop"><Drawer key={selected.id} a={selected} act={act} move={move} close={close} /></div> : null}
   </div>;
 }

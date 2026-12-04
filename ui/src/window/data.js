@@ -36,6 +36,7 @@ const parts = path => path.startsWith('technicalExperience.') && path.endsWith('
 export const pathGet = (o, path) => parts(path).reduce((x, k) => x?.[k], o);
 function pathSet(o, path, value) { const ks = parts(path); let c = o; for (const k of ks.slice(0, -1)) c = c[k] = c[k] && typeof c[k] === 'object' ? c[k] : {}; if (value === undefined) delete c[ks.at(-1)]; else c[ks.at(-1)] = value; }
 
+const LEGACY = { 'availability.noticePeriod': 'noticePeriod', 'compensation.expectedRange': 'expectedSalary', 'employment.professionalYears': 'yearsOfExperience', 'employment.willingToRelocate': 'willingToRelocate' };
 // Every action takes the toast so its Undo can restore exactly what was there.
 export const actions = toast => ({
   async saveShared(changes, label) {
@@ -43,7 +44,12 @@ export const actions = toast => ({
     const global = clone(before.applicationPreferences || POL().defaults()), profiles = clone(before.profiles || []);
     for (const [path, value] of Object.entries(changes)) {
       pathSet(global, path, value);
-      for (const p of profiles) if (p.applicationPreferences && pathGet(p.applicationPreferences, path) !== undefined) pathSet(p.applicationPreferences, path, undefined);
+      for (const p of profiles) {
+        if (p.applicationPreferences && pathGet(p.applicationPreferences, path) !== undefined) pathSet(p.applicationPreferences, path, undefined);
+        // Older profiles keep a few of these facts as their own fields, which would win over the common answer.
+        const legacy = LEGACY[path] || (/^countries\.(.+)\.(workAuthorized|requiresSponsorship)$/.exec(path)?.[1] === p.country ? /\.(\w+)$/.exec(path)[1] : '');
+        if (legacy && legacy in p) delete p[legacy];
+      }
     }
     global.finalSubmission = 'manual';
     await put({ applicationPreferences: global, profiles });
@@ -72,6 +78,26 @@ export const actions = toast => ({
     }
     me.updatedAt = Date.now();
     await put({ profiles }); toast(message + (spread.size ? ` in ${spread.size + 1} résumés` : ''), () => put({ profiles: before }));
+  },
+  // Change any profiles with a function; returns what was there before so a caller can offer Undo.
+  async writeProfiles(change, message) {
+    const { profiles = [] } = await get('profiles'), before = clone(profiles), next = clone(profiles);
+    change(next); await put({ profiles: next }); if (message) toast(message, () => put({ profiles: before }));
+    return before;
+  },
+  // Answers: a common answer is used on every application; a learned one came from an application you answered.
+  async addCommon(question, answer) {
+    const before = await get('applicationPreferences'), g = clone(before.applicationPreferences || {});
+    g.answers = [...(g.answers || []).filter(r => r.question !== question), { question, answer, common: true, savedAt: new Date().toISOString() }];
+    await put({ applicationPreferences: g }); toast('Question added', () => put({ applicationPreferences: before.applicationPreferences }));
+  },
+  async makeCommon(a) {
+    const before = await get(['applicationPreferences', 'profiles']), g = clone(before.applicationPreferences || {}), profiles = clone(before.profiles || []);
+    const same = r => r.question === a.question && (r.country || '') === (a.country || '') && r.answer === a.answer;
+    if (a.owner === 'global') g.answers = (g.answers || []).map(r => same(r) ? { ...r, common: true } : r);
+    else { const p = profiles.find(x => x.id === a.owner); if (p?.applicationPreferences) p.applicationPreferences.answers = (p.applicationPreferences.answers || []).filter(r => !same(r));
+      g.answers = [...(g.answers || []).filter(r => r.question !== a.question), { question: a.question, answer: a.answer, ...(a.country ? { country: a.country } : {}), common: true, learnedFrom: a.learnedFrom || '', savedAt: new Date().toISOString() }]; }
+    await put({ applicationPreferences: g, profiles }); toast('Moved to Common Q&A. Used on every application now.', () => put({ applicationPreferences: before.applicationPreferences, profiles: before.profiles }));
   },
   async setDefault(p) { const { selectedProfile: before } = await get('selectedProfile'); await put({ selectedProfile: p.id }); toast(`${role(p)} is now the default`, () => put({ selectedProfile: before })); },
   async moveProfile(id, d) {

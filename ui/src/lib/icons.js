@@ -28,6 +28,8 @@ export const ICONS = {
   check: ['M3.5 8.5l3 3L12.5 5'],
   chevron: ['M4 6l4 4 4-4'],
   chevronRight: ['M6 4l4 4-4 4'],
+  chevronUp: ['M4 10l4-4 4 4'],
+  download: ['M8 3v7.5M5 7.5l3 3 3-3', 'M2.5 10v3.5h11V10'],
   chevronLeft: ['M10 4L6 8l4 4'],
   plus: ['M8 3v10M3 8h10'],
   upload: ['M8 10.5V3M5 6l3-3 3 3', 'M2.5 10v3.5h11V10'],
