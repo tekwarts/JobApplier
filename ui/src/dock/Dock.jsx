@@ -58,10 +58,16 @@ function QuestionSheet({ ctl }) {
   const [text, setText] = useState(''), [remember, setRemember] = useState(true), [ticked, setTicked] = useState([]);
   useEffect(() => { setTicked((item?.choices || []).map((c, i) => c.on ? i : -1).filter(i => i >= 0)); }, [item?.id, item?.choices?.length]); // eslint-disable-line
   useEffect(() => { setText(store.drafts.get(item?.id) ?? item?.value ?? ''); setRemember(store.drafts.has(item?.id + ':r') ? store.drafts.get(item?.id + ':r') : item?.remember?.on !== false); }, [item?.id]); // eslint-disable-line
+  const advance = useRef(0), [moving, setMoving] = useState(false);
+  useEffect(() => () => clearTimeout(advance.current), [item?.id]);
+  useEffect(() => setMoving(false), [item?.id]);
   if (!item) return null;
   // Answered questions come first, so "Question 2 of 4" counts what's done and the progress pills fill from the left.
   const all = [...ctl.allItems()].sort((a, b) => Number(store.done.has(b.id)) - Number(store.done.has(a.id))), needs = all.filter(i => i.level === 'needs'), qi = needs.indexOf(item), left = ctl.unresolved().length;
   const use = () => { const v = text.trim(); if (!v) return; handlers.answer?.(item, v, remember && Boolean(item.remember)); ctl.resolveItem(item); };
+  // "Check all that apply": each tick applies at once; after a short pause with something ticked, move on by itself
+  // (another tick restarts the wait), so the user never has to reach for a button.
+  const tickAndWait = next => { clearTimeout(advance.current); setMoving(next.length > 0); if (next.length) advance.current = setTimeout(() => ctl.resolveItem(item), 1500); };
   const choose = which => { handlers.choose?.(item, which, remember && Boolean(item.remember)); ctl.resolveItem(item); };
   // Answering on the page: fold the dock so the page (and the field) is in view.
   const onPage = () => { handlers.jump?.(item); store.ui$({ qOpen: false, qCur: item.id }); };
@@ -81,9 +87,9 @@ function QuestionSheet({ ctl }) {
     </> : <>
       {item.provenance ? <p className="-mt-1 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance}</p> : null}
       {item.choices?.length && item.multi ? <>
-          <p className="-mt-1 m-0 text-[12.5px] text-ink-3">Tick all that apply.</p>
+          <p role="status" className="-mt-1 m-0 text-[12.5px] text-ink-3">{moving ? 'Moving to the next question… tick more to stay.' : 'Tick all that apply.'}</p>
           <div role="group" aria-label={item.question} className="flex max-h-[220px] flex-wrap gap-2 overflow-auto">{item.choices.map((c, i) => { const on = ticked.includes(i);
-            return <Choice key={i} on={on} aria-pressed={on} title={c.label} onClick={() => { const next = on ? ticked.filter(x => x !== i) : [...ticked, i]; setTicked(next); handlers.choose?.(item, next, remember && Boolean(item.remember)); }}>
+            return <Choice key={i} on={on} aria-pressed={on} title={c.label} onClick={() => { const next = on ? ticked.filter(x => x !== i) : [...ticked, i]; setTicked(next); handlers.choose?.(item, next, remember && Boolean(item.remember)); tickAndWait(next); }}>
               <span className="inline-flex items-center gap-1.5">{on ? <Icon name="check" size={12} strokeWidth={2.4} /> : null}{c.label}</span></Choice>; })}</div></>
         : item.choices?.length > 10 ? <div className="relative">
           <select aria-label={item.question} defaultValue="" onChange={e => { if (e.target.value !== '') choose(Number(e.target.value)); }}
@@ -107,7 +113,7 @@ function QuestionSheet({ ctl }) {
     <div className="flex items-center gap-2 pt-0.5">
       {item.remember && item.level !== 'check' ? <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-2"><Switch checked={remember} label={item.remember.label} onChange={v => { setRemember(v); store.drafts.set(item.id + ':r', v); }} />{item.remember.label}</label> : null}
       <span className="flex-1" />
-      {item.multi && ticked.length ? <Button size="sm" onClick={() => ctl.resolveItem(item)}>Next</Button>
+      {item.multi && ticked.length ? <Button size="sm" onClick={() => { clearTimeout(advance.current); ctl.resolveItem(item); }}>Next</Button>
         : left > 1 ? <Button variant="tint" size="sm" onClick={() => ctl.go(ctl.nextAfter(item.id))}>Skip</Button> : null}</div></>;
 }
 function Choice({ on, children, ...rest }) {
