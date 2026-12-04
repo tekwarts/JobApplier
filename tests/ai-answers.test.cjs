@@ -53,3 +53,41 @@ test('CVs and questions can use different providers', async () => {
   urls.length = 0; await AI.extract({ ...settings, keys: { nvidia: 'nv' } }, 'cv text');
   assert.ok(urls[0].includes('nvidia'), 'no ChatGPT key: CVs fall back to the answering provider');
 });
+
+test('ChatGPT answers with the resume text and trimmed job: low effort, prose not duplicated, cache-friendly order', async () => {
+  let sent;
+  globalThis.fetch = async (url, init) => { sent = { url, body: JSON.parse(init.body) };
+    return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"answers":[{"id":"a","answer":"I scaled Kafka pipelines at Acme."}]}' } }] }) }; };
+  const profile = { firstName: 'Alex', summary: 'LONG SUMMARY PROSE', workHistory: [{ title: 'Engineer', company: 'Acme', startDate: '2020-01', current: true, description: '• BULLET PROSE' }] };
+  const resumeText = 'Alex Doe\n\nPage 1 of 2\nEngineer, Acme   2020 – Present\n• Scaled Kafka pipelines to 2M events/s\nPage 2 of 2\n';
+  const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile, resumeText, job: { jobTitle: 'Data Engineer', description: 'Build streaming systems.' },
+    questions: [{ id: 'a', question: 'Why are you a fit?', kind: 'essay' }] });
+  const { body } = sent, prompt = body.messages[1].content;
+  assert.equal(body.model, 'chatgpt-6-luna'); assert.equal(body.reasoning_effort, 'low');
+  assert.ok(/<resume>\nAlex Doe\nEngineer, Acme 2020 – Present\n• Scaled Kafka/.test(prompt), 'resume trimmed: whitespace and page markers gone');
+  assert.ok(!/LONG SUMMARY PROSE|BULLET PROSE/.test(prompt) && /"company":"Acme"/.test(prompt), 'profile keeps facts, drops prose the resume repeats');
+  assert.ok(prompt.indexOf('<profile>') < prompt.indexOf('<resume>') && prompt.indexOf('<resume>') < prompt.indexOf('<job>') && prompt.indexOf('<job>') < prompt.indexOf('<questions>'));
+  assert.deepEqual(r.answers, [{ id: 'a', answer: 'I scaled Kafka pipelines at Acme.' }]);
+});
+test('without a resume the full profile is still sent', async () => {
+  let prompt;
+  globalThis.fetch = async (url, init) => { prompt = JSON.parse(init.body).messages[1].content; return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"answers":[]}' } }] }) }; };
+  await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: { summary: 'LONG SUMMARY PROSE' }, questions: [{ id: 'a', question: 'q', kind: 'text' }] });
+  assert.ok(/LONG SUMMARY PROSE/.test(prompt) && !/<resume>/.test(prompt));
+});
+test('job text for the AI drops legal boilerplate and repeats but keeps the pay range', () => {
+  const { trimJobText } = require('../extension/page-context.js');
+  const out = trimJobText('<h2>About the role</h2><p>Build streaming systems.</p><ul><li>5+ years of Python</li><li>5+ years of Python</li></ul>'
+    + '<p>Acme is an equal opportunity employer and considers applicants without regard to race.</p><p>Pay transparency: the base salary range is $140,000 – $180,000.</p><p>Read our privacy policy.</p>');
+  assert.ok(/Build streaming systems/.test(out) && /\$140,000/.test(out));
+  assert.equal(out.match(/5\+ years of Python/g).length, 1);
+  assert.ok(!/equal opportunity|privacy policy/i.test(out));
+  assert.ok(trimJobText('x '.repeat(5000), 500).length <= 501);
+});
+test('an over-long posting keeps its requirements and pay over the company blurb and perks', () => {
+  const { trimJobText } = require('../extension/page-context.js');
+  const filler = n => Array.from({ length: n }, (_, i) => `We are a fast growing company with a great mission number ${i}.`).join('\n');
+  const out = trimJobText(`Senior Engineer\nAbout us\n${filler(40)}\nBenefits\n${filler(20).replace(/company/g, 'perk')}\nRequirements\n• 5+ years of Python\n• Kafka in production\nCompensation\nBase salary $150,000 - $190,000`, 1200);
+  assert.ok(/5\+ years of Python/.test(out) && /Kafka in production/.test(out) && /\$150,000/.test(out));
+  assert.ok(out.length <= 1200 && out.indexOf('Requirements') < out.indexOf('Compensation'));
+});

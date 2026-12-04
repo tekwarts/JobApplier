@@ -50,5 +50,54 @@
     }catch{}
     return {company,country:country.length===1?country[0]:null,jobTitle,jobDescription,discoverySource,url:location.href};
   }
-  globalThis.ApplyKitPageContext={fromDocument};if(typeof module!=='undefined')module.exports={fromDocument};
+  // ── The job posting, trimmed for the AI: only what helps answer questions (role, duties, requirements, pay, location). ──
+  // Legal boilerplate (EEO, accommodation, privacy, cookies), page chrome and repeats are dropped; ~3,500 characters max.
+  const BOILERPLATE=/\b(?:equal (?:employment )?opportunit|without regard to|regardless of (?:race|age|gender)|affirmative action|reasonable accommodation|accommodations? (?:is|are) available|protected (?:veteran|characteristic|class)|e-?verify|know your rights|privacy (?:policy|notice|statement)|cookie|candidate data|personal (?:data|information) (?:will|we)|recruitment fraud|scam|unsolicited (?:resumes|agency)|agency (?:resumes|submissions)|all rights reserved|follow us|share this job|apply (?:now|for this job)|back to (?:jobs|search)|similar jobs|sign in|create (?:an )?account)\b/i;
+  // Over budget, sections are kept by what they tell the model: requirements, duties and pay first, company blurbs and
+  // perks last. Kept sections stay in page order.
+  const HEADING=/^[^.!?]{2,70}:?$/,KEY=/requirement|qualifications?|what (?:you(?:'|’)?ll|you will|we(?:'|’)?re looking|you bring|you need)|who you are|responsibilit|you will|must.have|nice.to.have|bonus|preferred|skills|experience|the role|the job|position|salary|compensation|pay\b|location|remote|hybrid|visa|sponsor|travel/i,
+    LOW=/about (?:us|the company|the team)|who we are|our (?:mission|story|values|culture)|benefits|perks|why (?:join|work)|life at|what we offer|we offer/i;
+  function trimJobText(raw,max=3500){
+    const text=String(raw||'').replace(/<(?:br|\/p|\/li|\/h\d|\/div)\s*\/?>/gi,'\n').replace(/<li[^>]*>/gi,'\n• ').replace(/<[^>]+>/g,' ')
+      .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'");
+    const seen=new Set(),sections=[{head:'',lines:[],rank:1}];
+    for(let line of text.split(/\n+/)){
+      line=line.replace(/[ \t ]+/g,' ').trim();
+      if(line.length<3||seen.has(line.toLowerCase()))continue;seen.add(line.toLowerCase());
+      // Pay ranges stay even inside a pay-transparency paragraph: salary questions need them.
+      const pay=/[$€£]\s?\d|\b\d{2,3},?\d{3}\b.*\b(?:salary|base|pay|compensation)\b/i.test(line);
+      if(BOILERPLATE.test(line)&&!pay)continue;
+      if(!pay&&HEADING.test(line)&&!/^•/.test(line)&&line.split(' ').length<=9)sections.push({head:line,lines:[line],rank:KEY.test(line)?2:LOW.test(line)?0:1});
+      else{const s=sections[sections.length-1];s.lines.push(line);if(pay)s.rank=2;}
+    }
+    const size=list=>list.reduce((n,l)=>n+l.length+1,0);
+    if(size(sections.flatMap(s=>s.lines))<=max)return sections.flatMap(s=>s.lines).join('\n');
+    let left=max;
+    for(const s of [...sections].sort((a,b)=>b.rank-a.rank)){
+      const keep=[];for(const l of s.lines){if(l.length+1>left){if(left>200)keep.push(l.slice(0,left-2)+'…');left=0;break;}keep.push(l);left-=l.length+1;}
+      s.keep=keep;if(!left)break;
+    }
+    // A heading whose body did not fit is dropped; a heading-only line (often the job title) stays.
+    return sections.flatMap(s=>s.keep?.length&&(s.keep.length>1||s.lines.length===1)?s.keep:[]).join('\n');
+  }
+  // Posting data first, then the page's description region. Application steps without the posting reuse the one seen
+  // earlier for this job in this tab.
+  function jobText(document,location){
+    const key='applykit:jobtext:'+location.hostname+(location.pathname.split('/apply')[0]);
+    let raw='';
+    for(const script of document.querySelectorAll('script[type="application/ld+json"]')){
+      if((script.textContent||'').length>500000)continue;
+      try{const data=JSON.parse(script.textContent),nodes=Array.isArray(data)?data:[data,...(data['@graph']||[])];const posting=nodes.find(node=>[node['@type']].flat().includes('JobPosting'));
+        if(posting?.description){raw=[posting.title,posting.description,posting.qualifications,posting.responsibilities,posting.baseSalary?.value?`Salary: ${JSON.stringify(posting.baseSalary.value)} ${posting.baseSalary.currency||''}`:''].filter(v=>typeof v==='string'&&v).join('\n');break;}}catch{}
+    }
+    if(!raw){
+      const node=document.querySelector('[data-automation-id="jobPostingDescription"],#job-description,.job-description,.job__description,.posting-page .section-wrapper,[data-qa="job-description"],.jobdescription,.job-details,[class*="jobDescription"],[class*="job-description"],[class*="JobDescription"]')
+        ||[...document.querySelectorAll('[class*="description"],article,main')].find(el=>!el.closest('form')&&!el.querySelector('form')&&(el.innerText||'').length>400);
+      raw=node?.innerText||'';
+    }
+    let text=trimJobText(raw);
+    try{const store=globalThis.sessionStorage;if(store){if(text.length>300)store.setItem(key,text);else text=store.getItem(key)||text;}}catch{}
+    return text;
+  }
+  globalThis.ApplyKitPageContext={fromDocument,jobText,trimJobText};if(typeof module!=='undefined')module.exports={fromDocument,jobText,trimJobText};
 })();

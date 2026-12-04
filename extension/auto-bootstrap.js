@@ -258,7 +258,7 @@
       const id='c:'+key;if(seen.has(id)||confirmed.has(id))continue;
       const el=ai.el;if(!el?.isConnected||!E.visible(el)||state.manual.has(el)||state.manualKeys.has(key))continue;
       seen.add(id);
-      items.push({id,el,level:'check',question:ai.question,value:ai.value.length>40?ai.value.slice(0,38)+'…':ai.value,provenance:`Answered by ${ai.by} from your profile`});
+      items.push({id,el,level:'check',question:ai.question,value:ai.value.length>40?ai.value.slice(0,38)+'…':ai.value,provenance:`Written by ${ai.by} from your profile, résumé and the job`,ai:ai.by});
     }
     return items;
   }
@@ -284,8 +284,8 @@
     if(!quiet)c.set({kind:'filling',text:`Answering ${list.length} question${list.length===1?'':'s'} with AI…`,done:0,total:0});
     let reply;
     try{
-      const page=document.querySelector('[data-automation-id="jobPostingDescription"],.job-description,[class*="description"],main')?.innerText||'';
-      reply=await send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:page.slice(0,4000)},questions:list.map(x=>x.q)});
+      const jobText=ApplyKitPageContext.jobText(document,location);
+      reply=await send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:jobText},questions:list.map(x=>x.q)});
     }catch(error){console.warn('ApplyKit AI answers:',error.message);if(!quiet&&!/^(?:review|ready)$/.test(capsule().state.kind))c.set({kind:'filling',text:'Filling…',done:0,total:0});return false;}
     if(gen!==generation||state.cancelled||!reply?.answers?.length)return false;
     const by=({nvidia:'NVIDIA',openai:'ChatGPT',gemini:'Gemini',claude:'Claude',groq:'Groq'})[reply.provider]||'AI';
@@ -378,7 +378,7 @@
     if(salary)rows.push(['Salary',salary.value]);
     if(priv)rows.push(['Private',`${priv} × Prefer not to say`]);
     // Every field and the answer that goes with it, as the employer will see it.
-    const fields=items.map(i=>({label:i.label.slice(0,160),value:String(i.value||'').slice(0,300)})).filter(f=>f.label&&f.value).slice(0,150);
+    const fields=items.map(i=>({label:i.label.slice(0,160),value:String(i.value||'').slice(0,300),...(i.ai?{ai:i.ai}:{})})).filter(f=>f.label&&f.value).slice(0,150);
     return {company,rows:rows.filter(([,v])=>v),fields,warn:pastNote};
   }
   // Toolbar badge: how many things need you on this tab, or a check when ready.
@@ -720,18 +720,24 @@
     'location-preference':'From your location','screening-willingness':'From your preferences','demographic-preference':'Private by default','mandatory-non-disclosure':'Private by default','consent-preference':'Auto-consent is on',
     'level-salary-default':'Default salary for this level','confirmed-employment-history':'From your work history','confirmed-complete-history':'From your work history','confirmed-or-observed-source':'From your preferences',
     'technology-experience-preference':'From your skills','profile-evidence':'From your resume','completed-education':'From your education','confirmed-experience-duration':'From your experience','confirmed-history-union':'From your work history','company-preference':'From your company notes'};
+  // Which AI wrote this field's answer ('' when none). A radio group counts as answered by AI through any of its buttons.
+  function aiBy(el){
+    for(const a of aiFilled.values())if(a.el===el||(el.type==='radio'&&a.el?.type==='radio'&&el.name&&a.el.name===el.name&&a.el.form===el.form))return a.by;
+    return '';
+  }
   function answeredItems(){
     const byId=new Map();for(const r of allResolutions())if(r.fillResult==='populated'||r.resolvedAnswer!=null)byId.set(r.fieldIdentity,r);
     return fieldItems().filter(i=>i.status==='filled'||i.status==='yours').map(i=>{const r=byId.get(E.identity(i.el));
       const source=i.status==='yours'?'Typed by you':r?(SOURCES[r.source]||'From your preferences'):i.el.type==='file'||/resume/i.test(i.label)?'Your resume':'From your profile';
-      return {el:i.el,label:String(i.label).replace(/^[\s*✱]+|[\s*✱]+$/g,''),value:i.value,source,rememberable:Boolean(r&&r.source!=='confirmed-question-answer'&&!/Private|Auto-consent/.test(source))||i.status==='yours',question:r?.originalQuestion||E.questionFor(i.el)};});
+      const ai=i.status==='yours'?'':aiBy(i.el);
+      return {el:i.el,label:String(i.label).replace(/^[\s*✱]+|[\s*✱]+$/g,''),value:i.value,source:ai?`Written by ${ai}`:source,ai,rememberable:Boolean(r&&r.source!=='confirmed-question-answer'&&!/Private|Auto-consent/.test(source))||i.status==='yours',question:r?.originalQuestion||E.questionFor(i.el)};});
   }
   function statusReport(){
     if(!selection&&!lastReport&&!offerNext&&!paused)return null;
     const who=selection?.profile||offerNext?.profile;
     const prim=ui?.state.kind==='ready'?ui.state.primary:null;
     return {kind:ui?.state.kind||'',paused,trust:{key:trustKey(),platform:platformName(),auto:Boolean(policy?.auto)},step:stepInfo(),primary:prim,summary:prim?.final?ui.state.summary:null,
-      items:ui?.state.kind==='review'?reviewModel().filter(i=>!ui.isResolved(i.id)).map(({id,question,level,value,provenance})=>({id,label:question,level,value:value||'',provenance:provenance||''})):[],
+      items:ui?.state.kind==='review'?reviewModel().filter(i=>!ui.isResolved(i.id)).map(({id,question,level,value,provenance,ai})=>({id,label:question,level,value:value||'',provenance:provenance||'',ai:ai||''})):[],
       phase:friendly(lastPhase||''),ready:/^READY_FOR_REVIEW/.test(lastPhase||''),enabled,
       company:context?.company||'',jobTitle:context?.jobTitle||'',country:context?.country||'',platform:lastReport?.platform||ApplyKitAdapters.detect(location.hostname,document,location),
       profile:who?{id:who.id,name:who.name}:null,choice,resume:selection?.resume?.name||'',upload:upload?.status||'',

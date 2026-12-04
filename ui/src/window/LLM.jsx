@@ -76,7 +76,7 @@ export function LLM({ S, toast }) {
     <Card tone="gray" icon="lock" title="Privacy">
       <ul className="m-0 grid gap-1.5 pl-5 text-[13.5px] text-ink-2">
         <li>Your CV PDF is turned into text on this computer; only that text goes, straight from this browser, to the provider you choose. No ApplyKit server is involved.</li>
-        <li>To answer questions, the provider sees the questions, the job and the profile you apply with. Demographic, consent and signature questions are never sent.</li>
+        <li>To answer questions, the provider sees the questions, a trimmed copy of the job posting, and the profile and résumé text you apply with. Demographic, consent and signature questions are never sent.</li>
         <li>Your API keys stay in this browser and are not encrypted. Each provider bills your own account.</li>
         <li>What comes back is checked before it reaches your profile, and you review it before applying.</li></ul></Card>
   </div>;

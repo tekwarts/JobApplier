@@ -5,6 +5,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Avatar, Button, Chip, Flag, Icon, IconButton, Switch, Tile, Kbd } from '../components/index.js';
 import { cx } from '../lib/cx.js';
 
+// Marks an answer the user's AI wrote, beside its question, wherever answers are reviewed.
+function AiMark({ by, size = 14 }) {
+  const say = `Written by ${by || 'AI'}. Check it before you submit.`;
+  return <span role="img" aria-label={say} title={say} className="inline-flex flex-none items-center gap-0.5 rounded-full bg-[#EEF2FF] px-1.5 py-[1px] align-[1px] text-[10.5px] font-semibold tracking-[.02em] text-[#4F46E5]">
+    <svg viewBox="0 0 16 16" width={size - 3} height={size - 3} aria-hidden="true" fill="currentColor"><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>AI</span>;
+}
+
 const isText = el => el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' && /^(text|email|tel|url|number|search|)$/i.test(el.type || '')) && !el.closest?.('[role="combobox"]') && !el.getAttribute('role');
 const stepOf = st => st.step && st.step.total > 1 ? `Step ${st.step.index + 1} of ${st.step.total}${st.step.name ? ' · ' + st.step.name : ''}` : '';
 
@@ -79,7 +86,7 @@ function QuestionSheet({ ctl }) {
       <span className="flex-1" />
       {item.el ? <IconButton icon="target" label="Find this field on the page" onClick={() => handlers.jump?.(item, true)} /> : null}
       <IconButton icon="chevron" label="Hide questions" onClick={() => store.ui$({ qOpen: false })} /></div>
-    <div className="break-words text-[16.5px] font-semibold leading-snug tracking-[-.01em]" title={item.question}>{item.question}</div>
+    <div className="break-words text-[16.5px] font-semibold leading-snug tracking-[-.01em]" title={item.question}>{item.question}{item.ai ? <> <AiMark by={item.ai} /></> : null}</div>
     {item.level === 'check' ? <>
       <p className="-mt-1 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance || 'A best guess from your profile.'}</p>
       <div className="flex items-baseline justify-between gap-3 rounded-xl bg-warn-wash px-3 py-2.5"><span className="text-[13px] text-[#6A3A0A]">We filled</span><b className="truncate text-base font-bold" title={item.value}>{item.value}</b></div>
@@ -125,7 +132,7 @@ function ReviewSheet({ st, ctl }) {
     <div className="flex flex-wrap items-center gap-2.5"><h2 className="m-0 min-w-0 flex-1 text-[15px] font-semibold">What {m.company || 'the employer'} will receive</h2><ProfileChip ctl={ctl} enabled /></div>
     {fields.length ? <dl aria-label="Fields and answers" tabIndex={0} className="m-0 max-h-[min(300px,40vh)] overflow-auto overscroll-contain rounded-xl bg-[#FAFBFC] shadow-[0_0_0_1px_#EEF0F3]">
       {fields.map((f, i) => <div key={i} className="flex gap-3 border-b border-line-2 px-3 py-2 text-[13px] last:border-b-0">
-        <dt className="w-[45%] min-w-0 flex-none text-ink-3" title={f.label}><span className="line-clamp-2">{f.label}</span></dt>
+        <dt className="w-[45%] min-w-0 flex-none text-ink-3" title={f.label}><span className="line-clamp-2">{f.ai ? <><AiMark by={f.ai} /> </> : null}{f.label}</span></dt>
         <dd className="m-0 min-w-0 flex-1 font-medium" title={f.value}><span className="line-clamp-3 break-words">{f.value}</span></dd></div>)}</dl>
       : <p className="m-0 text-[13px] text-ink-3">No answers yet.</p>}
     {m.warn ? <p className="m-0 text-xs font-medium text-warn">{m.warn}</p> : null}
