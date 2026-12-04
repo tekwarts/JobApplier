@@ -57,6 +57,26 @@
         "profile switch on the ready sheet"
       ],
       "added": "2026-12-04"
+    },
+    {
+      "platform": "Ashby",
+      "company": "Altis Labs",
+      "url": "https://jobs.ashbyhq.com/Altis%20Labs/d1d18c4d-8cc1-475a-a778-a3231064f889/application",
+      "covers": [
+        "education history fields"
+      ],
+      "added": "2026-12-04"
+    },
+    {
+      "platform": "Workday",
+      "company": "CIBC",
+      "url": "https://cibc.wd3.myworkdayjobs.com/en-US/search/job/Toronto-ON/Machine-Learning-Engineer_2624850",
+      "covers": [
+        "consent checkboxes 'I have read the above statement' / 'I confirm … true'",
+        "Review step Submit button in the dock",
+        "Canadian voluntary disclosures"
+      ],
+      "added": "2026-12-04"
     }
   ]
 }

@@ -54,14 +54,45 @@
     }
     return wrapper || null;
   }
+  // Ashby's education/work widgets put one <label for="…-school"> before each control's container, but the control has
+  // no such id. Use the single label of the control's own small container (never a wider section's title). Split date
+  // dropdowns ("Month…", "Year…") get Month / Year added so each half is told apart.
+  // An option's own name. Rich menus put extra facts in separate blocks (Ashby schools: "Shanghai University" ·
+  // "China" · "shu.edu.cn"); the first leaf text is the name, so "Shanghai University" is matched exactly and never
+  // confused with "Shanghai University of Sport".
+  function optionName(o) {
+    const label = o.getAttribute?.('data-automation-label'); if (label) return label;
+    const leaves = [...(o.querySelectorAll?.('span, div') || [])].filter(n => !n.children.length && text(n));
+    return leaves.length >= 2 ? text(leaves[0]) : text(o);
+  }
+  const normalizeLoose = t => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  function orphanLabel(el) {
+    let node = el;
+    for (let i = 0; i < 3 && node?.parentElement; i++) {
+      const box = node.parentElement;
+      const labels = [...box.querySelectorAll(':scope > label, :scope > div > label')].filter(l => { if (l.contains(el)) return false; if (!l.htmlFor) return true; const target = l.ownerDocument?.getElementById(l.htmlFor);
+        // No such id, or the id names a wrapper <div> around this control (Ashby's split Start Date) rather than a control.
+        return !target || !target.matches?.('input, select, textarea, button') && target.contains(el); });
+      const fields = box.querySelectorAll('input:not([type=hidden]), select, textarea, [role="combobox"]');
+      if (labels.length === 1 && [...fields].every(f => f.tagName === el.tagName || f === el) && fields.length <= 2) {
+        let t = text(labels[0]);
+        if (el.tagName === 'SELECT') { const first = String(el.options?.[0]?.text || ''); if (/^month/i.test(first)) t += ' Month'; else if (/^year/i.test(first)) t += ' Year'; }
+        return t;
+      }
+      if (labels.length > 1 || fields.length > 2) return '';
+      node = box;
+    }
+    return '';
+  }
   function label(el) {
     const explicit = [...(el.labels || [])].map(text).filter(Boolean).join(' ');
     const labelled = (el.getAttribute?.('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(id => text(byId(el, id))).join(' ');
     const wrapper = el.closest?.(wrapperSelector);
     // A placeholder-like aria-label ("Select", "Search", "textbox" on Rippling) names the control, not the question.
     const aria = realAria(el);
-    const own = ['radio','checkbox'].includes(el.type) ? '' : explicit || labelled || aria || directLabel(wrapper);
-    let result = explicit || labelled || aria || directLabel(wrapper) || (!own && !['radio','checkbox'].includes(el.type) ? captionAbove(el) : '') || el.placeholder || el.name || el.id || el.getAttribute?.('data-automation-id') || '';
+    const own = ['radio','checkbox'].includes(el.type) ? '' : explicit || labelled || aria || orphanLabel(el) || directLabel(wrapper);
+    const orphan = explicit || labelled || aria ? '' : orphanLabel(el);
+    let result = explicit || labelled || aria || orphan || directLabel(wrapper) || (!own && !['radio','checkbox'].includes(el.type) ? captionAbove(el) : '') || el.placeholder || el.name || el.id || el.getAttribute?.('data-automation-id') || '';
     if (/^(month|year|mm|yyyy)$/i.test(result)) {
       let parent = el.parentElement;
       for (let i = 0; parent && i < 5; i++, parent = parent.parentElement) {
@@ -273,7 +304,7 @@
       const searches = all('.select2-drop-active input.select2-input').filter(visible);
       if (searches.length === 1 && !state.cancelled) { nativeSet(searches[0], value); searches[0].dispatchEvent(new KeyboardEvent('keyup', { key: String(value).at(-1) || '', bubbles: true })); }
     }
-    const candidate = o => o.getAttribute?.('aria-disabled') !== 'true' && A.matches(o.getAttribute?.('data-automation-label') || text(o), value, key, profile);
+    const candidate = o => o.getAttribute?.('aria-disabled') !== 'true' && A.matches(optionName(o), value, key, profile);
     const pick = found => found.find(o => o.getAttribute?.('data-automation-id') === 'promptOption') || found[0];
     // Short Workday prompts list every option on open; pick directly instead of searching (searches miss paraphrases).
     const listed = workdayPrompt(el) ? await until(() => pick(optionsFor(el, previous).filter(candidate)), 900) : null;
@@ -298,7 +329,7 @@
         option = await until(() => state.cancelled ? null : pick(optionsFor(el, previous).filter(candidate)), workdayPrompt(el) ? 2000 : 900);
         // Type-to-filter lists never show everything; a close option among this search's results ("California (CA)") counts.
         if (!option && key === 'answer' && globalThis.ApplyKitQuestions?.optionFallback) {
-          const shown = optionsFor(el, previous).filter(o => o.getAttribute?.('aria-disabled') !== 'true'), name = o => o.getAttribute?.('data-automation-label') || text(o);
+          const shown = optionsFor(el, previous).filter(o => o.getAttribute?.('aria-disabled') !== 'true'), name = o => optionName(o);
           const best = ApplyKitQuestions.optionFallback(shown.map(name), value); if (best) option = shown.find(o => name(o) === best);
         }
         if (option || state.cancelled) break;
@@ -308,7 +339,7 @@
     // No option names the answer: take the closest category ("LinkedIn" → "Social Network"), from the full list.
     if (!option && key === 'answer' && globalThis.ApplyKitQuestions?.optionFallback) {
       if (el.tagName === 'INPUT' && !el.readOnly) { nativeSet(el, ''); await wait(500); }
-      const listed = optionsFor(el, previous).filter(o => o.getAttribute?.('aria-disabled') !== 'true'), name = o => o.getAttribute?.('data-automation-label') || text(o);
+      const listed = optionsFor(el, previous).filter(o => o.getAttribute?.('aria-disabled') !== 'true'), name = o => optionName(o);
       const best = ApplyKitQuestions.optionFallback(listed.map(name), value);
       if (best) option = listed.find(o => name(o) === best);
     }
@@ -318,7 +349,7 @@
     }
     activate(option);
     // aria-selected only marks the highlighted row in type-ahead inputs, so an input must show the choice itself.
-    const chosen = text(option);
+    const chosen = optionName(option);
     const committed = () => (A.matches(displayValue(el), value, key, profile) || chosen && A.normalize(displayValue(el)) === A.normalize(chosen)) && el.getAttribute?.('aria-expanded') !== 'true' || el.tagName !== 'INPUT' && option.getAttribute?.('aria-selected') === 'true' && A.matches(displayValue(el) || chosen, value, key, profile);
     if (await until(committed, 600)) return true;
     // Some listboxes (Workday "How Did You Hear About Us?") commit on press/release rather than click. Retry once
@@ -611,7 +642,8 @@
           const selected = [...(group?.querySelectorAll?.('input[type="radio"], [role="radio"], button[aria-pressed]') || [])].some(peer => peer.checked || peer.getAttribute?.('aria-checked') === 'true' || peer.getAttribute?.('aria-pressed') === 'true');
           if (selected) { report.preserved++; state.touched.add(el); continue; }
         }
-        if (checked && !opts.overwrite) { report.preserved++; state.touched.add(el); continue; }
+        // A history "currently studying / working" box the site ticked from the résumé follows the profile instead.
+        if (checked && !opts.overwrite && !(key === 'current' && map.get(el) && state.manual && !state.manual.has(el))) { report.preserved++; state.touched.add(el); continue; }
         state.attempts.set(el,(state.attempts.get(el)||0)+1);
         // Wrapper widgets (Workable role=radio) react to their inner label, not to clicks on the wrapper itself.
         const target = (roleRadio || roleBox) ? (el.querySelector?.('label') || el.querySelector?.('input') || el) : el;
@@ -630,7 +662,10 @@
       // Sites often preselect a country (geolocation/company default); correct it unless the user chose it.
       // Only the automatic runner tracks trusted user edits (state.manual), so only it may correct presets.
       const presetCountry = key === 'country' && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && !state.touched.has(el) && displayValue(el) && !A.matches(displayValue(el), value, key, profile);
-      if (displayValue(el) && !opts.overwrite && !correcting && !presetCountry) { report.preserved++; state.touched.add(el); continue; }
+      // Education / work entries: sites pre-fill them from the uploaded résumé (Ashby) and often get dates or majors wrong.
+      // A value there that contradicts the profile is corrected, unless the user typed it.
+      const historyFix = Boolean(map.get(el)) && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && displayValue(el) && !A.matches(displayValue(el), value, key, profile) && normalizeLoose(displayValue(el)) !== normalizeLoose(value);
+      if (displayValue(el) && !opts.overwrite && !correcting && !presetCountry && !historyFix) { report.preserved++; state.touched.add(el); continue; }
       try {
         if(!combo(el))state.attempts.set(el,(state.attempts.get(el)||0)+1);
         let success = false;

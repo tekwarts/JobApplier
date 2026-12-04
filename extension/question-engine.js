@@ -34,6 +34,8 @@
     if (/^(?:if (?:(?:the |your )?answer (?:to (?:the |this )?(?:above|previous|prior|preceding) question )?is |you (?:answered|selected|said) )?yes\b|if so\b|if applicable\b)/.test(q) && /\b(?:provide|explain|describe|details?|specify|list|elaborate|include|tell)\b/.test(q)) return 'CONDITIONAL_DETAILS';
     if (/\b(?:consent|authorize|authorise|certify|attest|signature|acknowledge|agree to|accept the terms)\b/.test(q)) return 'LEGAL_CONSENT';
     if (/^i accept$|^(?:yes )?i (?:have read and )?accept\b|^i understand (?:that|and)\b|^i (?:have read and )?understood?\b/.test(q)) return 'LEGAL_CONSENT';
+    // "I have read the above statement." (CIBC's voluntary-survey notice) acknowledges a notice.
+    if (/^i (?:have )?read (?:and understood? )?(?:the|this|these) (?:above |preceding |following )?(?:statement|notice|policy|information|terms|disclosure)s?\b/.test(q)) return 'LEGAL_CONSENT';
     if (/\b(?:i agree|i consent|i authorize|i certify|by submitting|terms and conditions|privacy policy|electronic signature|legal authorization|accept the terms)\b/.test(q)) return 'LEGAL_CONSENT';
     // Attestations ("The information I have provided … is accurate and fully discloses …") are acknowledgements.
     if (/\b(?:information|answers|statements?|details)\b(?: \w+){0,4} provided\b.*\b(?:accurate|true|correct|complete)\b|\b(?:true|accurate) (?:and|&) (?:complete|correct)\b/.test(q)) return 'LEGAL_CONSENT';

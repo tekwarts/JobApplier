@@ -294,3 +294,10 @@ test('live audit: province you will work from, living in US or Canada, time zone
   const tz=q.resolve('Which time zone are you located in?',['AST','EST','CST','MST','PST','Other'],{applicationPreferences:{location:{timeZone:'America/Toronto'}}});assert.equal(tz.matchingAvailableOption,'EST');
   assert.equal(q.resolve('I understand that next steps will be sent via email and I have marked the sender addresses above as safe.',[],{applicationPreferences:{automatic:{autoConsent:true}}}).resolvedAnswer,'Yes');});
 test('live audit: a yes/no question with an "if yes, how many years and which companies" follow-up is left for the user',()=>{const t='Have you worked in a DevOps/infrastructure role at a SaaS company (multi-tenant, subscription-based product) specifically? If yes, how many years and which company(s)? Please note, SaaS experience is a hard requirement for this role.*';assert.equal(q.resolve(t,[],{applicationPreferences:{employment:{professionalYears:5}}},{inputType:'textarea'}).resolvedAnswer,null);assert.equal(q.classify('Do you have any agreements in place with your current or former employers that might impact your ability to come to work for Equinix? For example, any non-compete agreements?'),'NON_COMPETE');});
+
+test('notice acknowledgements are consent: never auto-ticked, never sent to AI', () => {
+  const Q = require('../extension/question-engine.js');
+  for (const t of ['I have read the above statement.', 'I have read and understood the following notice', 'I confirm the information provided below is true, complete and accurate.'])
+    assert.equal(Q.classify(t), 'LEGAL_CONSENT', t);
+  assert.notEqual(Q.classify('Have you previously been interviewed for positions at CIBC?'), 'LEGAL_CONSENT');
+});

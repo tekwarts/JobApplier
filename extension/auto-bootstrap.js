@@ -201,6 +201,7 @@
   }
   function choicesFor(el){
     if(!el?.isConnected)return null;
+    if(el.type==='checkbox'&&isAck(el))return [{label:'Tick the box',on:el.checked}];
     const toggles=toggleButtons(el);if(toggles)return toggles.map(b=>({label:clean(b.textContent).slice(0,60),on:b.getAttribute('aria-pressed')==='true'}));
     if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.length)return null;const now=clean(E.displayValue(el)||''),picked=new Set(c.multi?c.chosen:[now]);
       const list=c.labels.map(label=>({label:label.slice(0,80),on:picked.has(label)}));list.multi=c.multi;return list;}
@@ -229,6 +230,7 @@
       else recordLearn(el,label);
       return;
     }
+    if(el.type==='checkbox'&&isAck(el)){if(!el.checked)el.click();state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);schedule();return;}
     const toggles=toggleButtons(el);
     if(toggles){const b=toggles[index];if(!b)return;label=clean(b.textContent);b.click();for(const m of toggles){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);}}
     else if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));const o=opts[index];if(!o)return;label=o.textContent.trim();setValue(el,o.value);}
@@ -253,7 +255,7 @@
       const inline=inlineable(i.el)&&!isEssay(i.el),choices=choicesFor(i.el);
       items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,multi:Boolean(choices?.multi),loading:comboChoices.get(E.identity(i.el))==='loading',
         provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
-        remember:(inline||choices||customCombo(i.el))&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))?{label:scopeLabel(),on:true}:null,
+        remember:(inline||choices||customCombo(i.el))&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))&&ApplyKitQuestions.classify?.(i.label)!=='LEGAL_CONSENT'?{label:scopeLabel(),on:true}:null,
         suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined});
     }
     const all=fields();
@@ -342,9 +344,12 @@
     return [...root.querySelectorAll('button,input[type=submit],[role="button"]'),...outside].filter(b=>E.visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('[data-applykit-ui],header,nav')&&PRIMARY.test(buttonText(b)));
   }
   function primaryAction(){
-    let el=document.querySelector('[data-automation-id="pageFooterNextButton"]');
-    if(!(el&&E.visible(el)&&!el.disabled)){
+    // Workday's footer button: Next/Continue on steps; the Review step may use a submit-specific id.
+    let el=[...document.querySelectorAll('[data-automation-id="pageFooterNextButton"],[data-automation-id="pageFooterSubmitButton"],[data-automation-id="submitButton"]')].find(b=>E.visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true');
+    if(!el){
       let list=submitCandidates();
+      // The page's own footer can sit outside the application area (Workday Review): look page-wide for one clear button.
+      if(!list.length&&formRoot()!==document.body)list=[...document.querySelectorAll('button,input[type=submit],[role="button"]')].filter(b=>E.visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('[data-applykit-ui],header,nav')&&PRIMARY.test(buttonText(b)));
       if(list.length>1){const typed=list.filter(b=>b.type==='submit');if(typed.length)list=typed;}
       if(list.length!==1)return null;el=list[0];
     }
@@ -517,6 +522,8 @@
   }
   // One-question wrappers (Ashby, data-field-path forms) mark required questions on the label's class; the asterisk is
   // drawn by CSS, so it is not in the label text.
+  const ACK=/^(?:i (?:have )?read\b|i confirm\b|i acknowledge\b|i certify\b|i attest\b|i understand\b|i declare\b)/i;
+  function isAck(el){const t=clean(E.label(el)||'');return ACK.test(t)&&ApplyKitQuestions.classify?.(t)==='LEGAL_CONSENT'&&!/\b(?:market|newsletter|email me|receive (?:emails|updates|communications)|job alerts|text messages|sms)\b/i.test(t);}
   function labelRequired(el){
     const box=el.closest?.('.ashby-application-form-field-entry,[data-field-path]');
     return Boolean(box&&box.querySelector('label[class*="required"],legend[class*="required"],[class*="question-title"][class*="required"]'));
@@ -538,14 +545,17 @@
       if(el.readOnly&&el.getAttribute('role')!=='combobox'&&!el.getAttribute('aria-haspopup'))continue;
       if(/leave (?:this|it) (?:field )?(?:blank|empty)/i.test(E.label(el)||''))continue;
       const choice=el.type==='radio'||el.type==='checkbox'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
+      // An acknowledgement box ("I have read the above statement", "I confirm … is true") needs the user's own tick:
+      // it is its own question and counts as required. Marketing opt-ins ("I agree to receive emails") do not.
+      const ack=el.type==='checkbox'&&isAck(el);
       let group=el;
-      if(choice){const box=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-automation-id^="formField"],.ashby-application-form-field-entry,[data-field-path],.field,.application-question');if(box&&box.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]').length>1)group=box;}
+      if(choice&&!ack){const box=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-automation-id^="formField"],.ashby-application-form-field-entry,[data-field-path],.field,.application-question');if(box&&box.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]').length>1)group=box;}
       if(seen.has(group))continue;seen.add(group);
       const members=group===el?[el]:[...group.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]')];
       const picked=choice?members.filter(m=>m.checked||m.getAttribute('aria-checked')==='true'||m.getAttribute('aria-pressed')==='true'):[];
       const question=String((group===el?E.label(el)||E.questionFor(el):E.questionFor(el)||E.label(el))||'Untitled field').replace(/\s+/g,' ').trim();
       const value=choice?(group===el?(picked.length?'Checked':''):picked.map(m=>m.tagName==='INPUT'?E.label(m):m.textContent.trim()).join(', ')):String(E.displayValue(el)||'').trim();
-      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el);
+      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el)||ack;
       const invalid=members.some(m=>m.getAttribute('aria-invalid')==='true');
       const ours=members.some(m=>state.expected.has(m)||counts.has(E.identity(m)))&&!members.some(m=>state.manual.has(m));
       const status=invalid?'invalid':value?(ours?'filled':'yours'):required?'missing':'empty';
