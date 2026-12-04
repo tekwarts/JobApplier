@@ -84,3 +84,18 @@
     el.setAttribute?.(ATTRIBUTE, JSON.stringify(reply));
   }, true);
 })();
+// Some career sites (Phenom: HelloFresh) announce a finished upload with a native alert ("Hooray! Your resume has been
+// successfully uploaded."), which freezes the page until someone clicks OK. Only such pure success notices are skipped
+// (logged to the console instead); every other alert, confirm or prompt behaves exactly as the site wrote it.
+(() => {
+  if (window.top !== window || window.__applyKitAlertShim) return;
+  window.__applyKitAlertShim = true;
+  const original = window.alert;
+  const success = /\b(?:successfully uploaded|uploaded successfully|has been (?:successfully )?uploaded|upload (?:was )?successful)\b/i;
+  const problem = /\b(?:error|fail|failed|invalid|not allowed|too large|mandatory|required|please)\b/i;
+  window.alert = function (message) {
+    const text = String(message ?? '');
+    if (success.test(text) && !problem.test(text)) { console.info('[ApplyKit] skipped the site\'s upload notice:', text); return undefined; }
+    return original.apply(this, arguments);
+  };
+})();

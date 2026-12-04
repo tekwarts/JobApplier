@@ -13,7 +13,12 @@
   const send=async message=>{const reply=await chrome.runtime.sendMessage(message);if(!reply?.ok)throw Error(reply?.error||'ApplyKit could not load the selected application profile.');return reply.result;};
   // Listbox buttons count as fields: some steps (Workday "Application Questions") contain nothing else.
   function fields(){return E.all('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed],button[aria-haspopup="listbox"]');}
+  // "Autofill anyway": the user told ApplyKit this page is an application although it doesn't look like one.
+  // Kept for this site in this tab, so the next steps of the same form fill too.
+  const FORCED='applykit:forced';
+  let forced=(()=>{try{return sessionStorage.getItem(FORCED)===location.hostname;}catch{return false;}})(),anywayShown=false;
   function formDetected(){
+    if(forced)return true;
     const nodes=fields().filter(el=>!el.disabled&&el.type!=='password');
     const file=nodes.some(el=>el.type==='file'&&ApplyKitRules.fileKind([E.label(el),el.id,el.name].join(' '),0))||Boolean(globalThis.ApplyKitUpload?.candidates().length);
     const contact=nodes.filter(el=>E.visible(el)&&['firstName','fullName','email','phone'].includes(ApplyKitRules.classify(E.label(el),el.autocomplete||'')||ApplyKitAdapters.alias(el.name||el.id)));
@@ -277,6 +282,7 @@
   }
   // ── AI answers: questions the profile rules could not answer go to the user's own LLM, once per field. ──
   // Filled answers count as ours and are shown as "Check our guess"; demographic and legal-consent questions never go.
+  const CONSENT_OPTION=/\b(?:i (?:do not |don['’]t )?(?:consent|agree|authori[sz]e|acknowledge|accept)|opt(?:-| )?(?:in|out))\b/i;
   const aiAsked=new Set(),aiFilled=new Map();
   function aiCandidates(){
     const out=[];
@@ -285,6 +291,9 @@
       const key=E.identity(item.el);if(aiAsked.has(key))continue;
       const kind=ApplyKitQuestions.classify?.(item.question);
       if(PRIVATE.has(kind)||kind==='LEGAL_CONSENT'||/\b(?:signature|sign your name|i certify|i agree|i consent|i acknowledge)\b/i.test(item.question))continue;
+      // A question whose options are consents ("I consent to the recording…" / "I do not consent…") is consent too,
+      // whatever its title says (HelloFresh's "Interview Recording and AI Notetaker — Notice").
+      if((item.choices||[]).some(c=>CONSENT_OPTION.test(c.label)))continue;
       if(item.choices)out.push({item,key,q:{id:key,question:item.question,kind:'choice',options:item.choices.map(c=>c.label)}});
       else if(item.essay||item.inline)out.push({item,key,q:{id:key,question:item.question,kind:item.essay?'essay':'text',...(item.el.maxLength>0?{maxLength:item.el.maxLength}:{})}});
     }
@@ -631,6 +640,21 @@
     return {el:links[0]||buttons[0],what:'apply'};
   }
   let applying=false,applyPressedThisLoad=false;
+  // A page ApplyKit doesn't recognise but that looks like it could be an application (a job-ish address or title, or a
+  // file upload, plus at least three fields): the dock waits folded in the corner with "Autofill anyway". Never on
+  // ordinary sites, never in frames, once per page.
+  function anywayCandidate(){
+    if(window.top!==window||forced||anywayShown||paused)return false;
+    const nodes=fields().filter(el=>E.visible(el)&&!el.disabled&&!['password','search','hidden','submit','reset','button','image'].includes(el.type)&&!el.closest('header,nav,footer,[data-applykit-ui]'));
+    if(nodes.length<3)return false;
+    return nodes.some(el=>el.type==='file')||/\b(?:apply|application|careers?|jobs?|positions?|vacanc(?:y|ies)|recruit\w*|talent|hiring|candidate)\b/i.test(location.hostname.replace(/[.-]/g,' ')+' '+location.pathname.replace(/[\/_-]/g,' ')+' '+document.title);
+  }
+  function offerAnyway(){
+    anywayShown=true;
+    capsule().set({kind:'notice',tone:'blue',dormant:true,text:'Autofill this page?',sub:'ApplyKit doesn’t recognise this form',action:{label:'Autofill anyway',run:()=>{
+      forced=true;try{sessionStorage.setItem(FORCED,location.hostname);sessionStorage.setItem(ACCEPTED,trustKey());}catch{}
+      enabled=true;state.cancelled=false;capsule().set({kind:'filling',text:'Filling…',done:0,total:0});schedule();}}});
+  }
   function autoApply(){
     if(applying)return true;
     const target=applyTarget();if(!target)return false;
@@ -677,6 +701,7 @@
       if(ui&&!running&&['filling','ready'].includes(ui.state.kind)){const p=primaryAction(),cur=ui.state.primary;
         if(p){if(ui.state.kind==='filling'||!cur||cur.label!==p.label||cur.final!==p.final)showReady(true);}
         else if(ui.state.kind==='filling')ui.set({kind:'hidden'});}
+      if(!running&&(!ui||ui.state.kind==='hidden')&&anywayCandidate())offerAnyway();
       return;}
     running=true;const currentGeneration=generation;
     try{

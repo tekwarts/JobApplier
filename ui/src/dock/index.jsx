@@ -78,6 +78,10 @@ function create(handlers = {}) {
     if (state.kind === 'hidden') { store.ui.hidden = true; marksFor([]); store.emit(); return; }
     if (store.ui.hidden || prevKind === 'hidden') store.ui.enter++;
     store.ui.hidden = false;
+    // "Autofill anyway" offers wait folded in the corner; the next real state returns to the user's own fold choice.
+    if (state.dormant) store.ui.folded = true;
+    else if (prevKind && store.ui.dormantFold) store.ui.folded = (() => { try { return sessionStorage.getItem('applykit:dock-folded') === '1'; } catch { return false; } })();
+    store.ui.dormantFold = Boolean(state.dormant);
     // Folded stays folded while filling and reviewing; a problem or a question only ApplyKit can ask opens it again.
     if (['error', 'trust'].includes(state.kind)) store.ui.folded = false;
     if (state.kind !== 'review') { store.done.clear(); store.drafts.clear(); store.ui.qCur = ''; }

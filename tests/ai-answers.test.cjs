@@ -98,3 +98,10 @@ test('choice answers match long options when the model shortens or numbers them'
   const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: {}, questions: ['a', 'b', 'c'].map(id => ({ id, question: 'q', kind: 'choice', options: opts })) });
   assert.deepEqual(r.answers, [{ id: 'a', answer: opts[1] }, { id: 'b', answer: opts[0] }]);
 });
+test('consent questions never reach the model, even when only their options say consent', async () => {
+  let sent = null;
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"answers":[]}' } }] }) }; };
+  const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: {}, questions: [
+    { id: 'a', question: 'Interview Recording and AI Notetaker — Notice', kind: 'choice', options: ['I consent to the recording and AI transcription', 'I do not consent'] }] });
+  assert.equal(sent, null, 'no request at all'); assert.deepEqual(r.answers, []);
+});

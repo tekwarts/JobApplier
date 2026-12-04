@@ -488,6 +488,8 @@
     if (key === 'fullName') value = [profile.firstName, profile.lastName].filter(Boolean).join(' ');
     else if (key === 'location') value = [profile.city, profile.state, profile.country].filter(Boolean).join(', ');
     else if (key === 'phone' && hasDialPicker(el)) value = splitPhone(profile.phone, profile.country).national;
+    // autocomplete="tel-national" asks for the local number; plain digits are the one format every validator takes.
+    else if (key === 'phone' && /\btel-national\b/.test(el.autocomplete || el.getAttribute?.('autocomplete') || '')) value = splitPhone(profile.phone, profile.country).national.replace(/\D/g, '');
     else value = profile[key];
     // Workday rejects "https://linkedin.com/in/…" ("Invalid LinkedIn URL") but accepts the canonical
     // "https://www.linkedin.com/in/…", which every site takes; normalise whatever the profile stores.
@@ -666,7 +668,7 @@
       // A value there that contradicts the profile is corrected, unless the user typed it.
       const historyFix = Boolean(map.get(el)) && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && displayValue(el) && !A.matches(displayValue(el), value, key, profile) && normalizeLoose(displayValue(el)) !== normalizeLoose(value);
       // A phone box beside a dialing-code picker must hold the local number; a site pre-fill with "+1 …" fails validation.
-      const phoneFix = key === 'phone' && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && /^\s*\+/.test(displayValue(el)) && hasDialPicker(el) && !/^\s*\+/.test(String(value));
+      const phoneFix = key === 'phone' && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && /^\s*\+/.test(displayValue(el)) && (hasDialPicker(el) || /\btel-national\b/.test(el.autocomplete || '')) && !/^\s*\+/.test(String(value));
       if (displayValue(el) && !opts.overwrite && !correcting && !presetCountry && !historyFix && !phoneFix) { report.preserved++; state.touched.add(el); continue; }
       try {
         if(!combo(el))state.attempts.set(el,(state.attempts.get(el)||0)+1);
@@ -691,6 +693,12 @@
           if (el.matches?.('.iti__tel-input, [data-intl-tel-input-id]')) { await wait(60); el.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }
           commit(el);
           success = el.value === String(value);
+          // A site that rejects the formatted number (HelloFresh: "This Phone Number Format is not Allowed") gets one retry
+          // with plain local digits.
+          if (key === 'phone' && success && await until(() => el.getAttribute?.('aria-invalid') === 'true', 500)) {
+            const digits = splitPhone(profile.phone, profile.country).national.replace(/\D/g, '');
+            if (digits && digits !== el.value) { nativeSet(el, digits); commit(el); await wait(300); success = el.value === digits; }
+          }
         }
         if (success) { state.touched.add(el);state.filledKeys?.add(identity(el));state.expected ||= new Map();state.expected.set(el,displayValue(el));report.filled.push(field.label || key); } else { report.unmatched.push(field.label || key); retry(); }
       } catch (error) { report.unmatched.push(`${field.label || key} (${error.message})`); retry(); }

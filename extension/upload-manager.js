@@ -5,6 +5,12 @@
   // such as "resumeUpload". Split camelCase so the resume/cover-letter rules can read them.
   function automationHints(input) {
     const ids=[];for(let node=input;node&&ids.length<8;node=node.parentElement){const id=node.getAttribute?.('data-automation-id')||node.getAttribute?.('data-ui');if(id&&!/^(?:file-upload-input-ref|applyFlowPage|formField-)$/.test(id))ids.push(id.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[-_]/g,' '));}
+    // Phenom (HelloFresh): an id-less hidden input whose wrappers say what it is (resume-upload-wrapper, resume-section,
+    // cover-letter-…). Only class names that name a document count, and only from the nearest few wrappers.
+    if(!ids.length)for(let node=input.parentElement,depth=0;node&&depth<4;node=node.parentElement,depth++){
+      const hit=String(node.className||'').split(/\s+/).find(c=>/(?:^|[-_])(?:resume|cv|cover)(?:[-_]|$)/i.test(c));
+      if(hit){ids.push(hit.replace(/[-_]/g,' '));break;}
+    }
     return ids.join(' ');
   }
   // Generic control names ("file-input", "Choose File") say nothing about which document a field wants.

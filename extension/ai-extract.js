@@ -237,6 +237,9 @@ ${JSON.stringify(ANSWERS)}`;
   }
   async function answer(settings, { profile, resumeText = '', job = {}, questions = [] }) {
     const { provider, caller, apiKey, model } = account(settings);
+    // Safety net: consent questions never reach the model, even when only their options say so.
+    const consent = /\b(?:i (?:do not |don['’]t )?(?:consent|agree|authori[sz]e|acknowledge|accept)|opt(?:-| )?(?:in|out))\b/i;
+    questions = questions.filter(q => !(q.options || []).some(o => consent.test(String(o))));
     const list = questions.slice(0, 40).map(q => ({ id: String(q.id), question: String(q.question || '').slice(0, 500), kind: ['text', 'essay', 'choice'].includes(q.kind) ? q.kind : 'text',
       ...(q.kind === 'choice' ? { options: (q.options || []).slice(0, 30).map(o => String(o).slice(0, 120)) } : {}), ...(q.maxLength ? { maxLength: q.maxLength } : {}) }));
     if (!list.length) return { answers: [], provider, model };
