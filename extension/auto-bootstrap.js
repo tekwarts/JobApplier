@@ -671,7 +671,13 @@
       return;
     }
     // A step with no fields (a Review page): the Capsule offers the page's Continue / Submit instead of spinning.
-    if(!formDetected()){if(autoApply())return;if(ui&&ui.state.kind==='filling'&&!running){if(primaryAction())showReady(true);else ui.set({kind:'hidden'});}return;}
+    // Workday swaps steps without a URL change, so a field-less step (Review) re-checks the page's own button each time
+    // the page changes: the dock offers Submit as soon as Workday shows it.
+    if(!formDetected()){if(autoApply())return;
+      if(ui&&!running&&['filling','ready'].includes(ui.state.kind)){const p=primaryAction(),cur=ui.state.primary;
+        if(p){if(ui.state.kind==='filling'||!cur||cur.label!==p.label||cur.final!==p.final)showReady(true);}
+        else if(ui.state.kind==='filling')ui.set({kind:'hidden'});}
+      return;}
     running=true;const currentGeneration=generation;
     try{
       const next=selection||offerNext||await send({type:'application:auto-profile',key:trustKey(),job:topJob()});

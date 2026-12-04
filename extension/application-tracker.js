@@ -23,7 +23,8 @@
     if (parts.length < 2) return '';
     return clean(parts.at(-1).replace(/\b(?:careers?|jobs|logo|job board|external career site|career site|recruiting|portal|home)\b/gi, '').replace(/[|·-]+$/, ''));
   }
-  const capital = value => value ? value.charAt(0).toUpperCase() + value.slice(1) : '';
+  // Workday tenants are company slugs: short ones are acronyms (cibc → CIBC, td → TD, rbc → RBC); others get a capital.
+  const capital = value => !value ? '' : value.length <= 4 ? value.toUpperCase() : value.charAt(0).toUpperCase() + value.slice(1);
   function cacheKey(key) { return 'applykit:job-info:' + key; }
   function info(doc = document, loc = location) {
     const { key, url } = normalize(loc.href);

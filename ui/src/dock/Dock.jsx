@@ -134,7 +134,7 @@ function ReviewSheet({ st, ctl }) {
       {fields.map((f, i) => <div key={i} className="flex gap-3 border-b border-line-2 px-3 py-2 text-[13px] last:border-b-0">
         <dt className="w-[45%] min-w-0 flex-none text-ink-3" title={f.label}><span className="line-clamp-2">{f.ai ? <><AiMark by={f.ai} /> </> : null}{f.label}</span></dt>
         <dd className="m-0 min-w-0 flex-1 font-medium" title={f.value}><span className="line-clamp-3 break-words">{f.value}</span></dd></div>)}</dl>
-      : <p className="m-0 text-[13px] text-ink-3">No answers yet.</p>}
+      : <p className="m-0 text-[13px] text-ink-3">Your answers are listed on this page. Check them there before you submit.</p>}
     {m.warn ? <p className="m-0 text-xs font-medium text-warn">{m.warn}</p> : null}
     <p className="m-0 text-xs text-ink-3">ApplyKit presses {m.company ? `${m.company}’s` : 'the page’s'} own “{st.primary?.label || 'Submit'}” button, nothing else.</p></>;
 }

@@ -665,7 +665,9 @@
       // Education / work entries: sites pre-fill them from the uploaded résumé (Ashby) and often get dates or majors wrong.
       // A value there that contradicts the profile is corrected, unless the user typed it.
       const historyFix = Boolean(map.get(el)) && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && displayValue(el) && !A.matches(displayValue(el), value, key, profile) && normalizeLoose(displayValue(el)) !== normalizeLoose(value);
-      if (displayValue(el) && !opts.overwrite && !correcting && !presetCountry && !historyFix) { report.preserved++; state.touched.add(el); continue; }
+      // A phone box beside a dialing-code picker must hold the local number; a site pre-fill with "+1 …" fails validation.
+      const phoneFix = key === 'phone' && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && /^\s*\+/.test(displayValue(el)) && hasDialPicker(el) && !/^\s*\+/.test(String(value));
+      if (displayValue(el) && !opts.overwrite && !correcting && !presetCountry && !historyFix && !phoneFix) { report.preserved++; state.touched.add(el); continue; }
       try {
         if(!combo(el))state.attempts.set(el,(state.attempts.get(el)||0)+1);
         let success = false;
