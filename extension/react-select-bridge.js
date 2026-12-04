@@ -50,7 +50,8 @@
         return { ok: true, options: [], loading: true };
       }
       const waiting = cache.until > Date.now() && flatten(select.props.options).length === (cache.before ?? -1);
-      return { ok: true, options: options.map(o => labelOf(select, o)), loading: cache.loading || waiting || Boolean(select.props.isLoading) };
+      return { ok: true, options: options.map(o => labelOf(select, o)), loading: cache.loading || waiting || Boolean(select.props.isLoading), multi: Boolean(select.props.isMulti), async: Boolean(loaderFor(el)),
+        chosen: [].concat(select.props.value ?? []).filter(Boolean).map(o => labelOf(select, o)) };
     }
     if (request.op === 'value') {
       const current = [].concat(select.props.value ?? []).filter(Boolean);
@@ -65,6 +66,13 @@
       select.selectOption(option);
       select.blurInput?.();
       return { ok: true, value: labelOf(select, option) };
+    }
+    // A multi-select choice the user un-ticked in the dock.
+    if (request.op === 'remove') {
+      const chosen = [].concat(select.props.value ?? []).filter(Boolean), option = chosen.find(o => labelOf(select, o) === request.label);
+      if (option && typeof select.removeValue === 'function') select.removeValue(option);
+      select.blurInput?.();
+      return { ok: true };
     }
     return { ok: false, error: 'unknown-op' };
   }

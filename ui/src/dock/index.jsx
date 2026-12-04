@@ -81,6 +81,8 @@ function create(handlers = {}) {
     if (state.kind !== 'review') { store.done.clear(); store.drafts.clear(); store.ui.qCur = ''; }
     if (state.kind === 'review') {
       if (prevKind !== 'review') { store.ui.qOpen = true; store.ui.picker = false; }
+      // Folded while the user answered on the page: once that question is answered, open again on the next one.
+      else if (!store.ui.qOpen && store.ui.qCur && !(state.items || []).some(i => i.id === store.ui.qCur)) { store.ui.qOpen = true; store.ui.qCur = ''; }
       if (!unresolved().length) { store.emit(); handlers.allResolved?.(); return; }
       marksFor(unresolved());
       if (prevKind !== 'review') { const it = curItem(); if (it) handlers.reveal?.(it); }

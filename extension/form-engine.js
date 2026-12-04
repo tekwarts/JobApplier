@@ -135,6 +135,8 @@
     const chips = el.closest?.('[data-automation-id="multiSelectContainer"], [data-uxi-widget-type="multiselect"]')?.querySelectorAll?.('[data-automation-id="selectedItem"]');
     if (chips?.length) return [...chips].map(text).filter(Boolean).join(', ');
     if (el.tagName === 'SELECT') return el.value && !/^(select|choose|please select)/i.test(el.selectedOptions[0]?.text || '') ? el.selectedOptions[0]?.text || el.value : '';
+    // react-select (Greenhouse): the committed choice, never search text left in its input.
+    if (reactSelectInput(el)) { const r = bridge(el, { op: 'value' }); if (r?.ok) return String(r.value || ''); }
     if (combo(el)) {
       // A listbox button shows its own choice; a surrounding group may hold other widgets' chips (Workday phone section).
       // A placeholder ("Select One") means empty; never borrow a neighbour's chip (Workday Phone Device Type sits beside Country Phone Code).
@@ -171,18 +173,25 @@
     await until(() => el.getAttribute('aria-expanded') === 'true', 400);
   }
   // The choices of a custom dropdown (a div/button with role=combobox): open it, read the options, close it again.
+  // Returns { labels, multi, chosen }; react-select dropdowns (Greenhouse) answer through the bridge without opening.
   async function comboOptions(el) {
+    if (reactSelectInput(el)) {
+      const reply = bridge(el, { op: 'options' });
+      if (reply?.ok) return { labels: reply.async ? [] : [...new Set(reply.options)].slice(0, 300), multi: Boolean(reply.multi), chosen: reply.chosen || [] };
+    }
     const selector = '[role="option"], .select2-result-label, [data-automation-id="promptOption"], [data-automation-id="menuItem"]';
     const previous = new Set(all(selector).filter(visible));
     await openPopup(el);
     const found = await until(() => { const o = optionsFor(el, previous).filter(x => x.getAttribute?.('aria-disabled') !== 'true'); return o.length ? o : null; }, 1500) || [];
-    const labels = [...new Set(found.map(o => o.getAttribute?.('data-automation-label') || text(o)).filter(Boolean))].slice(0, 40);
+    const labels = [...new Set(found.map(o => o.getAttribute?.("data-automation-label") || text(o)).filter(Boolean))].slice(0, 300);
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
     await wait(60);
     if (el.getAttribute?.('aria-expanded') === 'true') { el.click?.(); await wait(60); }
     el.blur?.();
-    return labels;
+    return { labels, multi: false, chosen: [] };
   }
+  // Un-ticks one choice of a react-select multi-select.
+  function comboRemove(el, label) { if (reactSelectInput(el)) bridge(el, { op: 'remove', label }); }
   function optionsFor(el, previous) {
     const ids = [el.getAttribute?.('aria-controls'), el.getAttribute?.('aria-owns')].filter(Boolean).flatMap(x => x.split(/\s+/));
     const roots = ids.map(id => byId(el, id)).filter(Boolean);
@@ -672,5 +681,5 @@
     }
     return [q, el.type === 'radio' ? label(el) : ''].join(':');
   }
-  globalThis.ApplyKitFormEngine = { actedRecently, linkedinUrl, splitPhone, openPopup, comboOptions, fill, label, all, historyContext, fieldValue, selectCombo, displayValue,questionFor,identity,visible };
+  globalThis.ApplyKitFormEngine = { actedRecently, linkedinUrl, splitPhone, openPopup, comboOptions, comboRemove, isReactSelect: el => Boolean(el && reactSelectInput(el)), fill, label, all, historyContext, fieldValue, selectCombo, displayValue,questionFor,identity,visible };
 })();

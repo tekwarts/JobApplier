@@ -55,11 +55,16 @@ function PickerSheet({ ctl }) {
 
 function QuestionSheet({ ctl }) {
   const { store, handlers } = ctl, item = ctl.curItem();
-  const [text, setText] = useState(''), [remember, setRemember] = useState(true);
+  const [text, setText] = useState(''), [remember, setRemember] = useState(true), [ticked, setTicked] = useState([]);
+  useEffect(() => { setTicked((item?.choices || []).map((c, i) => c.on ? i : -1).filter(i => i >= 0)); }, [item?.id, item?.choices?.length]); // eslint-disable-line
   useEffect(() => { setText(store.drafts.get(item?.id) ?? item?.value ?? ''); setRemember(store.drafts.has(item?.id + ':r') ? store.drafts.get(item?.id + ':r') : item?.remember?.on !== false); }, [item?.id]); // eslint-disable-line
   if (!item) return null;
-  const all = ctl.allItems(), needs = all.filter(i => i.level === 'needs'), qi = needs.indexOf(item), left = ctl.unresolved().length;
+  // Answered questions come first, so "Question 2 of 4" counts what's done and the progress pills fill from the left.
+  const all = [...ctl.allItems()].sort((a, b) => Number(store.done.has(b.id)) - Number(store.done.has(a.id))), needs = all.filter(i => i.level === 'needs'), qi = needs.indexOf(item), left = ctl.unresolved().length;
   const use = () => { const v = text.trim(); if (!v) return; handlers.answer?.(item, v, remember && Boolean(item.remember)); ctl.resolveItem(item); };
+  const choose = which => { handlers.choose?.(item, which, remember && Boolean(item.remember)); ctl.resolveItem(item); };
+  // Answering on the page: fold the dock so the page (and the field) is in view.
+  const onPage = () => { handlers.jump?.(item); store.ui$({ qOpen: false, qCur: item.id }); };
   return <>
     <div className="flex items-center gap-2.5">
       <span className={cx('text-[11px] font-semibold uppercase tracking-[.07em]', item.level === 'check' ? 'text-warn' : 'text-[#C2590A]')}>{item.level === 'check' ? 'Check our guess' : `Question ${qi + 1} of ${needs.length}`}</span>
@@ -72,11 +77,21 @@ function QuestionSheet({ ctl }) {
     {item.level === 'check' ? <>
       <p className="-mt-1 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance || 'A best guess from your profile.'}</p>
       <div className="flex items-baseline justify-between gap-3 rounded-xl bg-warn-wash px-3 py-2.5"><span className="text-[13px] text-[#6A3A0A]">We filled</span><b className="truncate text-base font-bold" title={item.value}>{item.value}</b></div>
-      <div className="flex flex-wrap gap-2"><Choice on onClick={() => ctl.resolveItem(item)}>Looks right</Choice><Choice onClick={() => handlers.jump?.(item)}>Change it on the page</Choice></div>
+      <div className="flex flex-wrap gap-2"><Choice on onClick={() => ctl.resolveItem(item)}>Looks right</Choice><Choice onClick={onPage}>Change it on the page</Choice></div>
     </> : <>
       {item.provenance ? <p className="-mt-1 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance}</p> : null}
-      {item.choices?.length ? <div role="group" aria-label={item.question} className="flex flex-wrap gap-2">{item.choices.map((c, i) => <Choice key={i} on={c.on} title={c.label}
-          onClick={() => { handlers.choose?.(item, i, remember && Boolean(item.remember)); ctl.resolveItem(item); }}>{c.label}</Choice>)}</div>
+      {item.choices?.length && item.multi ? <>
+          <div role="group" aria-label={item.question} className="flex max-h-[220px] flex-wrap gap-2 overflow-auto">{item.choices.map((c, i) => { const on = ticked.includes(i);
+            return <Choice key={i} on={on} aria-pressed={on} title={c.label} onClick={() => setTicked(on ? ticked.filter(x => x !== i) : [...ticked, i])}>
+              <span className="inline-flex items-center gap-1.5">{on ? <Icon name="check" size={12} strokeWidth={2.4} /> : null}{c.label}</span></Choice>; })}</div>
+          <div className="flex justify-end"><Button size="sm" disabled={!ticked.length} onClick={() => choose(ticked)}>{ticked.length > 1 ? `Use ${ticked.length} choices` : 'Use this'}</Button></div></>
+        : item.choices?.length > 10 ? <div className="relative">
+          <select aria-label={item.question} defaultValue="" onChange={e => { if (e.target.value !== '') choose(Number(e.target.value)); }}
+            className="h-[44px] w-full cursor-pointer appearance-none rounded-xl border border-line bg-white pl-3 pr-9 text-sm shadow-field outline-none transition focus:border-accent focus:shadow-ring">
+            <option value="" disabled>Choose an answer…</option>{item.choices.map((c, i) => <option key={i} value={i}>{c.label}</option>)}</select>
+          <Icon name="chevron" size={13} className="pointer-events-none absolute right-3 top-[15px] text-ink-3" /></div>
+        : item.choices?.length ? <div role="group" aria-label={item.question} className="flex flex-wrap gap-2">{item.choices.map((c, i) => <Choice key={i} on={c.on} title={c.label}
+          onClick={() => choose(i)}>{c.label}</Choice>)}</div>
         : item.inline && isText(item.el) ? <div className="flex gap-2">
           <input value={text} onChange={e => { setText(e.target.value); store.drafts.set(item.id, e.target.value); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); use(); } }}
             aria-label={item.question} placeholder={item.placeholder || 'Your answer'} autoFocus
@@ -85,9 +100,9 @@ function QuestionSheet({ ctl }) {
         : item.essay ? <>{(item.suggestions || []).map((sg, i) => <button key={i} type="button" title={sg.answer} onClick={() => { handlers.answer?.(item, sg.answer, false); ctl.resolveItem(item); }}
             className="flex w-full flex-col gap-0.5 rounded-xl bg-[#F5F8FF] px-3 py-2.5 text-left hover:bg-[#EDF2FF]"><small className="text-[11.5px] font-semibold text-accent">Start from a past answer</small>
             <span className="text-[12.5px] leading-snug text-[#2A2E36]">{sg.answer.length > 150 ? sg.answer.slice(0, 148) + '…' : sg.answer}</span></button>)}
-          <div className="flex flex-wrap gap-2"><Choice onClick={() => handlers.jump?.(item)}>Write it on the page</Choice></div></>
+          <div className="flex flex-wrap gap-2"><Choice onClick={onPage}>Write it on the page</Choice></div></>
         : item.loading ? <p role="status" className="m-0 flex items-center gap-2 text-[13px] text-ink-3"><Icon name="clock" size={13} />Reading the choices…</p>
-        : <div className="flex flex-wrap gap-2"><Choice onClick={() => handlers.jump?.(item)}>{item.el?.type === 'file' ? 'Attach it on the page' : 'Answer it on the page'}</Choice></div>}
+        : <div className="flex flex-wrap gap-2"><Choice onClick={onPage}>{item.el?.type === 'file' ? 'Attach it on the page' : 'Answer it on the page'}</Choice></div>}
     </>}
     <div className="flex items-center gap-2 pt-0.5">
       {item.remember && item.level !== 'check' ? <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-2"><Switch checked={remember} label={item.remember.label} onChange={v => { setRemember(v); store.drafts.set(item.id + ':r', v); }} />{item.remember.label}</label> : null}

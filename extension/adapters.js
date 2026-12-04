@@ -203,6 +203,9 @@
   function matches(option, value, key, profile = {}) {
     if(globalThis.ApplyKitQuestions?.isNonDisclosure(value))return ApplyKitQuestions.isNonDisclosure(option);
     if (canonical(option, key) === canonical(value, key)) return true;
+    // Country-tagged options: "(CAN) Ontario", "Ontario (CA)" name the same place as "Ontario".
+    const untagged = String(option ?? '').replace(/^\s*\([A-Za-z]{2,4}\)\s*/, '').replace(/\s*\([A-Za-z]{2,4}\)\s*$/, '');
+    if (untagged !== String(option ?? '') && untagged && canonical(untagged, key) === canonical(value, key)) return true;
     if (key?.endsWith(':month')) {
       const names = ['january','february','march','april','may','june','july','august','september','october','november','december'];
       const month = names[Number(value) - 1];

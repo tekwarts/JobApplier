@@ -177,32 +177,43 @@
     else recordLearn(el,value);
     schedule();
   }
-  // A question with fixed options (a native select or a radio group): its options become chips in the dock.
-  // Custom dropdowns (div/button role=combobox) list their options only when opened; they are read once, when the
-  // question becomes current in the dock, then offered as chips like a native select.
+  // A question with fixed options (a native select, a radio group or a dropdown) is answered in the dock with the same
+  // options: chips for a few, a select menu for many, tick boxes for "check all that apply".
+  // Dropdowns (div/button role=combobox, react-select inputs) list their options only when asked; they are read once,
+  // when the question becomes current in the dock. Type-to-search boxes (city lookups) have no fixed list.
   const comboChoices=new Map();
-  const customCombo=el=>el&&el.tagName!=='SELECT'&&el.tagName!=='INPUT'&&(el.getAttribute('role')==='combobox'||el.getAttribute('aria-haspopup')==='listbox');
+  const customCombo=el=>el&&el.tagName!=='SELECT'&&(el.getAttribute('role')==='combobox'||el.getAttribute('aria-haspopup')==='listbox');
+  const placeholderOption=l=>/^(?:select|select one|select\.\.\.|choose|please select|--|—)$/i.test(String(l).trim());
   async function loadComboChoices(item){
     const el=item?.el,key=el&&E.identity(el);if(!customCombo(el)||comboChoices.has(key))return;
     comboChoices.set(key,'loading');if(ui?.state.kind==='review')showReview();
-    let labels=[];try{labels=await E.comboOptions(el);}catch{}
-    comboChoices.set(key,labels.filter(l=>!/^(?:select|select one|choose|please select|--|—)$/i.test(l)).slice(0,30));
+    let r={labels:[],multi:false,chosen:[]};try{r=await E.comboOptions(el)||r;}catch{}
+    comboChoices.set(key,{labels:(r.labels||[]).filter(l=>!placeholderOption(l)).slice(0,300),multi:Boolean(r.multi),chosen:r.chosen||[]});
     if(ui?.state.kind==='review')showReview();
   }
   function choicesFor(el){
     if(!el?.isConnected)return null;
-    if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!Array.isArray(c)||!c.length)return null;const now=clean(E.displayValue(el)||'');return c.map(label=>({label:label.slice(0,60),on:now===label}));}
-    if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));return opts.length&&opts.length<=12?opts.map(o=>({label:o.textContent.trim().slice(0,60),on:o.selected&&el.value!==''})):null;}
+    if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.length)return null;const now=clean(E.displayValue(el)||''),picked=new Set(c.multi?c.chosen:[now]);
+      const list=c.labels.map(label=>({label:label.slice(0,80),on:picked.has(label)}));list.multi=c.multi;return list;}
+    if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!placeholderOption(o.textContent));return opts.length&&opts.length<=200?opts.map(o=>({label:o.textContent.trim().slice(0,80),on:o.selected&&el.value!==''})):null;}
     if(el.type==='radio'){const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];return peers.length>1&&peers.length<=12?peers.map(r=>({label:clean(E.label(r)).slice(0,60)||r.value,on:r.checked})):null;}
     return null;
   }
+  // index: one option; an array of indexes: the ticked options of a multi-select (others are un-ticked).
   function answerChoice(item,index,remember){
     const el=item.el;if(!el?.isConnected)return;
     let label='';
     if(customCombo(el)){
-      const c=comboChoices.get(E.identity(el));label=Array.isArray(c)?c[index]:'';if(!label)return;
+      const c=comboChoices.get(E.identity(el));if(!c?.labels)return;
+      const want=[].concat(index).map(i=>c.labels[i]).filter(Boolean);if(!want.length)return;
       state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);
-      E.selectCombo(el,label,'answer',selection?.profile||{},state).then(()=>schedule()).catch(()=>schedule());
+      const profile=selection?.profile||{};
+      (async()=>{
+        if(c.multi)for(const old of c.chosen||[])if(!want.includes(old))E.comboRemove(el,old);
+        for(const w of want)if(!(c.multi&&(c.chosen||[]).includes(w)))await E.selectCombo(el,w,'answer',profile,state).catch(()=>false);
+        c.chosen=want;
+      })().finally(()=>schedule());
+      label=want.join(', ');
       const question=clean(E.questionFor(el)||item.question);
       if(remember&&question){remembered.add(question);send({type:'application:save-answer',question,answer:label,country:context?.country||null}).catch(()=>{});}
       else recordLearn(el,label);
@@ -227,7 +238,7 @@
       if(i.status!=='missing'&&i.status!=='invalid')continue;
       const id='n:'+E.identity(i.el);if(seen.has(id))continue;seen.add(id);
       const inline=inlineable(i.el)&&!isEssay(i.el),choices=choicesFor(i.el);
-      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,loading:comboChoices.get(E.identity(i.el))==='loading',
+      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,multi:Boolean(choices?.multi),loading:comboChoices.get(E.identity(i.el))==='loading',
         provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
         remember:(inline||choices||customCombo(i.el))&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))?{label:scopeLabel(),on:true}:null,
         suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined});
@@ -383,6 +394,10 @@
     const c=capsule(),items=reviewModel();
     if(!items.length)return showReady();
     c.set({kind:'review',items,count:items.length,summary:summaryLine(),step:stepInfo()});
+    // Dropdown choices: react-select lists come from the component (nothing opens on the page), so all load now;
+    // other dropdowns are opened only for the question in view.
+    for(const it of items)if(it.level==='needs'&&E.isReactSelect?.(it.el))loadComboChoices(it);
+    const cur=c.curItem?.();if(cur)loadComboChoices(cur);
   }
   function showReady(afterTrust){
     const c=capsule();
