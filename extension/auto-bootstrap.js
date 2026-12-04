@@ -217,7 +217,54 @@
       seen.add(id);
       items.push({id,el,level:'check',question:clean(r.originalQuestion||r.fieldLabel)||'This answer',value:value.length>40?value.slice(0,38)+'…':value,provenance:r.source==='profile-evidence'&&r.reason?r.reason:PROVENANCE[r.source]||'A best guess from your profile'});
     }
+    for(const [key,ai] of aiFilled){
+      const id='c:'+key;if(seen.has(id)||confirmed.has(id))continue;
+      const el=ai.el;if(!el?.isConnected||!E.visible(el)||state.manual.has(el)||state.manualKeys.has(key))continue;
+      seen.add(id);
+      items.push({id,el,level:'check',question:ai.question,value:ai.value.length>40?ai.value.slice(0,38)+'…':ai.value,provenance:`Answered by ${ai.by} from your profile`});
+    }
     return items;
+  }
+  // ── AI answers: questions the profile rules could not answer go to the user's own LLM, once per field. ──
+  // Filled answers count as ours and are shown as "Check our guess"; demographic and legal-consent questions never go.
+  const aiAsked=new Set(),aiFilled=new Map();
+  function aiCandidates(){
+    const out=[];
+    for(const item of reviewModel()){
+      if(item.level!=='needs'||!item.el?.isConnected||item.el.type==='file'||item.el.isContentEditable)continue;
+      const key=E.identity(item.el);if(aiAsked.has(key))continue;
+      const kind=ApplyKitQuestions.classify?.(item.question);
+      if(PRIVATE.has(kind)||kind==='LEGAL_CONSENT'||/\b(?:signature|sign your name|i certify|i agree|i consent|i acknowledge)\b/i.test(item.question))continue;
+      if(item.choices)out.push({item,key,q:{id:key,question:item.question,kind:'choice',options:item.choices.map(c=>c.label)}});
+      else if(item.essay||item.inline)out.push({item,key,q:{id:key,question:item.question,kind:item.essay?'essay':'text',...(item.el.maxLength>0?{maxLength:item.el.maxLength}:{})}});
+    }
+    return out;
+  }
+  async function aiAnswer(gen){
+    const list=aiCandidates();if(!list.length)return false;
+    for(const x of list)aiAsked.add(x.key);
+    const c=capsule(),quiet=['review','ready','learn','submitted','saved','submitting','trust','paused','offer'].includes(c.state.kind);
+    if(!quiet)c.set({kind:'filling',text:`Answering ${list.length} question${list.length===1?'':'s'} with AI…`,done:0,total:0});
+    let reply;
+    try{
+      const page=document.querySelector('[data-automation-id="jobPostingDescription"],.job-description,[class*="description"],main')?.innerText||'';
+      reply=await send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:page.slice(0,4000)},questions:list.map(x=>x.q)});
+    }catch(error){console.warn('ApplyKit AI answers:',error.message);if(!quiet&&!/^(?:review|ready)$/.test(capsule().state.kind))c.set({kind:'filling',text:'Filling…',done:0,total:0});return false;}
+    if(gen!==generation||state.cancelled||!reply?.answers?.length)return false;
+    const by=({nvidia:'NVIDIA',openai:'ChatGPT',gemini:'Gemini',claude:'Claude',groq:'Groq'})[reply.provider]||'AI';
+    let filled=0;
+    for(const a of reply.answers){
+      const x=list.find(l=>l.key===a.id),el=x?.item.el;
+      if(!el?.isConnected||state.manual.has(el)||state.manualKeys.has(x.key)||E.displayValue(el))continue;
+      if(x.q.kind==='choice'){
+        const index=x.q.options.indexOf(a.answer);if(index<0)continue;
+        if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));if(!opts[index])continue;setValue(el,opts[index].value);}
+        else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];if(!peers[index])continue;peers[index].click();for(const r of peers)counts.add(E.identity(r));}
+      }else{setValue(el,a.answer);state.expected.set(el,E.displayValue(el));}
+      counts.add(x.key);aiFilled.set(x.key,{el,question:x.item.question,value:a.answer,by});filled++;
+      ui?.flash?.([el]);
+    }
+    return filled>0;
   }
   // Essay questions: your two closest saved answers (by shared words), offered as starting points. Never filled silently.
   function pastAnswers(question){
@@ -541,7 +588,10 @@
       if(overwrite)state.lastOverwrite={filled:report.filled,preserved:report.preserved,unmatched:report.unmatched,cancelled:state.cancelled};
       if(!state.cancelled&&currentGeneration===generation)state.overwriteNext=false;
       if(state.cancelled)return;
-      status('VALIDATING');validate(report);status('READY_FOR_REVIEW · Final submission is manual',report);
+      status('VALIDATING');validate(report);
+      if(await aiAnswer(currentGeneration))validate(report);
+      if(state.cancelled||currentGeneration!==generation)return;
+      status('READY_FOR_REVIEW · Final submission is manual',report);
     }catch(error){showError(error);}
     finally{running=false;if(pending){pending=false;schedule();}}
   }
@@ -686,7 +736,7 @@
   observer=new MutationObserver(mutations=>{
     if(!enabled)return;
     watchRoots();
-    if(location.href!==route){route=location.href;trackedKey='';state.seen=new Set();state.corrected=new Set();state.touched=new WeakSet();state.expected=new Map();state.manualKeys=new Set();state.manual=new WeakSet();state.uploadedResumeId=null;upload=null;selection=null;counts.clear();lastReport=null;resolutionsById.clear();confirmed.clear();generation++;stopProgress();progressTotal=0;
+    if(location.href!==route){route=location.href;trackedKey='';state.seen=new Set();state.corrected=new Set();state.touched=new WeakSet();state.expected=new Map();state.manualKeys=new Set();state.manual=new WeakSet();state.uploadedResumeId=null;upload=null;selection=null;counts.clear();lastReport=null;resolutionsById.clear();confirmed.clear();aiAsked.clear();aiFilled.clear();generation++;stopProgress();progressTotal=0;
       // The next step of a multi-step application fills again: show it.
       if(ui&&!['offer','paused','hidden','learn','submitted','saved'].includes(ui.state.kind))ui.set({kind:'filling',text:'Filling…',done:0,total:0});}
     if(mutations.some(m=>!m.target.closest?.('[data-applykit-ui]')&&!m.target.getRootNode?.().host?.closest?.('[data-applykit-ui]')&&(m.type==='childList'||['hidden','aria-hidden','disabled','class','style'].includes(m.attributeName))))schedule();

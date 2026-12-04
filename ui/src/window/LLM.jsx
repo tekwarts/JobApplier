@@ -1,5 +1,5 @@
-// LLM API: the AI model that reads your CV when you add a profile. Pick ChatGPT, Gemini or Claude and paste your own API
-// key. The CV text goes straight from this browser to that provider (ApplyKitAI, extension/ai-extract.js); no ApplyKit
+// LLM API: the AI model that reads your CV when you add a profile and answers application questions the profile rules
+// can't. Pick ChatGPT, Gemini, Claude or NVIDIA and paste your own API key. Text goes straight from this browser to that provider (ApplyKitAI, extension/ai-extract.js); no ApplyKit
 // server is involved. Without a key, CVs are still read on this computer by the built-in parser.
 import { useState } from 'react';
 import { Button, Card, Chip, Icon, IconButton, Switch, TextField, Tile, toneVars } from '../components/index.js';
@@ -11,6 +11,7 @@ export const LLMS = [
   { id: 'openai', name: 'ChatGPT', by: 'OpenAI', tone: 'green', letter: 'G', keys: 'https://platform.openai.com/api-keys', models: ['gpt-4.1-mini', 'gpt-4.1'] },
   { id: 'gemini', name: 'Gemini', by: 'Google', tone: 'blue', letter: 'G', keys: 'https://aistudio.google.com/app/apikey', models: ['gemini-2.5-flash', 'gemini-2.5-pro'] },
   { id: 'claude', name: 'Claude', by: 'Anthropic', tone: 'amber', letter: 'C', keys: 'https://console.anthropic.com/settings/keys', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] },
+  { id: 'nvidia', name: 'NVIDIA', by: 'NVIDIA API catalog', tone: 'green', letter: 'N', keys: 'https://build.nvidia.com/settings/api-keys', models: ['nvidia/nemotron-3.5-super-vl-120b-a12b'] },
 ];
 // A short, fictional CV used by "Test": a real request with a few tokens, so you know the key and model work.
 const SAMPLE = 'Jordan Rivers\njordan.rivers@example.com · +1 555 010 0199 · Toronto, Canada\n\nEXPERIENCE\nSoftware Engineer, Acme Corp — Toronto, ON\nMar 2021 – Present\n• Built the billing service in Go\n\nEDUCATION\nUniversity of Example — BSc, Computer Science, 2017 – 2021\n\nSKILLS\nGo, PostgreSQL, Kubernetes';
@@ -53,16 +54,18 @@ export function LLM({ S, toast }) {
   const ready = aiReady(ai);
   return <div className="grid gap-5">
     <PageTitle title="LLM API" />
-    <p className="-mt-3 mb-0 max-w-[760px] text-sm text-ink-3">When you add a profile, an AI model reads your CV and fills in the profile for you: experience, education, skills and links. Use your own API key from ChatGPT, Gemini or Claude.</p>
+    <p className="-mt-3 mb-0 max-w-[760px] text-sm text-ink-3">An AI model reads your CV when you add a profile, and answers application questions your profile doesn't cover, using the profile you apply with. You check each AI answer in the dock before submitting. Use your own API key from ChatGPT, Gemini, Claude or NVIDIA.</p>
     <div className={cx('flex flex-wrap items-center gap-3.5 rounded-[18px] px-4 py-3.5', ready ? 'bg-good-wash' : 'bg-[#FFF8EF] shadow-[0_0_0_1px_#F7DFC4]')}>
       <Tile icon={ready ? 'check' : 'spark'} tone={ready ? 'green' : 'orange'} size={36} round />
       <div className="min-w-0 flex-1"><b className="block text-[14.5px]">{ready ? `${aiLabel(ai)} reads your CVs` : 'No AI model yet'}</b>
         <span className="text-[13px] text-ink-3">{ready ? `Model ${ai.models?.[ai.provider] || AI()?.PROVIDERS?.[ai.provider]?.model}. You still review the profile before using it.` : 'CVs are read on this computer by the built-in reader. An AI model is more accurate with unusual layouts.'}</span></div>
-      {ready ? <label className="flex items-center gap-2.5 text-sm font-medium"><Switch checked={ai.auto !== false} label="Use AI for every new profile" onChange={v => save({ auto: v }, v ? 'AI reads every new CV' : 'AI is off for new CVs')} />Use for every new profile</label> : null}</div>
-    <div className="grid items-start gap-4 lg:grid-cols-3">{LLMS.map(l => <Provider key={l.id} l={l} ai={ai} save={save} toast={toast} />)}</div>
+      {ready ? <div className="grid gap-2"><label className="flex items-center gap-2.5 text-sm font-medium"><Switch checked={ai.auto !== false} label="Use AI for every new profile" onChange={v => save({ auto: v }, v ? 'AI reads every new CV' : 'AI is off for new CVs')} />Read every new CV</label>
+        <label className="flex items-center gap-2.5 text-sm font-medium"><Switch checked={ai.answerQuestions !== false} label="Answer application questions with AI" onChange={v => save({ answerQuestions: v }, v ? 'AI answers questions your profile doesn\'t cover' : 'AI no longer answers questions')} />Answer application questions</label></div> : null}</div>
+    <div className="grid items-start gap-4 lg:grid-cols-2">{LLMS.map(l => <Provider key={l.id} l={l} ai={ai} save={save} toast={toast} />)}</div>
     <Card tone="gray" icon="lock" title="Privacy">
       <ul className="m-0 grid gap-1.5 pl-5 text-[13.5px] text-ink-2">
         <li>The text of your CV goes straight from this browser to the provider you choose. No ApplyKit server is involved.</li>
+        <li>To answer questions, the provider sees the questions, the job and the profile you apply with. Demographic, consent and signature questions are never sent.</li>
         <li>Your API keys stay in this browser and are not encrypted. Each provider bills your own account.</li>
         <li>What comes back is checked before it reaches your profile, and you review it before applying.</li></ul></Card>
   </div>;

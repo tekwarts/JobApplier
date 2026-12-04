@@ -1,5 +1,5 @@
 // UI pages are authenticated by their extension URL, including when opened in a tab.
-importScripts('resume-store.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js');
+importScripts('resume-store.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js', 'ai-extract.js');
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(error => console.error('ApplyKit storage:', error.message));
 const scripts = ['rules.js', 'history-rules.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'page-context.js', 'language-model.js', 'history-platforms.js', 'form-engine.js', 'application-tracker.js', 'content.js'];
 // A popup fill lets that tab report its application to the dashboard for a while, even without automatic access.
@@ -237,7 +237,7 @@ async function updateTrust(key,change){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
-  const allowed=['application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel'];
+  const allowed=['application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.frameId===0&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
@@ -290,6 +290,13 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       if(chrome.storage.session)await chrome.storage.session.set({[pickKey(sender.tab.id)]:{profileId:message.profileId,jobKey:job?.key||'',at:Date.now()}});
       if(job?.title&&message.learn!==false){const picks=[{title:job.title,profileId:message.profileId,at:new Date().toISOString()},...(saved.profilePicks||[]).filter(p=>p.title!==job.title)].slice(0,200);await chrome.storage.local.set({profilePicks:picks});}
       return {selected:message.profileId};}
+    // Questions the profile could not answer go, with the profile in use, straight to the user's own LLM provider.
+    if(message.type==='application:ai-answers'){
+      const {aiSettings:ai={}}=await chrome.storage.local.get('aiSettings');
+      if(!ai.provider||!String(ai.keys?.[ai.provider]||'').trim()||ai.answerQuestions===false)return {answers:[],off:true};
+      const job={jobTitle:String(message.job?.jobTitle||'').slice(0,200),company:String(message.job?.company||'').slice(0,200),description:String(message.job?.description||'').slice(0,4000)};
+      return ApplyKitAI.answer(ai,{profile:current.profile,job,questions:Array.isArray(message.questions)?message.questions.slice(0,40):[]});
+    }
     if(message.type==='application:track')return trackApplication(message.job,current);
     // The job-site login goes only to a Workday or SuccessFactors host's own content script, never with profile data.
     // The same saved job-site login serves SuccessFactors career sites (career*.sapsf.com/.eu).
