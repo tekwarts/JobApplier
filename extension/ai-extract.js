@@ -49,7 +49,7 @@ ${JSON.stringify(SCHEMA)}`;
     const json = await response.json().catch(() => ({}));
     if (!response.ok) {
       const reason = json?.error?.message || json?.error?.status || json?.message || response.statusText;
-      if (response.status === 401 || response.status === 403) throw new Error(`${label(provider)} rejected the API key (${response.status}). Check it in the AI extraction settings.`);
+      if (response.status === 401 || response.status === 403) throw new Error(`${label(provider)} rejected the API key (${response.status}). Check it on the LLM API page.`);
       if (response.status === 429) throw new Error(`${label(provider)} rate limit or quota reached. Try again later.`);
       throw new Error(`${label(provider)} request failed (${response.status}): ${reason}`);
     }
@@ -59,10 +59,12 @@ ${JSON.stringify(SCHEMA)}`;
   // One request per provider, each asking for JSON in its native way. Returns the raw JSON text.
   const callers = {
     async claude({ apiKey, model }, text) {
+      // Server-side refusal fallbacks exist for Opus, Sonnet 5.5 and Fable; Haiku has none, so it is sent without them.
+      const fallback = /^claude-(opus|sonnet-5-5|fable)/.test(model);
       const json = await post('https://api.anthropic.com/v1/messages', {
-        'x-api-key': apiKey, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01',
+        'x-api-key': apiKey, 'anthropic-version': '2026-10-21', ...(fallback ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
         'anthropic-dangerous-direct-browser-access': 'true',
-      }, { model, max_tokens: 16000, fallbacks: 'default', system: SYSTEM, output_config: { format: { type: 'json_schema', schema: SCHEMA } }, messages: [{ role: 'user', content: user(text) }] }, 'claude');
+      }, { model, max_tokens: 16000, ...(fallback ? { fallbacks: 'default' } : {}), system: SYSTEM, output_config: { format: { type: 'json_schema', schema: SCHEMA } }, messages: [{ role: 'user', content: user(text) }] }, 'claude');
       if (json.stop_reason === 'refusal') throw new Error('Claude declined to process this resume.');
       if (json.stop_reason === 'max_tokens') throw new Error('Claude\'s answer was cut off.');
       return (json.content || []).find(block => block.type === 'text')?.text;
@@ -132,9 +134,9 @@ ${JSON.stringify(SCHEMA)}`;
 
   async function extract(settings, resumeText) {
     const provider = settings?.provider, caller = callers[provider];
-    if (!caller) throw new Error('Choose an AI provider in the AI extraction settings.');
+    if (!caller) throw new Error('Choose ChatGPT, Gemini or Claude on the LLM API page.');
     const apiKey = String(settings.keys?.[provider] || '').trim();
-    if (!apiKey) throw new Error(`Add your ${label(provider)} API key in the AI extraction settings.`);
+    if (!apiKey) throw new Error(`Add your ${label(provider)} API key on the LLM API page.`);
     const model = String(settings.models?.[provider] || '').trim() || PROVIDERS[provider].model;
     const profile = validate(parseJSON(await caller({ apiKey, model }, resumeText), provider));
     return { profile, provider, model };

@@ -1,6 +1,6 @@
-// The ApplyKit window: five sections in a quiet sidebar — Profiles (each one listed), Common Q&A, Learned Q&A, Accounts,
+// The ApplyKit window: a quiet sidebar — Profiles (each one listed), Common Q&A, Learned Q&A, Accounts, LLM API,
 // and, set apart below, Application history. There are no settings: every job site is supported by default.
-// Routes: #profiles[/<id>|/new] #common #learned #accounts #history[/<stage>] #application/<id>. Older links
+// Routes: #profiles[/<id>|/new] #common #learned #accounts #llm #history[/<stage>] #application/<id>. Older links
 // (#about #resumes #resume/<id> #answers #applications #settings #sites …) land on the matching section.
 import { useEffect, useState } from 'react';
 import { Avatar, Icon, Tile, useToast } from '../components/index.js';
@@ -11,11 +11,12 @@ import { Common } from './Common.jsx';
 import { Learned } from './Learned.jsx';
 import { Accounts } from './Accounts.jsx';
 import { History } from './History.jsx';
+import { LLM } from './LLM.jsx';
 
 const PANE_OF = { profiles: 'profiles', about: 'profiles', resumes: 'profiles', home: 'profiles', overview: 'profiles', story: 'profiles', compare: 'profiles',
   common: 'common', work: 'common', looking: 'common', private: 'common', facts: 'common',
   learned: 'learned', answers: 'learned', accounts: 'accounts', settings: 'accounts', sites: 'accounts', data: 'accounts',
-  history: 'history', applications: 'history' };
+  history: 'history', applications: 'history', llm: 'llm', ai: 'llm' };
 function parse(hash) {
   const h = hash.replace(/^#/, ''), [head, a] = h.split('/').map(x => x && decodeURIComponent(x));
   if ((head === 'profiles' || head === 'resumes') && (a === 'new' || a === 'add')) return { pane: 'profiles', add: true };
@@ -25,7 +26,7 @@ function parse(hash) {
   return { pane: PANE_OF[head] || 'profiles' };
 }
 export const go = hash => { if (location.hash.slice(1) === hash) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
-const TITLES = { profiles: 'Profiles', common: 'Common Q&A', learned: 'Learned Q&A', accounts: 'Accounts', history: 'Application history' };
+const TITLES = { profiles: 'Profiles', common: 'Common Q&A', learned: 'Learned Q&A', accounts: 'Accounts', llm: 'LLM API', history: 'Application history' };
 
 export function App() {
   const { S, files } = useData(), toast = useToast(), act = actions(toast);
@@ -54,6 +55,7 @@ export function App() {
       {link('common', 'Common Q&A', 'list')}
       {link('learned', 'Learned Q&A', 'spark', S.pendingAnswers.length, true)}
       {link('accounts', 'Accounts', 'key')}
+      {link('llm', 'LLM API', 'zap', null)}
       <div role="separator" className="mx-2.5 mb-3.5 mt-4 h-px bg-[#E4E4E0]" />
       {link('history', 'Application history', 'clock', S.applications.length)}
       <div className="min-h-3 flex-1" />
@@ -61,7 +63,7 @@ export function App() {
     </nav>
     {full ? <div className="h-screen min-w-0 overflow-hidden"><Profiles {...ctx} /></div>
       : <main className="h-screen min-w-0 overflow-y-auto px-10 pb-40 pt-8 max-md:px-4"><div className="mx-auto max-w-[1180px]">
-        {route.pane === 'common' ? <Common {...ctx} /> : route.pane === 'learned' ? <Learned {...ctx} /> : route.pane === 'accounts' ? <Accounts {...ctx} /> : <History {...ctx} />}</div></main>}
-    <AddProfile open={adding} onClose={() => setAdding(false)} S={S} act={act} go={go} />
+        {route.pane === 'common' ? <Common {...ctx} /> : route.pane === 'learned' ? <Learned {...ctx} /> : route.pane === 'accounts' ? <Accounts {...ctx} /> : route.pane === 'llm' ? <LLM {...ctx} /> : <History {...ctx} />}</div></main>}
+    <AddProfile open={adding} onClose={() => setAdding(false)} S={S} act={act} go={go} toast={toast} />
   </div>;
 }
