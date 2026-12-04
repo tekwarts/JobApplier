@@ -78,7 +78,7 @@ async function stop(tabId) {
   return { stopped: true };
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  const trusted = sender.id === chrome.runtime.id && ['options.html', 'sidepanel.html', 'you.html', 'welcome.html'].some(page => sender.url?.split(/[?#]/)[0] === chrome.runtime.getURL(page));
+  const trusted = sender.id === chrome.runtime.id && ['options.html', 'sidepanel.html', 'you.html', 'welcome.html', 'app/panel.html', 'app/window.html'].some(page => sender.url?.split(/[?#]/)[0] === chrome.runtime.getURL(page));
   if (!trusted || message.type === 'application:sync-auto') return;
   (async () => {
     switch (message.type) {
@@ -121,7 +121,7 @@ async function manualTrackContext(sender) {
 }
 
 // Automatic execution is installed only for origins the user has granted to ApplyKit.
-const automaticScripts = ['rules.js','history-rules.js','adapters.js','application-policy.js','question-engine.js','page-context.js','language-model.js','history-platforms.js','form-engine.js','upload-manager.js','workday-auth.js','successfactors-auth.js','application-tracker.js','profile-match.js','flags.js','capsule.js','auto-bootstrap.js'];
+const automaticScripts = ['rules.js','history-rules.js','adapters.js','application-policy.js','question-engine.js','page-context.js','language-model.js','history-platforms.js','form-engine.js','upload-manager.js','workday-auth.js','successfactors-auth.js','application-tracker.js','profile-match.js','dock.js','auto-bootstrap.js'];
 let automaticRegistration=Promise.resolve();
 function syncAutomaticScripts(){
   const next=automaticRegistration.then(registerAutomaticScripts);
@@ -236,7 +236,7 @@ async function updateTrust(key,change){
   await chrome.storage.local.set({fillTrust});return t;
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
-  const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
+  const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
   const allowed=['application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.frameId===0&&sender.id===chrome.runtime.id){
@@ -299,7 +299,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       if(!account?.password||account.enabled===false)return null;
       return {email:account.email||current.profile.email||'',password:account.password,autoCreate:account.autoCreate!==false};
     }
-    if(message.type==='application:open-preferences'){const section=/^[a-z-]{1,20}$/.test(message.section||'')?message.section:'answers';const base=chrome.runtime.getURL('you.html'),url=base+'#'+section,[open]=await chrome.tabs.query({url:base+'*'}).catch(()=>[]);
+    if(message.type==='application:open-preferences'){const section=/^[a-z-]{1,20}$/.test(message.section||'')?message.section:'answers';const base=chrome.runtime.getURL('app/window.html'),url=base+'#'+section,[open]=await chrome.tabs.query({url:base+'*'}).catch(()=>[]);
       // One You window: reuse the open tab instead of piling up new ones.
       if(open){await chrome.tabs.update(open.id,{url,active:true});await chrome.windows.update(open.windowId,{focused:true}).catch(()=>{});}else await chrome.tabs.create({url});return {opened:true};}
     const saved=await chrome.storage.local.get(['profiles','applicationPreferences']);

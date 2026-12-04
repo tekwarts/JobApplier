@@ -1,0 +1,184 @@
+// The dock's UI: one light card, centred at the bottom. A bar (icon · what's happening · profile · one button · ⋯) and, above
+// it in the same card, a sheet for the profile picker, the questions only you can answer (one at a time), the review, the
+// submit and the success animation. Drawn only from the reusable components.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Avatar, Button, Chip, Flag, Icon, IconButton, Switch, Tile, Kbd } from '../components/index.js';
+import { cx } from '../lib/cx.js';
+
+const isText = el => el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' && /^(text|email|tel|url|number|search|)$/i.test(el.type || '')) && !el.closest?.('[role="combobox"]') && !el.getAttribute('role');
+const stepOf = st => st.step && st.step.total > 1 ? `Step ${st.step.index + 1} of ${st.step.total}${st.step.name ? ' · ' + st.step.name : ''}` : '';
+
+function Ring({ p, spin }) {
+  const C = 2 * Math.PI * 12;
+  return <svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true" className={cx('flex-none', spin && 'spin-slow')} style={spin ? { animation: 'spin .9s linear infinite' } : undefined}>
+    <circle cx="15" cy="15" r="12" fill="none" stroke="#E6ECFB" strokeWidth="3.5" />
+    <circle cx="15" cy="15" r="12" fill="none" stroke="#3366F0" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={spin ? C * .72 : C * (1 - Math.max(0, Math.min(1, p)))} transform="rotate(-90 15 15)" style={{ transition: 'stroke-dashoffset .3s linear' }} /></svg>;
+}
+const Glyph = ({ kind, p, spin }) => kind === 'ring' ? <Ring p={p} spin={spin} />
+  : kind === 'logo' ? <Tile tone="blue" size={30}>A</Tile>
+  : kind === 'dot' ? <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-[#FFF1E2]"><span className="h-2.5 w-2.5 rounded-full bg-warn-dot" /></span>
+  : kind === 'check' ? <Tile icon="check" tone="green" size={30} round />
+  : kind === 'red' ? <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-bad-wash"><span className="h-2 w-2 rounded-full bg-bad" /></span>
+  : <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-tint"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-ink-4" /></span>;
+
+function Text({ main, sub, tone }) {
+  return <div className="flex min-w-0 flex-1 flex-col gap-px" aria-live="polite">
+    <span className="truncate text-sm font-semibold">{main}</span>
+    {sub ? <span className={cx('truncate text-[12.5px]', tone === 'warm' ? 'text-warn' : tone === 'ok' ? 'font-medium text-good' : 'text-ink-3')}>{sub}</span> : null}</div>;
+}
+function ProfileChip({ ctl, enabled }) {
+  const { store, handlers } = ctl, list = handlers.profiles?.() || [], p = list.find(x => x.active) || null, st = store.state;
+  const who = p ? [p.preferredName || p.firstName, p.label].filter(Boolean).join(' · ') : st.who || st.version || 'Your profile';
+  const can = enabled && list.length > 1;
+  return <button type="button" disabled={!can} aria-expanded={can ? store.ui.picker : undefined} aria-label={can ? `Filling as ${who}. Change profile` : `Filling as ${who}`}
+    onClick={e => { e.stopPropagation(); store.ui$({ picker: !store.ui.picker }); }}
+    className={cx('flex h-[42px] max-w-[230px] flex-none items-center gap-2 rounded-full border border-line bg-white pl-1.5 pr-2.5 transition', can ? 'cursor-pointer hover:border-line-hover hover:shadow-lift' : 'cursor-default', !enabled && 'opacity-55')}>
+    <Avatar person={p || { name: who }} size={32} />
+    <span className="flex min-w-0 flex-col items-start leading-tight"><span className="text-[10.5px] text-ink-3">Filling as</span><b className="max-w-[160px] truncate text-[13px] font-semibold">{who}</b></span>
+    {can ? <Icon name="chevron" size={11} className={cx('text-ink-3 transition-transform', store.ui.picker && 'rotate-180')} /> : null}</button>;
+}
+
+function PickerSheet({ ctl }) {
+  const { store, handlers } = ctl, list = handlers.profiles?.() || [], after = store.state.kind !== 'offer';
+  return <>
+    <div className="flex items-center gap-2.5"><h2 className="m-0 flex-1 text-[15px] font-semibold">Fill as which profile?</h2><IconButton icon="x" label="Close" onClick={() => store.ui$({ picker: false })} /></div>
+    <div role="radiogroup" aria-label="Profiles" className="grid gap-2">{list.map(p => <button key={p.id} type="button" role="radio" aria-checked={Boolean(p.active)}
+      onClick={() => { store.ui$({ picker: false }); if (!p.active) handlers.pickProfile?.(p.id); }}
+      className={cx('flex w-full items-center gap-3 rounded-[14px] px-3 py-[11px] text-left transition', p.active ? 'bg-[#F5F8FF] shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white shadow-[inset_0_0_0_1px_#E6E8EC] hover:shadow-[inset_0_0_0_1px_#CDD2DA]')}>
+      <span className={cx('h-[18px] w-[18px] flex-none rounded-full', p.active ? 'border-[5px] border-accent' : 'border-[1.5px] border-[#C3C6CE]')} />
+      <Avatar person={p} size={40} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5"><b className="truncate text-sm font-semibold">{[[p.preferredName || p.firstName, p.lastName].filter(Boolean).join(' '), p.label].filter(Boolean).join(' · ') || p.label}</b>
+        <span className="flex items-center gap-1.5 truncate text-xs text-ink-3"><Flag country={p.country} width={16} />{[p.city, p.email].filter(Boolean).join(' · ')}</span></span>
+      {p.best ? <Chip tone="good">Best match</Chip> : p.isDefault ? <Chip>Default</Chip> : null}</button>)}</div>
+    {after ? <p className="m-0 text-xs text-ink-3">Switching updates the fields that come from your profile. Anything you typed stays.</p> : null}</>;
+}
+
+function QuestionSheet({ ctl }) {
+  const { store, handlers } = ctl, item = ctl.curItem();
+  const [text, setText] = useState(''), [remember, setRemember] = useState(true);
+  useEffect(() => { setText(store.drafts.get(item?.id) ?? item?.value ?? ''); setRemember(store.drafts.has(item?.id + ':r') ? store.drafts.get(item?.id + ':r') : item?.remember?.on !== false); }, [item?.id]); // eslint-disable-line
+  if (!item) return null;
+  const all = ctl.allItems(), needs = all.filter(i => i.level === 'needs'), qi = needs.indexOf(item), left = ctl.unresolved().length;
+  const use = () => { const v = text.trim(); if (!v) return; handlers.answer?.(item, v, remember && Boolean(item.remember)); ctl.resolveItem(item); };
+  return <>
+    <div className="flex items-center gap-2.5">
+      <span className={cx('text-[11px] font-semibold uppercase tracking-[.07em]', item.level === 'check' ? 'text-warn' : 'text-[#C2590A]')}>{item.level === 'check' ? 'Check our guess' : `Question ${qi + 1} of ${needs.length}`}</span>
+      <div className="ml-0.5 flex gap-1">{all.map(i => <button key={i.id} type="button" aria-label={(store.done.has(i.id) ? 'Answered: ' : 'Go to: ') + i.question} onClick={() => { if (!store.done.has(i.id)) ctl.go(i.id); }}
+        className={cx('h-1.5 w-5 rounded-full', store.done.has(i.id) ? 'bg-[#8FD3B0]' : i.id === item.id ? 'bg-accent' : 'bg-[#E3E5E9]')} />)}</div>
+      <span className="flex-1" />
+      {item.el ? <IconButton icon="target" label="Find this field on the page" onClick={() => handlers.jump?.(item, true)} /> : null}
+      <IconButton icon="chevron" label="Hide questions" onClick={() => store.ui$({ qOpen: false })} /></div>
+    <div className="break-words text-[16.5px] font-semibold leading-snug tracking-[-.01em]" title={item.question}>{item.question}</div>
+    {item.level === 'check' ? <>
+      <p className="-mt-1 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance || 'A best guess from your profile.'}</p>
+      <div className="flex items-baseline justify-between gap-3 rounded-xl bg-warn-wash px-3 py-2.5"><span className="text-[13px] text-[#6A3A0A]">We filled</span><b className="truncate text-base font-bold" title={item.value}>{item.value}</b></div>
+      <div className="flex flex-wrap gap-2"><Choice on onClick={() => ctl.resolveItem(item)}>Looks right</Choice><Choice onClick={() => handlers.jump?.(item)}>Change it on the page</Choice></div>
+    </> : <>
+      {item.provenance ? <p className="-mt-1 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance}</p> : null}
+      {item.choices?.length ? <div role="group" aria-label={item.question} className="flex flex-wrap gap-2">{item.choices.map((c, i) => <Choice key={i} on={c.on} title={c.label}
+          onClick={() => { handlers.choose?.(item, i, remember && Boolean(item.remember)); ctl.resolveItem(item); }}>{c.label}</Choice>)}</div>
+        : item.inline && isText(item.el) ? <div className="flex gap-2">
+          <input value={text} onChange={e => { setText(e.target.value); store.drafts.set(item.id, e.target.value); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); use(); } }}
+            aria-label={item.question} placeholder={item.placeholder || 'Your answer'} autoFocus
+            className="h-[42px] min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-sm shadow-field outline-none transition focus:border-accent focus:shadow-ring" />
+          <Button size="sm" className="h-[42px]" onClick={use}>Use</Button></div>
+        : item.essay ? <>{(item.suggestions || []).map((sg, i) => <button key={i} type="button" title={sg.answer} onClick={() => { handlers.answer?.(item, sg.answer, false); ctl.resolveItem(item); }}
+            className="flex w-full flex-col gap-0.5 rounded-xl bg-[#F5F8FF] px-3 py-2.5 text-left hover:bg-[#EDF2FF]"><small className="text-[11.5px] font-semibold text-accent">Start from a past answer</small>
+            <span className="text-[12.5px] leading-snug text-[#2A2E36]">{sg.answer.length > 150 ? sg.answer.slice(0, 148) + '…' : sg.answer}</span></button>)}
+          <div className="flex flex-wrap gap-2"><Choice onClick={() => handlers.jump?.(item)}>Write it on the page</Choice></div></>
+        : <div className="flex flex-wrap gap-2"><Choice onClick={() => handlers.jump?.(item)}>{item.el?.type === 'file' ? 'Attach it on the page' : 'Answer it on the page'}</Choice></div>}
+    </>}
+    <div className="flex items-center gap-2 pt-0.5">
+      {item.remember && item.level !== 'check' ? <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-2"><Switch checked={remember} label={item.remember.label} onChange={v => { setRemember(v); store.drafts.set(item.id + ':r', v); }} />{item.remember.label}</label> : null}
+      <span className="flex-1" />
+      {left > 1 ? <Button variant="tint" size="sm" onClick={() => ctl.go(ctl.nextAfter(item.id))}>Skip</Button> : null}</div></>;
+}
+function Choice({ on, children, ...rest }) {
+  return <button type="button" {...rest} className={cx('h-[38px] max-w-full truncate rounded-full px-4 text-[13.5px] transition', on ? 'bg-accent-wash font-semibold text-accent-deep shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white font-medium shadow-[inset_0_0_0_1px_#DADCE1] hover:shadow-[inset_0_0_0_1px_#B9BEC8]')}>{children}</button>;
+}
+function ReviewSheet({ st }) {
+  const m = st.summary || {};
+  return <>
+    <h2 className="m-0 text-[15px] font-semibold">What {m.company || 'the employer'} will receive</h2>
+    <dl className="m-0 overflow-hidden rounded-xl bg-[#FAFBFC] shadow-[0_0_0_1px_#EEF0F3]">{(m.rows || []).map(([k, v]) => <div key={k} className="flex gap-2.5 border-b border-line-2 px-3 py-2 text-[13px] last:border-b-0">
+      <dt className="w-[130px] flex-none text-ink-3">{k}</dt><dd className="m-0 min-w-0 flex-1 truncate font-medium" title={v}>{v}</dd></div>)}</dl>
+    {m.warn ? <p className="m-0 text-xs font-medium text-warn">{m.warn}</p> : null}
+    <p className="m-0 text-xs text-ink-3">ApplyKit presses {m.company ? `${m.company}’s` : 'the page’s'} own “{st.primary?.label || 'Submit'}” button, nothing else.</p></>;
+}
+function SubmittingSheet({ company }) {
+  return <div className="flex flex-col items-center gap-2.5 px-2 pb-1.5 pt-3.5 text-center">
+    <svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><circle cx="42" cy="42" r="36" fill="#F5F8FF" stroke="#E6ECFB" strokeWidth="5" />
+      <g style={{ animation: 'spin .9s linear infinite', transformOrigin: '42px 42px' }}><path d="M42 6a36 36 0 0 1 36 36" fill="none" stroke="#3366F0" strokeWidth="5" strokeLinecap="round" /></g></svg>
+    <div className="text-[17px] font-bold">Submitting to {company || 'the employer'}…</div><div className="text-[13px] text-ink-3">Pressing the site’s own Submit button</div></div>;
+}
+function SuccessSheet({ title }) {
+  return <div role="status" className="flex flex-col items-center gap-2.5 px-2 pb-1.5 pt-3.5 text-center">
+    <div className="fid-badge h-[84px] w-[84px] rounded-full"><svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><circle cx="42" cy="42" r="36" fill="#EEFAF4" />
+      <circle className="fid-ring" cx="42" cy="42" r="36" fill="none" stroke="#1FA971" strokeWidth="5" strokeLinecap="round" transform="rotate(-90 42 42)" />
+      <path className="fid-check" d="M28 43l10 10 19-21" fill="none" stroke="#1FA971" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+    <div className="fade-up-1 text-[17px] font-bold">Successfully added to application history</div>
+    {title ? <div className="fade-up-2 text-[13px] text-ink-3">{title}</div> : null}</div>;
+}
+function Menu({ ctl, onClose }) {
+  const items = ctl.handlers.menu?.() || [], ref = useRef(null);
+  useEffect(() => { ref.current?.querySelector('button')?.focus({ preventScroll: true }); }, []);
+  return <div ref={ref} role="menu" onKeyDown={e => { const list = [...ref.current.querySelectorAll('button')], i = list.indexOf(e.target);
+      if (e.key === 'Escape') onClose(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus(); } }}
+    className="grid min-w-[230px] max-w-[300px] animate-up gap-px self-end rounded-[14px] bg-white p-1.5 shadow-pop">
+    {items.map((it, i) => it === '-' ? <div key={i} className="mx-2 my-1 h-px bg-line-2" /> : it.heading ? <div key={i} className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-[.05em] text-ink-4">{it.heading}</div>
+      : <button key={i} type="button" role={it.checked !== undefined ? 'menuitemradio' : 'menuitem'} aria-checked={it.checked === undefined ? undefined : String(it.checked)} onClick={() => { onClose(); it.run(); }}
+        className="flex h-9 w-full items-center gap-2.5 rounded-[9px] px-3 text-left text-sm hover:bg-[#F2F6FF] focus:bg-[#F2F6FF] focus:outline-none">{it.label}{it.checked ? <Icon name="check" size={14} strokeWidth={2.2} className="ml-auto text-accent" /> : null}</button>)}</div>;
+}
+
+export function Dock({ ctl }) {
+  const { store, handlers } = ctl;
+  useSyncExternalStore(store.subscribe, () => store.v);
+  const st = store.state, ui = store.ui, kind = st.kind;
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { ctl.redraw(); }, [ui.qCur, ui.qOpen]); // eslint-disable-line
+  useEffect(() => { if (!menu) return; const away = e => { if (!e.composedPath().some(n => n?.dataset?.dockRoot)) setMenu(false); }; document.addEventListener('pointerdown', away, true); return () => document.removeEventListener('pointerdown', away, true); }, [menu]);
+  if (ui.hidden) return null;
+  const ji = handlers.job?.() || {}, job = [st.jobTitle || ji.jobTitle, st.company || ji.company].filter(Boolean).join(' · ');
+  let glyph = null, main = '', sub = '', subTone = '', chip = null, buttons = [], sheet = null, menuOk = Boolean(handlers.menu), say = '';
+  const btn = (label, run, variant = 'primary', extra) => <Button key={label} variant={variant} onClick={e => { e.stopPropagation(); run(); }}>{label}{extra}</Button>;
+  if (kind === 'offer') { glyph = <Glyph kind="logo" />; main = 'Ready to fill'; sub = job || 'This application'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Fill', () => { store.ui$({ picker: false }); handlers.fill?.(); })]; }
+  else if (kind === 'filling') { const p = st.total ? Math.min(1, st.done / st.total) : 0; glyph = <Glyph kind="ring" p={p} spin={!st.total} />; main = st.total ? `Filling · ${Math.round(p * 100)}%` : st.text || 'Filling…'; sub = st.total ? (st.text && st.text !== 'Filling…' ? st.text : job || 'Watch the page fill') : job; chip = <ProfileChip ctl={ctl} />; }
+  else if (kind === 'review') {
+    const left = ctl.unresolved(), n = left.filter(i => i.level === 'needs').length, c = left.filter(i => i.level === 'check').length;
+    glyph = <Glyph kind="dot" />; main = stepOf(st) || 'Almost done'; sub = [n ? `${n} question${n === 1 ? '' : 's'}` : '', c ? `${c} to check` : ''].filter(Boolean).join(' · ') + ' left'; subTone = 'warm'; chip = <ProfileChip ctl={ctl} enabled />;
+    if (!ui.qOpen || ui.picker) buttons = [btn(`Answer ${left.length}`, () => { store.ui$({ picker: false, qOpen: true }); const it = ctl.curItem(); if (it) handlers.reveal?.(it); }, 'warm')];
+    if (ui.qOpen && !ui.picker) sheet = <QuestionSheet ctl={ctl} />;
+  } else if (kind === 'ready') {
+    const p = st.primary, step = stepOf(st);
+    if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || job || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} />; }
+    else if (p) { glyph = <Glyph kind="check" />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = st.step?.name || job; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn(p.label || 'Continue', () => handlers.press?.(), 'primary', <Kbd>⌘↩</Kbd>)]; }
+    else { glyph = <Glyph kind="check" />; main = 'All filled'; sub = 'Submit on the page when you’re ready'; chip = <ProfileChip ctl={ctl} enabled />; if (st.canGo) buttons = [btn('Go to Submit', () => handlers.goSubmit?.(), 'tint')]; }
+  } else if (kind === 'submitting') { glyph = <Glyph kind="ring" spin />; main = 'Submitting…'; sub = 'Don’t close this tab'; sheet = <SubmittingSheet company={st.company || ji.company} />; menuOk = false; }
+  else if (['submitted', 'saved', 'learn'].includes(kind)) { sheet = <SuccessSheet title={[st.jobTitle || ji.jobTitle, st.company || ji.company].filter(Boolean).join(' · ')} />; menuOk = false; }
+  else if (kind === 'trust') { glyph = <Glyph kind="logo" />; main = `Fill ${st.platform} forms automatically?`; sub = 'You can change this in Settings'; buttons = [btn('Not now', () => handlers.trust?.(false), 'tint'), btn('Turn on', () => handlers.trust?.(true))]; menuOk = false; }
+  else if (kind === 'best-effort') { glyph = <Glyph kind="hollow" />; main = 'Filled what we could'; sub = 'This site isn’t a known form. Check every field.'; chip = <ProfileChip ctl={ctl} enabled />; }
+  else if (kind === 'paused') { glyph = <Glyph kind="hollow" />; main = 'Paused on this site'; sub = 'ApplyKit won’t fill here'; buttons = [btn('Resume', () => handlers.resume?.(), 'tint')]; }
+  else if (kind === 'notice') { glyph = <Glyph kind={st.tone === 'amber' ? 'dot' : 'logo'} />; main = st.text; sub = st.sub; if (st.action) buttons = [btn(st.action.label, st.action.run, st.action.quiet ? 'tint' : 'primary')]; }
+  else if (kind === 'error') { glyph = <Glyph kind="red" />; main = 'Something went wrong'; sub = st.text || ''; if (st.action) buttons = [btn(st.action.label, st.action.run, 'tint')]; }
+  if (ui.picker && ['offer', 'review', 'ready', 'best-effort'].includes(kind)) sheet = <PickerSheet ctl={ctl} />;
+  const hasBar = Boolean(glyph), mini = ui.mini && hasBar;
+  const sheetKey = kind + (ui.picker ? ':p' : kind === 'review' ? ':' + (ctl.curItem()?.id || '') : '');
+  return <div data-dock-root="1" className="fixed left-1/2 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center gap-2 font-sans text-ink antialiased transition-[bottom] duration-500"
+    style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>
+    {ui.callout ? <div role="status" className="flex max-w-[min(480px,calc(100vw-32px))] animate-up items-center gap-2 rounded-full bg-white py-1 pl-3.5 pr-1.5 text-[13px] shadow-pop">
+      <span className="truncate"><b className="font-semibold">{ui.callout.title}</b>{ui.callout.sub ? ' · ' + ui.callout.sub : ''}</span>
+      <Button size="sm" onClick={() => { const c = ui.callout; store.ui$({ callout: null }); c.run(); }}>{ui.callout.action || 'Switch'}</Button>
+      <IconButton icon="x" label="Dismiss" size={28} onClick={() => store.ui$({ callout: null })} /></div> : null}
+    {menu ? <Menu ctl={ctl} onClose={() => setMenu(false)} /> : null}
+    <div key={ui.enter} data-card="1" onClick={() => { if (mini) ctl.miniOff(); }}
+      className={cx('overflow-hidden bg-white shadow-dock transition-[width,border-radius] duration-300', mini ? 'w-12 cursor-pointer rounded-3xl' : 'w-[min(560px,calc(100vw-24px))] rounded-[20px]', ui.leaving ? 'animate-leave' : 'animate-cardIn')}>
+      {sheet && !mini ? <section key={sheetKey} className={cx('flex max-h-[min(460px,62vh)] animate-up flex-col gap-3 overflow-auto overscroll-contain px-4 pb-3.5 pt-4', hasBar && 'border-b border-line-2')}
+        onKeyDown={e => { if (e.key === 'Escape') store.ui$(ui.picker ? { picker: false } : { qOpen: false }); }}>{sheet}</section> : null}
+      {hasBar ? <div role="group" aria-label="ApplyKit" className={cx('flex items-center gap-2.5', mini ? 'justify-center p-[9px]' : 'min-h-[62px] py-2.5 pl-3.5 pr-2.5')}>
+        {glyph}{mini ? null : <><Text main={main} sub={sub} tone={subTone} />{chip}{buttons}
+          {menuOk ? <IconButton icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}</>}
+      </div> : null}
+    </div>
+    <span className="sr-only" role="status" aria-live="polite">{say || main}</span>
+  </div>;
+}

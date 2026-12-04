@@ -10,11 +10,12 @@ await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 860,
 await page.goto("file://" + fixtures + "northwind-apply.html"); await page.waitForTimeout(400);
 await inject(page, { profiles: ["Backend Engineer-Alex Morgan.pdf", "Data Engineer-Alex Morgan.pdf"] });
 const R = `document.querySelector('aside[data-applykit-ui]').shadowRoot`;
-const dock = () => page.evaluate(new Function(`const r=${R};const c=r.querySelector('.card'),s=r.querySelector('.sheet'),b=r.querySelector('.bar');const dk=r.querySelector('.dock');return {hidden:dk.hidden,bar:b.hidden?null:b.innerText.replace(/\\s+/g,' ').trim(),sheet:s.hidden?null:s.innerText.replace(/\\s+/g,' ').trim().slice(0,300),cls:c.className,w:Math.round(c.getBoundingClientRect().width)}`));
-const click = sel => page.evaluate(new Function(`const el=[...${R}.querySelectorAll(${JSON.stringify(sel.css)})].find(e=>${sel.text ? `e.textContent.includes(${JSON.stringify(sel.text)})` : 'true'});if(!el)return false;el.click();return true;`));
+const dock = () => page.evaluate(new Function(`const r=${R};const c=r.querySelector('[data-card]'),s=r.querySelector('[data-card] section'),b=r.querySelector('[data-card] [role=group]');const t=e=>e?e.innerText.replace(/\\s+/g,' ').trim().slice(0,300):null;const box=c&&c.getBoundingClientRect();return {hidden:!c,bar:t(b),sheet:t(s),w:box?Math.round(box.width):0,centre:box?Math.round(box.left+box.width/2-document.documentElement.clientWidth/2):null}`));
+const MAP = { '.pchip': 'button[aria-label^="Filling as"]', '.pick': '[role=radio]', '.btn': 'button', '.bar .btn': '[role=group] button', '.sheet .ch': 'section button', '.sheet .btn': 'section button', '.sheet .sugg': 'section button' };
+const click = sel => page.evaluate(new Function(`const all=[...${R}.querySelectorAll(${JSON.stringify(MAP[sel.css] || sel.css)})];const t=${JSON.stringify(sel.text || '')};const el=t?(all.find(e=>e.textContent.trim()===t)||all.find(e=>e.textContent.includes(t))):all[0];if(!el)return false;el.click();return true;`));
 const res = [], ok = (c, m, x) => res.push((c ? "PASS " : "FAIL ") + m + (x !== undefined ? " " + JSON.stringify(x).slice(0, 260) : ""));
 await page.waitForTimeout(1500);
-let d = await dock(); ok(/Ready to fill/.test(d.bar) && /Filling as/.test(d.bar) && !/fields/.test(d.bar), "offer: ready to fill, profile chip, no field count", d);
+let d = await dock(); ok(/Ready to fill/.test(d.bar) && /Filling as/.test(d.bar) && !/fields/.test(d.bar) && Math.abs(d.centre) <= 1, "offer: centred, ready to fill, profile chip, no field count", d);
 await page.screenshot({ path: out + "dock-1-offer.png" });
 ok(await click({ css: ".pchip" }), "chip opens picker"); await page.waitForTimeout(300);
 d = await dock(); ok(/Fill as which profile/.test(d.sheet || ""), "picker sheet", d.sheet);
@@ -24,16 +25,16 @@ d = await dock(); ok(/Data/.test(d.bar) && !d.sheet, "offer now fills as Data", 
 ok(await click({ css: ".btn", text: "Fill" }), "press Fill");
 await page.waitForTimeout(700); d = await dock(); ok(/Filling|Almost|Question/.test(d.bar + d.sheet), "filling shows progress", d.bar);
 await page.screenshot({ path: out + "dock-3-filling.png" });
-await page.waitForFunction(new Function(`return ${R}.querySelector('.sheet:not([hidden]) .qt')`), undefined, { timeout: 15000 }).catch(() => {});
+await page.waitForFunction(new Function(`return ${R}.querySelector('[data-card] section')`), undefined, { timeout: 15000 }).catch(() => {});
 d = await dock(); ok(/Question 1 of/i.test(d.sheet || ""), "review: first question in sheet above bar", d);
 await page.screenshot({ path: out + "dock-4-question.png" });
 await page.setInputFiles('#resume', '/Users/lixiong/Desktop/JobApplyAssistant/tests/fixtures/mock-resume.pdf'); await page.waitForTimeout(1500);
 // Answer each question in turn from the dock.
 for (let i = 0; i < 8; i++) {
   d = await dock(); if (!d.sheet || !/Question|Check our guess/i.test(d.sheet)) break;
-  const kind = await page.evaluate(new Function(`const s=${R}.querySelector('.sheet');return s.querySelector('.fld input')?'text':s.querySelectorAll('.chips .ch').length>1&&!s.querySelector('.val')?'chips':s.querySelector('.val')?'check':s.querySelector('.sugg')?'sugg':'other'`));
-  if (kind === 'text') await page.evaluate(new Function(`const s=${R}.querySelector('.sheet'),i=s.querySelector('.fld input');i.value='Mock answer ${i}';i.dispatchEvent(new Event('input'));s.querySelector('.fld .btn').click();`));
-  else if (kind === 'chips') await click({ css: ".sheet .ch" });
+  const kind = await page.evaluate(new Function(`const s=${R}.querySelector('[data-card] section');const txt=s.innerText;return s.querySelector('input')?'text':/Check our guess/i.test(txt)?'check':/past answer/i.test(txt)?'sugg':s.querySelector('[role=group] button')?'chips':'other'`));
+  if (kind === 'text') { await page.evaluate(new Function(`${R}.querySelector('[data-card] section input').focus()`)); await page.keyboard.type('Mock answer ' + i); await click({ css: 'section button', text: 'Use' }); }
+  else if (kind === 'chips') await page.evaluate(new Function(`${R}.querySelector('[data-card] section [role=group] button').click()`));
   else if (kind === 'check') await click({ css: ".sheet .ch", text: "Looks right" });
   else if (kind === 'sugg') await click({ css: ".sheet .sugg" });
   else { if (i === 0) await page.screenshot({ path: out + "dock-4b-other.png" }); await page.evaluate(() => { const t = document.getElementById('why'); if (t && !t.value) { t.value = 'Mock essay from the test.'; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); } }); await click({ css: ".sheet .btn", text: "Skip" }); }
@@ -49,7 +50,7 @@ if (/Submit/.test(d.bar || "")) {
   await click({ css: ".bar .btn", text: "Submit" });
   await page.waitForTimeout(400); d = await dock(); ok(/Submitting/.test(d.bar + d.sheet), "submitting state", d);
   await page.screenshot({ path: out + "dock-6-submitting.png" });
-  await page.waitForFunction(new Function(`return /Successfully added/.test(${R}.querySelector('.sheet')?.innerText||'')`), undefined, { timeout: 9000 }).catch(() => {});
+  await page.waitForFunction(new Function(`return /Successfully added/.test(${R}.querySelector('[data-card] section')?.innerText||'')`), undefined, { timeout: 9000 }).catch(() => {});
   await page.waitForTimeout(1300); d = await dock(); ok(/Successfully added to application history/.test(d.sheet || ""), "success message", d);
   await page.screenshot({ path: out + "dock-7-success.png" });
   await page.waitForTimeout(3000); d = await dock(); ok(d.hidden, "dock slid away", d);

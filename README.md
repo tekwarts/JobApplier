@@ -1,5 +1,13 @@
 # ApplyKit 5.0 (in progress)
 
+## 5.0 is built with React + Tailwind
+
+- **Source:** `ui/` (Vite + React 19 + Tailwind 3). Every control is a reusable component in `ui/src/components/` (TextField, Select, MultiSelect, ChipGroup, ChoiceField, Switch, SwitchField, Segmented, SearchField, Button, IconButton, Chip, Tile, Flag, Avatar, Card, List/Row, Toast); pages never use a bare browser field or dropdown.
+- **Build:** `npm install` once, then `npm run build`. It writes `extension/app/` (the window and the side panel) and `extension/dock.js` (the dock on job pages, one classic script with its CSS adopted into a shadow root). Reload the unpacked extension after building.
+- **Unchanged:** the form engine, content scripts and pure logic (`pipeline.js`, `fill-model.js`, `profile-match.js`, policy, résumé import) stay plain scripts, covered by `npm test`. `you.html` now redirects to `app/window.html`, so old links keep working.
+- **The dock is always centred** at the bottom of the page (it no longer drags to the sides).
+- Browser runs (mock data only): `tests/browser-runs/dock5.mjs`, `panel5.mjs`, `window6.mjs`.
+
 ## What's new: the dock does everything, and every form is light
 
 - **The dock** (`capsule.js`) replaces the Capsule: a white card at the bottom of an application page.

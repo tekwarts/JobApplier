@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "ApplyKit \u2014 Profiles & Resumes",
+  "name": "ApplyKit — Profiles & Resumes",
   "version": "4.0.0",
   "description": "Local-first automatic application filling, original PDF uploads, and editable answer preferences. Final submission stays manual.",
   "icons": {
@@ -32,9 +32,9 @@
     }
   },
   "side_panel": {
-    "default_path": "sidepanel.html"
+    "default_path": "app/panel.html"
   },
-  "options_page": "you.html",
+  "options_page": "app/window.html",
   "commands": {
     "_execute_action": {
       "suggested_key": {

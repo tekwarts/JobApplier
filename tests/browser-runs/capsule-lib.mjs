@@ -3,7 +3,7 @@
 export const ext = "/Users/lixiong/Desktop/JobApplyAssistant/extension/";
 export const fixtures = "/Users/lixiong/Desktop/JobApplyAssistant/tests/fixtures/";
 export const out = globalThis.OUT || "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/46b3b66c-90f2-4d01-a446-05fd9a2c8c3a/scratchpad/shots/";
-const names = ["react-select-bridge", "rules", "history-rules", "adapters", "application-policy", "question-engine", "page-context", "language-model", "history-platforms", "form-engine", "upload-manager", "workday-auth", "successfactors-auth", "application-tracker", "profile-match", "default-profile", "flags", "capsule"];
+const names = ["react-select-bridge", "rules", "history-rules", "adapters", "application-policy", "question-engine", "page-context", "language-model", "history-platforms", "form-engine", "upload-manager", "workday-auth", "successfactors-auth", "application-tracker", "profile-match", "default-profile", "dock"];
 export async function inject(page, { auto = false, accepts = 0, asked = false, profiles: names2 = null, answers = [], past = null } = {}) {
   const fs = await import("node:fs/promises");
   const sources = await Promise.all(names.map(n => fs.readFile(ext + n + ".js", "utf8")));

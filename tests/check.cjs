@@ -14,7 +14,8 @@ for (const file of readdirSync(root).filter(name => name.endsWith('.html'))) {
 }
 console.log('All extension scripts, manifest entries, and HTML assets checked.');
 for(const file of ['vendor/pdfjs/pdf.mjs','vendor/pdfjs/pdf.worker.mjs','vendor/pdfjs/LICENSE'])if(!existsSync(path.join(root,file)))throw Error('Missing bundled PDF asset '+file);
-for(const file of ['capsule.js','background.js','auto-bootstrap.js','upload-manager.js','form-engine.js','content.js']){
+// The dock is built from ui/src (React); its sources are checked, not the minified bundle (which carries React's own warning text).
+for(const file of ['../ui/src/dock/index.jsx','../ui/src/dock/Dock.jsx','background.js','auto-bootstrap.js','upload-manager.js','form-engine.js','content.js']){
  const source=readFileSync(path.join(root,file),'utf8');
  if(/\.(?:requestSubmit|submit)\s*\(/.test(source))throw Error('Automatic submission call found in '+file);
 }
