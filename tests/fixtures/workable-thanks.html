@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Senior Backend Engineer, Payments — Northwind Labs</title>
+<style>
+body{margin:0;font:15px/1.5 Georgia,serif;background:#f6f7f9;color:#24292f}
+header.site{background:#fff;border-bottom:1px solid #d0d7de;padding:14px 32px;font:700 14px -apple-system,sans-serif;letter-spacing:.06em;color:#2d6a4f}
+main{max-width:680px;margin:28px auto 200px;padding:28px 32px;background:#fff;border:1px solid #d0d7de;border-radius:10px}
+h1{font-size:26px;margin:4px 0}.meta{font:13px -apple-system,sans-serif;color:#57606a;margin-bottom:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;font-family:-apple-system,sans-serif}.full{grid-column:1/-1}
+.field{display:grid;gap:5px}label{font-size:13px;font-weight:600}input,select,textarea{font:inherit;font-size:14px;border:1px solid #d0d7de;border-radius:6px;padding:8px 10px}
+textarea{min-height:90px}button.submit{font:600 14px -apple-system,sans-serif;background:#2d6a4f;color:#fff;border:0;border-radius:6px;padding:11px 22px;cursor:pointer;justify-self:start}
+</style></head><body>
+<header class="site">NORTHWIND LABS · CAREERS</header>
+<main><div id="grnhse_app"></div><h1>Senior Backend Engineer, Payments</h1><div class="meta">New York, NY or Remote (US) · Full-time</div>
+<form id="application_form" action="https://boards.greenhouse.io/northwind/jobs/4821" class="grid" novalidate>
+<div class="field"><label for="first_name">First Name *</label><input id="first_name" name="first_name" required></div>
+<div class="field"><label for="last_name">Last Name *</label><input id="last_name" name="last_name" required></div>
+<div class="field"><label for="email">Email *</label><input id="email" name="email" type="email" required></div>
+<div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel"></div>
+<div class="field full"><label for="resume">Resume/CV *</label><input id="resume" name="resume" type="file" required></div>
+<div class="field"><label for="linkedin">LinkedIn Profile</label><input id="linkedin" name="linkedin"></div>
+<div class="field"><label for="location">Current location *</label><input id="location" name="location" required></div>
+<div class="field full"><label for="salary">What are your salary expectations? *</label><input id="salary" name="salary" required></div>
+<div class="field full"><label for="kafka">Do you have professional experience with Kafka? *</label><select id="kafka" name="kafka" required><option value="">Select…</option><option>Yes</option><option>No</option></select></div>
+<div class="field full"><label for="clearance">Which of our product teams interests you most? *</label><input id="clearance" name="clearance" required></div>
+<div class="field full"><label for="why">Why do you want to work at Northwind? *</label><textarea id="why" name="why" required></textarea></div>
+<div class="field full"><label for="gender">Gender (voluntary)</label><select id="gender" name="gender"><option value="">Select…</option><option>Woman</option><option>Man</option><option>Non-binary</option><option>I don't wish to answer</option></select></div>
+<button class="submit full" type="submit">Submit application</button>
+</form></main>
+<script>document.getElementById('application_form').addEventListener('submit',e=>{e.preventDefault();setTimeout(()=>{document.querySelector('main').innerHTML='<div><h1>Thank you!</h1><p>Your application has been submitted successfully.</p></div><h2>Apply faster next time with your profile</h2><form><input name=email placeholder=Email></form>';},800);});</script>
+</body></html>

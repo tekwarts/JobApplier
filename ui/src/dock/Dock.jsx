@@ -161,7 +161,7 @@ export function Dock({ ctl }) {
   else if (kind === 'notice') { glyph = <Glyph kind={st.tone === 'amber' ? 'dot' : 'logo'} />; main = st.text; sub = st.sub; if (st.action) buttons = [btn(st.action.label, st.action.run, st.action.quiet ? 'tint' : 'primary')]; }
   else if (kind === 'error') { glyph = <Glyph kind="red" />; main = 'Something went wrong'; sub = st.text || ''; if (st.action) buttons = [btn(st.action.label, st.action.run, 'tint')]; }
   if (ui.picker && ['offer', 'review', 'ready', 'best-effort'].includes(kind)) sheet = <PickerSheet ctl={ctl} />;
-  const hasBar = Boolean(glyph), mini = ui.mini && hasBar;
+  const hasBar = Boolean(glyph);
   const sheetKey = kind + (ui.picker ? ':p' : kind === 'review' ? ':' + (ctl.curItem()?.id || '') : '');
   return <div data-dock-root="1" className="fixed left-1/2 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center gap-2 font-sans text-ink antialiased transition-[bottom] duration-500"
     style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>
@@ -170,13 +170,13 @@ export function Dock({ ctl }) {
       <Button size="sm" onClick={() => { const c = ui.callout; store.ui$({ callout: null }); c.run(); }}>{ui.callout.action || 'Switch'}</Button>
       <IconButton icon="x" label="Dismiss" size={28} onClick={() => store.ui$({ callout: null })} /></div> : null}
     {menu ? <Menu ctl={ctl} onClose={() => setMenu(false)} /> : null}
-    <div key={ui.enter} data-card="1" onClick={() => { if (mini) ctl.miniOff(); }}
-      className={cx('overflow-hidden bg-white shadow-dock transition-[width,border-radius] duration-300', mini ? 'w-12 cursor-pointer rounded-3xl' : 'w-[min(560px,calc(100vw-24px))] rounded-[20px]', ui.leaving ? 'animate-leave' : 'animate-cardIn')}>
-      {sheet && !mini ? <section key={sheetKey} className={cx('flex max-h-[min(460px,62vh)] animate-up flex-col gap-3 overflow-auto overscroll-contain px-4 pb-3.5 pt-4', hasBar && 'border-b border-line-2')}
+    <div key={ui.enter} data-card="1"
+      className={cx('w-[min(560px,calc(100vw-24px))] overflow-hidden rounded-[20px] bg-white shadow-dock', ui.leaving ? 'animate-leave' : 'animate-cardIn')}>
+      {sheet ? <section key={sheetKey} className={cx('flex max-h-[min(460px,62vh)] animate-up flex-col gap-3 overflow-auto overscroll-contain px-4 pb-3.5 pt-4', hasBar && 'border-b border-line-2')}
         onKeyDown={e => { if (e.key === 'Escape') store.ui$(ui.picker ? { picker: false } : { qOpen: false }); }}>{sheet}</section> : null}
-      {hasBar ? <div role="group" aria-label="ApplyKit" className={cx('flex items-center gap-2.5', mini ? 'justify-center p-[9px]' : 'min-h-[62px] py-2.5 pl-3.5 pr-2.5')}>
-        {glyph}{mini ? null : <><Text main={main} sub={sub} tone={subTone} />{chip}{buttons}
-          {menuOk ? <IconButton icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}</>}
+      {hasBar ? <div role="group" aria-label="ApplyKit" className="flex min-h-[62px] items-center gap-2.5 py-2.5 pl-3.5 pr-2.5">
+        {glyph}<Text main={main} sub={sub} tone={subTone} />{chip}{buttons}
+          {menuOk ? <IconButton icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}
       </div> : null}
     </div>
     <span className="sr-only" role="status" aria-live="polite">{say || main}</span>

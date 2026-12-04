@@ -7,7 +7,7 @@ import css from '../styles.css?inline';
 import { Dock } from './Dock.jsx';
 
 function createStore() {
-  const s = { state: { kind: 'hidden' }, ui: { qOpen: true, qCur: '', picker: false, menu: false, callout: null, leaving: false, hidden: true, mini: false, lift: 18, enter: 0 }, done: new Map(), drafts: new Map(), v: 0, listeners: new Set() };
+  const s = { state: { kind: 'hidden' }, ui: { qOpen: true, qCur: '', picker: false, menu: false, callout: null, leaving: false, hidden: true, lift: 18, enter: 0 }, done: new Map(), drafts: new Map(), v: 0, listeners: new Set() };
   s.emit = () => { s.v++; for (const l of s.listeners) l(); };
   s.subscribe = l => { s.listeners.add(l); return () => s.listeners.delete(l); };
   s.ui$ = patch => { Object.assign(s.ui, patch); s.emit(); };
@@ -87,7 +87,7 @@ function create(handlers = {}) {
     } else { marksFor([]); if (!['offer', 'ready', 'best-effort'].includes(state.kind)) store.ui.picker = false; }
     if (quiet.includes(state.kind)) {
       // Success: the ring draws, the check pops in, then the dock slides down and disappears.
-      leaveTimer = setTimeout(() => { store.ui$({ leaving: true }); leaveTimer = setTimeout(() => store.ui$({ hidden: true, leaving: false }), 700); }, 2900);
+      leaveTimer = setTimeout(() => { store.ui$({ leaving: true }); leaveTimer = setTimeout(() => store.ui$({ hidden: true, leaving: false }), 400); }, 2900);
     }
     store.emit(); setTimeout(place, 0);
   }
@@ -137,11 +137,11 @@ function create(handlers = {}) {
   }
   addEventListener('scroll', drawMarks, { capture: true, passive: true });
   addEventListener('resize', () => { drawMarks(); place(); }, { passive: true });
-  document.addEventListener('focusin', () => { drawMarks(); miniCheck(); }, true);
-  document.addEventListener('focusout', () => setTimeout(() => { drawMarks(); miniCheck(); }, 0), true);
+  document.addEventListener('focusin', () => drawMarks(), true);
+  document.addEventListener('focusout', () => setTimeout(drawMarks, 0), true);
   const markTimer = setInterval(() => { if (marks.length) drawMarks(); }, 600);
 
-  // ── placement: lift above fixed footers; shrink to a dot when the field you're typing in sits under it ──
+  // ── placement: lift above fixed footers (the dock always stays full-size) ──
   function place() {
     if (store.ui.hidden) return;
     let next = 18;
@@ -154,21 +154,15 @@ function create(handlers = {}) {
     }
     if (next !== store.ui.lift) store.ui$({ lift: next });
   }
-  function miniCheck() {
-    const el = document.activeElement, card = mountEl.querySelector('[data-card]');
-    const under = el && el !== document.body && !host.contains(el) && card && el.getBoundingClientRect?.().bottom > innerHeight - card.offsetHeight - store.ui.lift - 8;
-    const mini = Boolean(under) && !['trust', 'submitting', 'submitted', 'saved', 'learn'].includes(store.state.kind);
-    if (mini !== store.ui.mini) store.ui$({ mini });
-  }
-  const placeTimer = setInterval(() => { place(); miniCheck(); }, 1500);
-  addEventListener('scroll', () => { clearTimeout(place.t); place.t = setTimeout(() => { place(); miniCheck(); }, 120); }, { passive: true });
+  const placeTimer = setInterval(place, 1500);
+  addEventListener('scroll', () => { clearTimeout(place.t); place.t = setTimeout(place, 120); }, { passive: true });
   // ⌘↩ (Ctrl+Enter elsewhere) presses the bar's button: Continue on a step, Submit on the last one.
   document.addEventListener('keydown', e => {
     if (!(e.key === 'Enter' && (e.metaKey || e.ctrlKey)) || store.state.kind !== 'ready' || !store.state.primary || store.ui.hidden) return;
     e.preventDefault(); e.stopPropagation(); if (!e.repeat) handlers.press?.();
   }, true);
 
-  const ctl = { store, handlers, go, resolveItem, nextAfter, unresolved, allItems, curItem, redraw: drawMarks, miniOff: () => store.ui$({ mini: false }) };
+  const ctl = { store, handlers, go, resolveItem, nextAfter, unresolved, allItems, curItem, redraw: drawMarks };
   reactRoot.render(<Dock ctl={ctl} />);
   return api;
 }

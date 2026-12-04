@@ -259,7 +259,15 @@
     else capsule().set({kind:'filling',text:'Continuing…',done:0,total:0});
     p.el.click();
     // If the site stays on this page (a validation error), show what it flagged.
-    clearTimeout(pressTimer);pressTimer=setTimeout(()=>{if((ui?.state.kind==='submitting'||ui?.state.kind==='filling'&&/…$/.test(ui.state.text||''))&&!tracked()?.submitted){validate(lastReport||{});showReview();}},6000);
+    // While submitting, keep checking for the site's confirmation even if the page stops mutating.
+    if(p.final){let n=0;const poll=setInterval(()=>{if(ui?.state.kind!=='submitting'||++n>20){clearInterval(poll);return;}watchSubmission();},1000);}
+    clearTimeout(pressTimer);pressTimer=setTimeout(()=>{
+      if(!(ui?.state.kind==='submitting'||ui?.state.kind==='filling'&&/…$/.test(ui.state.text||''))||tracked()?.submitted)return;
+      if(ui.state.kind==='submitting'&&globalThis.ApplyKitTracker?.submitted(document,location,{lenient:true})){watchSubmission();return;}
+      try{validate(lastReport||{});showReview();}catch(error){console.warn('ApplyKit: review after submit failed',error);}
+      // Never leave the dock spinning on "Submitting…".
+      if(ui?.state.kind==='submitting')try{showReady();}catch{capsule().set({kind:'notice',tone:'amber',text:'Check the page',sub:'We couldn\'t confirm the submission.'});}
+    },6000);
   }
   function goToSubmit(){const b=submitCandidates().at(-1);if(b)focusField(b);}
   function stepInfo(){
@@ -555,7 +563,12 @@
   function watchSubmission(){
     if(submissionTimer)return;
     submissionTimer=setTimeout(()=>{submissionTimer=0;
-      const job=tracked();if(!job||job.submitted||!globalThis.ApplyKitTracker?.submitted(document,location))return;
+      // Right after our Submit press, be lenient and never require the job to have been tracked first.
+      const sending=ui?.state.kind==='submitting';
+      let job=tracked();if(!sending&&(!job||job.submitted))return;
+      if(!globalThis.ApplyKitTracker?.submitted(document,location,{lenient:sending}))return;
+      if(job?.submitted){capsule().set({kind:'submitted',company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});return;}
+      if(!job){try{job={...globalThis.ApplyKitTracker.info(document,location),platform:ApplyKitAdapters.detect(location.hostname,document,location)};}catch{job={key:location.href,url:location.href,company:context?.company||'',jobTitle:context?.jobTitle||''};}}
       job.submitted=true;try{sessionStorage.setItem(TRACKED,JSON.stringify(job));}catch{}
       // What was sent, kept with the application: every answer and the résumé, as they were at submission.
       let snap=null;try{const s=JSON.parse(sessionStorage.getItem(SNAPSHOT)||'null');if(s&&(!s.key||s.key===job.key))snap={answers:s.answers,resume:s.resume,at:s.at};}catch{}

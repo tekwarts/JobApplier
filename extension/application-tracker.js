@@ -48,11 +48,28 @@
   const successContainers = '.ashby-application-form-success-container, #application_confirmation, .application-confirmation, [data-automation-id="applicationSubmittedConfirmation"]';
   // Confirmation pages reached by navigation, e.g. Lever's /apply/thanks or Greenhouse's /confirmation.
   const confirmationPath = /\/(?:thanks|thank[-_]?you|confirmation|application[-_]?submitted|submitted|success)\/?$/i;
-  function submitted(doc = document, loc = globalThis.location) {
+  // `lenient` is for the moments right after ApplyKit pressed the site's Submit: any short visible line that says
+  // the application went through counts (job descriptions are not scanned the rest of the time).
+  function submitted(doc = document, loc = globalThis.location, { lenient = false } = {}) {
     if (loc && confirmationPath.test(loc.pathname || '') && !doc.querySelector('form input:not([type=hidden]), form textarea')) return true;
     for (const node of doc.querySelectorAll(successContainers)) if (shown(node) && clean(node.textContent)) return true;
     for (const node of doc.querySelectorAll('h1,h2,h3,h4,[role="dialog"],[role="alert"],[role="status"],[data-automation-id*="onfirm"],[class*="onfirmation"],[class*="success"],[class*="thank"]')) {
       if (shown(node) && confirmation.test(clean(node.textContent).slice(0, 400))) return true;
+    }
+    // A bare "Thank you!" heading whose block says the application was submitted (Workable).
+    for (const h of doc.querySelectorAll('h1,h2,h3,h4,[role="heading"]')) {
+      if (!shown(h) || !/^thank(?:s| you)\b/i.test(clean(h.textContent))) continue;
+      for (let n = h.parentElement, i = 0; n && i < 3; n = n.parentElement, i++) {
+        const text = clean(n.textContent); if (text.length > 600) break;
+        if (confirmation.test(text)) return true;
+      }
+    }
+    if (lenient) for (const node of doc.querySelectorAll('p,div,span,section,strong')) {
+      if (node.children.length > 3 || !shown(node)) continue;
+      const text = clean(node.textContent);
+      const m = text.length < 180 && text.match(confirmation);
+      // "Once your application has been submitted, …" describes the future, not this page.
+      if (m && !/\b(?:once|after|when|if|until|before)\b/i.test(text.slice(0, m.index))) return true;
     }
     return false;
   }

@@ -53,3 +53,14 @@ test('non-job pages are not tracked as applications', () => {
   for (const t of ['reCAPTCHA', 'Warmup Page', 'Are You Still With Us?', 'Career Opportunities: Create an Account', 'Enter Your Information', 'Sign In']) assert.equal(T.isJobTitle(t), false, t);
   for (const t of ['Full Stack Software Engineer', 'Senior Lead, ServiceNow ITOM', 'LLM Engineer']) assert.equal(T.isJobTitle(t), true, t);
 });
+test('Workable: a "Thank you!" heading over "submitted successfully" counts; lenient mode catches a bare line', () => {
+  const block = { textContent: 'Thank you! Your application has been submitted successfully.', parentElement: null };
+  const h = { matches: ['h1'], textContent: 'Thank you!', parentElement: block, children: [], getClientRects: () => [{}], closest: () => null };
+  const p = { matches: ['p'], textContent: 'Your application has been submitted successfully.', parentElement: block, children: [], getClientRects: () => [{}], closest: () => null };
+  const doc = nodes => ({ querySelectorAll: sel => nodes.filter(n => sel.split(',').some(s => n.matches.includes(s.trim()))), querySelector: () => null });
+  assert.equal(tracker.submitted(doc([h, p]), at('/view/abc/remote-simulation-engineer')), true);
+  assert.equal(tracker.submitted(doc([p]), at('/view/abc')), false);
+  assert.equal(tracker.submitted(doc([p]), at('/view/abc'), { lenient: true }), true);
+  const desc = { ...p, textContent: 'Once your application has been submitted, our team will review it carefully and get back to you within two weeks about next steps in the hiring process for this role.' };
+  assert.equal(tracker.submitted(doc([desc]), at('/view/abc'), { lenient: true }), false);
+});
