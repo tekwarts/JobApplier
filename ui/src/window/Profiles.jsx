@@ -102,10 +102,10 @@ function Preview({ p, active }) {
 // ── Middle column pieces ─────────────────────────────────────────────────────────────────────────────────────────────
 const Chevron = ({ folded }) => <span className={cx('grid h-[30px] w-[30px] flex-none place-items-center rounded-[9px] text-ink-3 transition group-hover/h:bg-tint', folded && '-rotate-90')}><Icon name="chevron" size={14} strokeWidth={1.9} /></span>;
 function Section({ id, title, icon, note, folded, onFold, missing, children }) {
-  return <section id={`sec-${id}`} data-sec={id} aria-label={title} className="grid scroll-mt-4 gap-3.5 rounded-[20px] bg-white px-[18px] py-3.5 shadow-card" style={toneVars(TONE[id])}>
+  return <section id={`sec-${id}`} data-sec={id} aria-label={title} className="grid min-w-0 scroll-mt-4 grid-cols-[minmax(0,1fr)] gap-3.5 rounded-[20px] bg-white px-[18px] py-3.5 shadow-card max-sm:px-3.5" style={toneVars(TONE[id])}>
     <h2 className="m-0"><button type="button" aria-expanded={!folded} onClick={onFold} className="group/h flex w-full items-center gap-3 rounded-xl py-0.5 text-left">
       <Tile icon={icon} tone="var" size={34} /><span className="text-[16.5px] font-semibold tracking-[-.01em]">{title}</span>
-      <span className="min-w-0 flex-1 truncate text-[12.5px] font-normal text-ink-4">{note}</span>
+      <span className="min-w-0 flex-1 truncate text-[12.5px] font-normal text-ink-4 max-sm:invisible">{note}</span>
       {missing ? <Chip tone="warn">Needs details</Chip> : null}<Chevron folded={folded} /></button></h2>
     {folded ? null : children}</section>;
 }
@@ -241,23 +241,24 @@ export function Profiles({ S, files, act, toast, go, route }) {
         className="flex h-11 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-[color:var(--ac)] text-[13.5px] font-semibold text-[color:var(--ac)] opacity-90 transition hover:bg-[color:var(--acs)] hover:opacity-100"><Icon name="plus" size={14} strokeWidth={2} />{label}</button> : null}</>; };
 
   return <div className="relative flex h-full min-w-0 flex-col">
-    <header className="flex h-[68px] flex-none items-center gap-2.5 border-b border-[#EEEFF1] bg-white px-6">
+    <header className="flex min-h-[68px] flex-none flex-wrap items-center gap-2.5 border-b border-[#EEEFF1] bg-white px-6 py-3 max-md:px-4">
       <Avatar person={p} size={40} />
-      <div className="ml-1 min-w-0 flex-1">{renaming ? <TextField label="Profile name" icon="pen" value={p.displayName || role(p)} autoFocus className="max-w-[360px]" onCommit={v => { setRenaming(false); save({ displayName: v }, null); }} />
+      <div className="ml-1 min-w-[180px] flex-1">{renaming ? <TextField label="Profile name" icon="pen" value={p.displayName || role(p)} autoFocus className="max-w-[360px]" onCommit={v => { setRenaming(false); save({ displayName: v }, null); }} />
         : <><div className="flex items-center gap-2"><span className="truncate text-[19px] font-bold tracking-[-.01em]">{role(p)}</span>
           <IconButton icon="pen" label="Rename this profile" size={28} onClick={() => setRenaming(true)} />{isDefault ? <span className="inline-flex h-[22px] items-center rounded-full bg-[#FFF5DD] px-2 text-[11.5px] font-semibold text-[#8A5A00]">Default</span> : null}</div>
         <div className="mt-0.5 truncate text-[12.5px] text-ink-3">{[[p.firstName, p.lastName].filter(Boolean).join(' '), nDone === 6 ? 'complete' : `${nDone} of 6 sections complete`, `sent ${sent} time${sent === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</div></>}</div>
+      <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
       <Button variant="tint" icon={allFolded ? 'chevron' : 'chevronUp'} onClick={() => setFold(allFolded ? {} : Object.fromEntries(defs.map(([k]) => [k, true])))}>{allFolded ? 'Expand all' : 'Collapse all'}</Button>
       {!isDefault ? <Button variant="tint" icon="star" onClick={() => act.setDefault(p)}>Make default</Button> : null}
-      <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[11px] bg-tint px-4 text-sm font-semibold hover:bg-tint-2"><Icon name="upload" size={15} strokeWidth={2} />{file ? 'Replace CV' : 'Attach CV'}
+      <label className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[11px] bg-tint px-4 text-sm font-semibold hover:bg-tint-2"><Icon name="upload" size={15} strokeWidth={2} />{file ? 'Replace CV' : 'Attach CV'}
         <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; replaceFile(f); }} /></label>
       <IconButton icon="copy" label="Duplicate this profile" onClick={async () => { const nid = await act.addProfile({ ...JSON.parse(JSON.stringify(p)), id: crypto.randomUUID(), name: `${p.name || role(p)} copy`, displayName: '', updatedAt: Date.now() }); go('profiles/' + encodeURIComponent(nid)); }} />
-      <IconButton icon="trash" tone="bad" label="Delete this profile" onClick={() => setConfirm(true)} /></header>
+      <IconButton icon="trash" tone="bad" label="Delete this profile" onClick={() => setConfirm(true)} /></div></header>
     {confirm ? <div className="flex flex-wrap items-center gap-3 bg-bad-wash px-6 py-2.5"><span className="flex-1 text-sm"><b>Delete {role(p)}?</b> Its CV file stays in your library and applications keep their history.</span>
       <Button variant="tint" size="sm" onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" size="sm" onClick={async () => { await act.removeProfile(p.id); go('profiles'); }}>Delete</Button></div> : null}
 
     <div className="flex min-h-0 flex-1">
-      <section aria-label="CV" className="w-[380px] flex-none overflow-y-auto border-r border-[#E6E8EC] bg-[#EEF0F3] px-5 pb-10 pt-4 max-lg:hidden">
+      <section aria-label="CV" className="w-[380px] flex-none overflow-y-auto border-r border-[#E6E8EC] bg-[#EEF0F3] px-5 pb-10 pt-4 max-xl:hidden">
         <div className="mb-3 flex items-center gap-2">
           {isPdf ? <Segmented size="sm" label="Show" value={mode} onChange={setLeft} options={[{ value: 'pdf', label: 'Your PDF', icon: 'doc' }, { value: 'preview', label: 'Preview', icon: 'spark' }]} />
             : <span className="text-xs font-semibold text-ink-3">Preview from this profile</span>}
@@ -267,8 +268,8 @@ export function Profiles({ S, files, act, toast, go, route }) {
       </section>
 
       <div className="relative min-w-0 flex-1">
-        <main ref={mid} onScroll={onScroll} className="absolute inset-0 overflow-y-auto pb-40 pl-6 pr-[66px] pt-[18px]">
-          <div className="mx-auto grid max-w-[820px] gap-3.5">
+        <main ref={mid} onScroll={onScroll} className="absolute inset-0 overflow-y-auto pb-40 pl-6 pr-[66px] pt-[18px] max-md:px-4">
+          <div className="mx-auto grid max-w-[820px] grid-cols-[minmax(0,1fr)] gap-3.5">
             {defs.map(([k, title, icon, note, foldedNote]) => <Section key={k} id={k} title={title} icon={icon} note={fold[k] ? foldedNote : note} folded={fold[k]} onFold={() => toggle(k)} missing={!done[k]}>
               {k === 'contact' ? <Grid cols={6}>
                 {field('firstName', 'First name', 'user', 2)}{field('lastName', 'Last name', 'user', 2)}{field('preferredName', 'Preferred name', 'user', 2)}
@@ -292,7 +293,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
           </div>
         </main>
 
-        <nav aria-label="Contents" className="group absolute right-4 top-5 z-20">
+        <nav aria-label="Contents" className="group absolute right-4 top-5 z-20 max-md:hidden">
           <div aria-hidden="true" className="flex flex-col items-end gap-2 rounded-xl px-2 py-3 transition-opacity group-focus-within:opacity-0 group-hover:opacity-0">
             {mini.map(m => { const on = active === m.id, par = !m.sub && parentOf(active) === m.id && !on;
               return <span key={m.id} className="block h-[3px] rounded-sm transition-all" style={{ width: (m.sub ? 12 : 22) + (on ? 10 : 0), background: on || par ? TONES[m.tone][0] : m.sub ? '#E0E3E8' : '#CDD1D8', opacity: m.folded ? .45 : 1 }} />; })}</div>

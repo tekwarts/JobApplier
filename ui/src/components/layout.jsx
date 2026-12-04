@@ -13,8 +13,10 @@ export function SectionHead({ icon, tone = 'blue', title, action, className = ''
   return <div className={cx('flex items-center gap-3', className)}>{icon ? <Tile icon={icon} tone={tone} size={32} /> : null}
     <H className="m-0 flex-1 text-[17px] font-semibold tracking-[-.01em]">{title}</H>{action || null}</div>;
 }
-export function Grid({ cols = 6, children, className = '' }) { return <div className={cx('grid items-start gap-3', className)} style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>{children}</div>; }
-export const span = n => ({ gridColumn: `span ${n}` });
+// The field grid answers to its own width (container query, see styles.css): 6 columns when roomy, halves when narrow,
+// one column on a phone. Fields never overflow their cell.
+export function Grid({ cols = 6, children, className = '' }) { return <div className="ak-grid-wrap min-w-0"><div className={cx('ak-grid grid items-start gap-3', className)} style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>{children}</div></div>; }
+export const span = n => ({ '--span': n });
 // A list of rows inside a white group.
 export function List({ children, className = '' }) { return <div className={cx('overflow-visible rounded-2xl bg-white shadow-[0_0_0_1px_#ECEDF0]', className)}>{children}</div>; }
 export function Row({ icon, tone, lead, title, desc, children, onClick, className = '', href }) {

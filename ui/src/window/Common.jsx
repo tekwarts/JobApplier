@@ -75,13 +75,13 @@ export function Common({ S, act }) {
     const control = type === 'boolean' || type === 'pbool'
       ? <Segmented size="sm" label={label} value={toYna(v)} options={YNA} onChange={x => { const b = x === 'yes' ? true : x === 'no' ? false : undefined; set(r, b, x === 'ask' ? 'Ask me' : x === 'yes' ? 'Yes' : 'No'); }} />
       : type === 'currency' ? <Select variant="pill" label={label} value={v || 'CAD'} options={CURRENCIES.map(([value, desc, c]) => ({ value, label: value, desc, country: c }))} onChange={x => set(r, x, x)} />
-      : type === 'demo' ? <TextField label="Your answer" icon="lock" className="w-[260px] flex-none" value={v && v !== 'non-disclosure' ? v : ''} hint="Prefer not to say" onCommit={t => set(r, t || 'non-disclosure', t || 'Prefer not to say')} />
-      : <TextField label={type === 'number' ? 'Number' : 'Answer'} icon={type === 'number' ? 'list' : 'pen'} type={type === 'number' ? 'number' : 'text'} className="w-[260px] flex-none" value={v ?? ''} hint={hint || 'Empty: Ask me'}
+      : type === 'demo' ? <TextField label="Your answer" icon="lock" className="w-[260px] flex-none max-sm:w-full" value={v && v !== 'non-disclosure' ? v : ''} hint="Prefer not to say" onCommit={t => set(r, t || 'non-disclosure', t || 'Prefer not to say')} />
+      : <TextField label={type === 'number' ? 'Number' : 'Answer'} icon={type === 'number' ? 'list' : 'pen'} type={type === 'number' ? 'number' : 'text'} className="w-[260px] flex-none max-sm:w-full" value={v ?? ''} hint={hint || 'Empty: Ask me'}
         onCommit={t => set(r, t === '' ? undefined : type === 'number' ? Number(t) : t, t || 'Ask me')} />;
     const reset = type === 'demo' ? () => set(r, 'non-disclosure', 'Prefer not to say') : () => set(r, d, d === undefined ? 'Ask me' : d === true ? 'Yes' : d === false ? 'No' : String(d));
     const defWord = type === 'demo' ? 'Prefer not to say' : d === true ? 'Yes' : d === false ? 'No' : d === undefined ? 'Ask me' : String(d);
-    return <div key={path} className="flex items-center gap-4 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5"><span className="text-[14.5px] font-medium">{label}</span>
+    return <div key={path} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">
+      <div className="flex min-w-[200px] flex-1 flex-col gap-1.5"><span className="text-[14.5px] font-medium">{label}</span>
         <span className="flex flex-wrap items-center gap-2">{changed ? <><Chip tone="blue">Changed</Chip>
           <button type="button" onClick={reset} className="text-xs font-semibold text-accent hover:underline">Reset to default ({defWord})</button></> : d !== undefined || type === 'demo' ? <Chip>Default</Chip> : null}
           {type === 'pbool' ? <span className="text-xs text-ink-4">Saved on every profile</span> : null}</span></div>
@@ -97,8 +97,8 @@ export function Common({ S, act }) {
   return <div className="grid gap-5">
     <PageTitle title="Common questions & answers"><Chip tone="blue">{changedN} changed by you</Chip></PageTitle>
     <p className="-mt-3 mb-0 max-w-[720px] text-sm text-ink-3">ApplyKit answers these the same way on every application. Each starts with a sensible default; change any of them. “Ask me” leaves the question for you in the dock.</p>
-    <div className="grid items-start gap-6 md:grid-cols-[230px_minmax(0,1fr)]">
-      <nav aria-label="Topics" className="sticky top-4 grid gap-0.5 max-md:static max-md:grid-flow-col max-md:overflow-x-auto">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)] max-lg:gap-4">
+      <nav aria-label="Topics" className="sticky top-4 grid min-w-0 gap-0.5 max-lg:static max-lg:grid-flow-col max-lg:justify-start max-lg:overflow-x-auto max-lg:pb-1 max-lg:[scrollbar-width:none] max-md:-mx-4 max-md:px-4">
         {cats.map(c => <button key={c.id} type="button" aria-pressed={c.id === cur.id && !query} onClick={() => { setCat(c.id); setQ(''); }}
           className={cx('flex h-[46px] items-center gap-2.5 rounded-[13px] px-2.5 text-left text-sm transition', c.id === cur.id && !query ? 'bg-white font-semibold shadow-[0_0_0_1px_#E6E8EC,0_2px_8px_rgba(16,24,40,.05)]' : 'hover:bg-[#F1F2F4]')}>
           <Tile icon={c.icon} tone={c.tone} size={28} /><span className="flex-1 whitespace-nowrap">{c.title}</span><span className="text-xs text-ink-4">{c.id === 'mine' ? mine.length : c.rows.length}</span></button>)}</nav>
@@ -113,14 +113,14 @@ export function Common({ S, act }) {
           <div className="text-[13.5px]"><b className="font-medium">Always “Prefer not to say”</b><p className="m-0 mt-0.5 text-[13px] text-ink-3">{LOCKED.join(', ')}. Never answered for you. Below, an empty answer also means Prefer not to say.</p></div></div> : null}
         {hits.length ? <div className="overflow-visible rounded-2xl bg-white shadow-[0_0_0_1px_#ECEDF0]">{hits.map(row)}</div> : null}
         {mineHits.length || (!query && cur.id === 'mine') ? <div className="overflow-visible rounded-2xl bg-white shadow-[0_0_0_1px_#ECEDF0]">
-          {mineHits.map(a => <div key={a.question + a.answer} className="flex items-center gap-4 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5"><span className="text-[14.5px] font-medium">{a.question}</span><span><Chip tone="pink">Added by you</Chip></span></div>
-            <TextField label="Answer" icon="pen" className="w-[260px] flex-none" value={a.answer} onCommit={v => act.editAnswer({ ...a, owner: 'global' }, v)} />
+          {mineHits.map(a => <div key={a.question + a.answer} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">
+            <div className="flex min-w-[200px] flex-1 flex-col gap-1.5"><span className="text-[14.5px] font-medium">{a.question}</span><span><Chip tone="pink">Added by you</Chip></span></div>
+            <TextField label="Answer" icon="pen" className="w-[260px] flex-none max-sm:w-[calc(100%-46px)]" value={a.answer} onCommit={v => act.editAnswer({ ...a, owner: 'global' }, v)} />
             <IconButton icon="trash" tone="bad" label={'Remove ' + a.question} onClick={() => act.forget({ ...a, owner: 'global' })} /></div>)}
           {!mineHits.length && !query ? <p className="m-0 p-6 text-center text-sm text-ink-3">Add questions you see often and how you always answer them. Learned answers can also be made common.</p> : null}</div> : null}
         {!query && cur.id === 'mine' ? draft ? <div className="flex flex-wrap items-center gap-2.5 rounded-2xl bg-white p-3 shadow-[0_0_0_1px_#ECEDF0]">
-          <TextField label="The question" icon="chat" className="min-w-[260px] flex-1" value={draft.q} onChange={v => setDraft(d => ({ ...d, q: v }))} autoFocus />
-          <TextField label="Your answer" icon="pen" className="w-[240px]" value={draft.a} onChange={v => setDraft(d => ({ ...d, a: v }))} />
+          <TextField label="The question" icon="chat" className="min-w-[min(260px,100%)] flex-1" value={draft.q} onChange={v => setDraft(d => ({ ...d, q: v }))} autoFocus />
+          <TextField label="Your answer" icon="pen" className="w-[240px] max-sm:w-full" value={draft.a} onChange={v => setDraft(d => ({ ...d, a: v }))} />
           <Button disabled={!draft.q.trim() || !draft.a.trim()} onClick={async () => { await act.addCommon(draft.q.trim(), draft.a.trim()); setDraft(null); }}>Add</Button><Button variant="tint" onClick={() => setDraft(null)}>Cancel</Button></div>
           : <Button variant="tint" icon="plus" className="justify-self-start" onClick={() => setDraft({ q: '', a: '' })}>Add a question</Button> : null}
         {query && !hits.length && !mineHits.length ? <p className="m-0 p-8 text-center text-sm text-ink-3">No questions match.</p> : null}

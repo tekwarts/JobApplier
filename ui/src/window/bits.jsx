@@ -4,7 +4,7 @@ import { IconButton } from '../components/index.js';
 import { cx } from '../lib/cx.js';
 
 export function PageTitle({ title, action, children }) {
-  return <div className="mb-5 flex flex-wrap items-center gap-3"><h1 className="m-0 flex-1 text-[28px] font-bold tracking-[-.02em]">{title}</h1>{children}{action}</div>;
+  return <div className="mb-5 flex flex-wrap items-center gap-3"><h1 className="m-0 min-w-0 flex-1 sm:min-w-max text-[28px] font-bold tracking-[-.02em] max-sm:basis-full max-sm:text-2xl">{title}</h1>{children}{action}</div>;
 }
 // The first page of a stored PDF, drawn by thumbs.js (pdf.js); a sketched page when there is no file.
 export function Thumb({ fileId, person, className = '' }) {

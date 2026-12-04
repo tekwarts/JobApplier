@@ -13,6 +13,11 @@ html, body { @apply bg-canvas text-ink font-sans antialiased; }
   .fade-up-1 { animation: up .35s ease-out .7s both; } .fade-up-2 { animation: up .35s ease-out .85s both; }
   .spin-slow { animation: spin .9s linear infinite; transform-origin: 50% 50%; }
 }
+/* Field grid (components/layout.jsx Grid): spans fold to halves, then to full width, as the grid's own box narrows. */
+.ak-grid-wrap { container-type: inline-size; }
+.ak-grid > * { min-width: 0; grid-column: span var(--span, 1); }
+@container (max-width: 560px) { .ak-grid > * { grid-column: span max(var(--span, 1), 3); } }
+@container (max-width: 380px) { .ak-grid > * { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .15s !important; }
   .fid-ring, .fid-check { stroke-dashoffset: 0; }

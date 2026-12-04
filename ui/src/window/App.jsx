@@ -3,7 +3,7 @@
 // Routes: #profiles[/<id>|/new] #common #learned #accounts #llm #history[/<stage>] #application/<id>. Older links
 // (#about #resumes #resume/<id> #answers #applications #settings #sites …) land on the matching section.
 import { useEffect, useState } from 'react';
-import { Avatar, Icon, Tile, useToast } from '../components/index.js';
+import { Avatar, Icon, IconButton, Tile, useToast } from '../components/index.js';
 import { cx } from '../lib/cx.js';
 import { actions, role, useData } from './data.js';
 import { AddProfile, Profiles } from './Profiles.jsx';
@@ -30,7 +30,10 @@ const TITLES = { profiles: 'Profiles', common: 'Common Q&A', learned: 'Learned Q
 
 export function App() {
   const { S, files } = useData(), toast = useToast(), act = actions(toast);
-  const [route, setRoute] = useState(() => parse(location.hash)), [adding, setAdding] = useState(false);
+  const [route, setRoute] = useState(() => parse(location.hash)), [adding, setAdding] = useState(false), [menu, setMenu] = useState(false);
+  // On a phone the sidebar is a drawer: any navigation closes it, and so does Escape.
+  useEffect(() => { setMenu(false); }, [route]);
+  useEffect(() => { if (!menu) return; const k = e => { if (e.key === 'Escape') setMenu(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [menu]);
   useEffect(() => { const on = () => { const r = parse(location.hash); setRoute(r); if (r.add) { setAdding(true); history.replaceState(null, '', '#profiles'); } }; on(); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
   useEffect(() => { document.title = TITLES[route.pane] + ' · ApplyKit'; }, [route.pane]);
   if (!S) return <div className="min-h-screen bg-canvas" />;
@@ -41,16 +44,20 @@ export function App() {
     {count ? <span className={cx('grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-[11px]', attn ? 'bg-warn-dot font-semibold text-white' : 'text-ink-4')}>{count}</span> : null}</a>;
   const ctx = { S, files, act, toast, route, go };
   const full = route.pane === 'profiles';
-  return <div className="grid h-screen grid-cols-[232px_minmax(0,1fr)] bg-canvas text-ink max-md:grid-cols-1">
-    <nav aria-label="ApplyKit" className="flex h-screen flex-col gap-0.5 overflow-auto border-r border-[#ECECE9] bg-side px-3 py-[18px] max-md:hidden">
-      <div className="flex items-center gap-2.5 px-2.5 pb-[18px] pt-1 text-[15px] font-bold"><Tile tone="blue" size={26}>A</Tile>ApplyKit</div>
+  return <div className="grid h-screen grid-cols-[232px_minmax(0,1fr)] bg-canvas text-ink max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)]">
+    <header className="flex h-14 items-center gap-2 border-b border-[#ECECE9] bg-side px-2 md:hidden">
+      <IconButton icon="menu" label="Menu" size={40} aria-expanded={menu} onClick={() => setMenu(true)} />
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-semibold"><Tile tone="blue" size={24}>A</Tile><span className="truncate">{TITLES[route.pane]}</span></span></header>
+    {menu ? <div aria-hidden="true" className="fixed inset-0 z-40 bg-[rgba(20,24,32,.25)] md:hidden" onClick={() => setMenu(false)} /> : null}
+    <nav aria-label="ApplyKit" className={cx('flex h-screen flex-col gap-0.5 overflow-auto border-r border-[#ECECE9] bg-side px-3 py-[18px] max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[272px] max-md:max-w-[85vw] max-md:shadow-pop max-md:transition-transform', !menu && 'max-md:-translate-x-full max-md:invisible')}>
+      <div className="flex items-center gap-2.5 px-2.5 pb-[18px] pt-1 text-[15px] font-bold"><Tile tone="blue" size={26}>A</Tile><span className="flex-1">ApplyKit</span><IconButton icon="x" label="Close menu" className="md:hidden" onClick={() => setMenu(false)} /></div>
       {link('profiles', 'Profiles', 'user', S.profiles.length)}
       <div className="flex flex-col gap-px pb-2 pl-3.5 pt-1">
         {S.profiles.map(p => { const on = route.pane === 'profiles' && curProfile?.id === p.id;
           return <a key={p.id} href={'#profiles/' + encodeURIComponent(p.id)} aria-current={on ? 'page' : undefined}
             className={cx('flex h-9 items-center gap-2.5 rounded-[9px] pl-2.5 pr-2 text-[13.5px] no-underline transition', on ? 'bg-accent-wash font-semibold text-accent-deep' : 'text-[#2A2E36] hover:bg-[#EFEFEC]')}>
             <Avatar person={p} size={24} /><span className="min-w-0 flex-1 truncate">{role(p)}</span>{p.id === S.selectedProfile ? <Icon name="star" size={12} className="fill-[#F5B83D] text-[#F5B83D]" /> : null}</a>; })}
-        <button type="button" onClick={() => setAdding(true)} className="flex h-9 items-center gap-2.5 rounded-[9px] pl-2.5 text-left text-[13.5px] text-accent hover:bg-[#EFEFEC]">
+        <button type="button" onClick={() => { setMenu(false); setAdding(true); }} className="flex h-9 items-center gap-2.5 rounded-[9px] pl-2.5 text-left text-[13.5px] text-accent hover:bg-[#EFEFEC]">
           <span className="grid h-6 w-6 place-items-center rounded-full bg-accent-wash"><Icon name="plus" size={12} strokeWidth={2.2} /></span>New profile</button></div>
       {link('common', 'Common Q&A', 'list')}
       {link('learned', 'Learned Q&A', 'spark', S.pendingAnswers.length, true)}
@@ -61,8 +68,8 @@ export function App() {
       <div className="min-h-3 flex-1" />
       <p className="m-0 px-2.5 text-[11.5px] leading-normal text-ink-4">Works on every job site: Greenhouse, Ashby, Lever, Workday and more.</p>
     </nav>
-    {full ? <div className="h-screen min-w-0 overflow-hidden"><Profiles {...ctx} /></div>
-      : <main className="h-screen min-w-0 overflow-y-auto px-10 pb-40 pt-8 max-md:px-4"><div className="mx-auto max-w-[1180px]">
+    {full ? <div className="h-screen min-w-0 overflow-hidden max-md:h-full"><Profiles {...ctx} /></div>
+      : <main className="h-screen min-w-0 overflow-y-auto px-10 pb-40 pt-8 max-lg:px-6 max-md:h-full max-md:px-4 max-md:pt-5"><div className="mx-auto max-w-[1180px]">
         {route.pane === 'common' ? <Common {...ctx} /> : route.pane === 'learned' ? <Learned {...ctx} /> : route.pane === 'accounts' ? <Accounts {...ctx} /> : route.pane === 'llm' ? <LLM {...ctx} /> : <History {...ctx} />}</div></main>}
     <AddProfile open={adding} onClose={() => setAdding(false)} S={S} act={act} go={go} toast={toast} />
   </div>;
