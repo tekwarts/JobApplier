@@ -67,7 +67,7 @@ function QuestionSheet({ ctl }) {
   const use = () => { const v = text.trim(); if (!v) return; handlers.answer?.(item, v, remember && Boolean(item.remember)); ctl.resolveItem(item); };
   // "Check all that apply": each tick applies at once; after a short pause with something ticked, move on by itself
   // (another tick restarts the wait), so the user never has to reach for a button.
-  const tickAndWait = next => { clearTimeout(advance.current); setMoving(next.length > 0); if (next.length) advance.current = setTimeout(() => ctl.resolveItem(item), 1500); };
+  const tickAndWait = next => { clearTimeout(advance.current); setMoving(next.length > 0); if (next.length) advance.current = setTimeout(() => ctl.resolveItem(item), 800); };
   const choose = which => { handlers.choose?.(item, which, remember && Boolean(item.remember)); ctl.resolveItem(item); };
   // Answering on the page: fold the dock so the page (and the field) is in view.
   const onPage = () => { handlers.jump?.(item); store.ui$({ qOpen: false, qCur: item.id }); };
@@ -87,7 +87,7 @@ function QuestionSheet({ ctl }) {
     </> : <>
       {item.provenance ? <p className="-mt-1 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance}</p> : null}
       {item.choices?.length && item.multi ? <>
-          <p role="status" className="-mt-1 m-0 text-[12.5px] text-ink-3">{moving ? 'Moving to the next question… tick more to stay.' : 'Tick all that apply.'}</p>
+          <p role="status" className="-mt-1 m-0 text-[12.5px] text-ink-3">{moving ? 'Moving on… tick more to stay.' : 'Tick all that apply.'}</p>
           <div role="group" aria-label={item.question} className="flex max-h-[220px] flex-wrap gap-2 overflow-auto">{item.choices.map((c, i) => { const on = ticked.includes(i);
             return <Choice key={i} on={on} aria-pressed={on} title={c.label} onClick={() => { const next = on ? ticked.filter(x => x !== i) : [...ticked, i]; setTicked(next); handlers.choose?.(item, next, remember && Boolean(item.remember)); tickAndWait(next); }}>
               <span className="inline-flex items-center gap-1.5">{on ? <Icon name="check" size={12} strokeWidth={2.4} /> : null}{c.label}</span></Choice>; })}</div></>
@@ -113,7 +113,7 @@ function QuestionSheet({ ctl }) {
     <div className="flex items-center gap-2 pt-0.5">
       {item.remember && item.level !== 'check' ? <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-2"><Switch checked={remember} label={item.remember.label} onChange={v => { setRemember(v); store.drafts.set(item.id + ':r', v); }} />{item.remember.label}</label> : null}
       <span className="flex-1" />
-      {item.multi && ticked.length ? <Button size="sm" onClick={() => { clearTimeout(advance.current); ctl.resolveItem(item); }}>Next</Button>
+      {item.multi && ticked.length ? null
         : left > 1 ? <Button variant="tint" size="sm" onClick={() => ctl.go(ctl.nextAfter(item.id))}>Skip</Button> : null}</div></>;
 }
 function Choice({ on, children, ...rest }) {
