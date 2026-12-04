@@ -66,14 +66,17 @@
   function historyContext(el) {
     let parent = el.parentElement;
     for (let depth = 0; parent && depth < 10; depth++, parent = parent.parentElement) {
-      if (['FORM', 'BODY', 'HTML'].includes(parent.tagName)) break;
+      if (['BODY', 'HTML'].includes(parent.tagName)) break;
+      // A <form> is a boundary, but it is still checked itself: Oracle wraps each work/education entry in its own small
+      // form ("timeline form"), and only at that level are the entry's fields seen together.
+      const lastLevel = parent.tagName === 'FORM';
       // A labelled page section (Workday "Social Network URLs", "Websites") is a boundary: a field that found no
       // history entry inside its own section must not be claimed by Education/Work sections next to it.
       const boundary = parent.matches?.('[role="group"][aria-labelledby$="-section"], fieldset[aria-labelledby$="-section"]');
       const inputs = [...parent.querySelectorAll('input, textarea, select, [role="combobox"]')].filter(n => n.type !== 'hidden' && n.type !== 'file');
-      if (inputs.length < 2 || inputs.length > 50) { if (boundary) break; continue; }
+      if (inputs.length < 2 || inputs.length > 50) { if (boundary || lastLevel) break; continue; }
       const title = text(parent.querySelector(':scope > legend, :scope > h2, :scope > h3, :scope > h4')) || parent.getAttribute?.('aria-label') || parent.getAttribute?.('data-automation-id') || '';
-      const kind = H.kind(inputs.map(label), title); if (!kind) { if (boundary) break; continue; }
+      const kind = H.kind(inputs.map(label), title); if (!kind) { if (boundary || lastLevel) break; continue; }
       const primary = kind === 'work' ? 'company' : 'school';
       const matches = inputs.filter(node => H.classify(label(node), kind) === primary);
       return { element: parent, type: kind, ambiguous: matches.length > 1 };
@@ -83,7 +86,10 @@
     const elements = all(fieldSelector), groups = { work: new Map(), education: new Map() }, map = new Map();
     for (const el of elements) {
       const c = historyContext(el); map.set(el, c);
-      if (c && !c.ambiguous && !groups[c.type].has(c.element)) groups[c.type].set(c.element, groups[c.type].size);
+      // Entries are numbered by their fields; a plain button next to them ("Add Experience") never claims a number,
+      // or the first real entry would be filled with the profile's second job.
+      const field = el.matches ? el.matches('input, textarea, select, [role="combobox"], [aria-haspopup="listbox"], [role="radio"], [role="checkbox"]') : el.tagName !== 'BUTTON';
+      if (c && field && !c.ambiguous && !groups[c.type].has(c.element)) groups[c.type].set(c.element, groups[c.type].size);
     }
     return { elements, groups, map };
   }
@@ -346,7 +352,16 @@
       if (context.ambiguous) return { label: primary };
       const key = H.classify(primary, context.type);
       const entries = context.type === 'work' ? profile.workHistory : profile.education;
-      return { label: primary, key, value: H.value(entries?.[groups[context.type].get(context.element)], key, el) };
+      let index = groups[context.type].get(context.element);
+      // Oracle edits one entry at a time in a small form under the saved ones: fill it with the first entry not saved yet.
+      const timeline = context.element.tagName === 'FORM' && context.element.closest?.('.timeline-container');
+      if (timeline && entries?.length) {
+        const outside = A.normalize(String(timeline.textContent || '').replace(String(context.element.textContent || ''), ' '));
+        const name = e => A.normalize((context.type === 'work' ? e?.company : e?.school) || '');
+        const next = entries.findIndex(e => name(e) && !outside.includes(name(e)));
+        index = next >= 0 ? next : entries.length;
+      }
+      return { label: primary, key, value: H.value(entries?.[index], key, el) };
     }
     // Explicit saved custom answer wins
     if (globalThis.ApplyKitQuestions) {
@@ -416,6 +431,10 @@
             ? /^add (another )?(work experience|experience|employment|position|job)$/.test(caption)
             : /^add (another )?(education|school|qualification)$/.test(caption);
         });
+        // Oracle's timeline adds an entry only after the open one is saved: never press its Add buttons for the user.
+        if (button?.closest?.('.timeline-container') || /^timeline-add-/.test(button?.id || '')) {
+          report.historyNotes.push(`Save this ${type === 'work' ? 'job' : 'school'}, then press “Add ${type === 'work' ? 'Experience' : 'Education'}”: ApplyKit fills the next one.`); break;
+        }
         if (!button || state.added.has(button) && before === 0) break;
         state.added.add(button); button.click();
         if (!await until(() => contexts().groups[type].size > before, 1500)) {
@@ -564,7 +583,9 @@
           success = await leverLocation(el, profile);
         } else if (combo(el)) {
           state.attempts.set(el, (state.attempts.get(el) || 0) + 1);
-          success = await selectCombo(el, value, key, profile, state, field.search);
+          // Type-to-filter month lists (Oracle) are searched by name: typing "3" would filter every month out.
+          const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+          success = await selectCombo(el, value, key, profile, state, field.search || (key?.endsWith(':month') && MONTHS[Number(value) - 1]) || undefined);
         } else if (['INPUT','TEXTAREA'].includes(el.tagName)) {
           nativeSet(el, value);
           // intl-tel-input phone boxes (Greenhouse) pick the country inside the first input event, after the page
@@ -612,7 +633,11 @@
   // about …?") gets its position among those fields, so the second copy is not taken for the first.
   let sameQuestion = { at: 0, map: null };
   function identity(el) {
-    const base = el.name || el.id;
+    // Oracle's Month and Year boxes of one date share a name ("startDate"); a shared name is told apart by id.
+    let base = el.name || el.id;
+    if (el.name && el.id && !['radio', 'checkbox'].includes(el.type) && el.ownerDocument?.querySelectorAll) {
+      try { if (el.ownerDocument.querySelectorAll(`[name="${CSS.escape(el.name)}"]:not([type=radio]):not([type=checkbox])`).length > 1) base = el.id; } catch {}
+    }
     if (base) return [base, el.type === 'radio' ? label(el) : ''].join(':');
     const q = questionFor(el);
     if (!['radio','checkbox'].includes(el.type) && globalThis.document?.querySelectorAll) {

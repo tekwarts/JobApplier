@@ -144,7 +144,7 @@ function Entry({ kind, e, i, folded, onFold, commit, remove, draft }) {
 // ── Adding a profile ─────────────────────────────────────────────────────────────────────────────────────────────────
 export function AddProfile({ open, onClose, S, act, go, toast }) {
   const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [over, setOver] = useState(false), base = S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0];
-  const ai = S.aiSettings || {}, useAI = aiReady(ai) && ai.auto !== false;
+  const ai = S.aiSettings || {}, useAI = aiReady(ai, 'cv') && ai.auto !== false;
   const add = async p => { const id = await act.addProfile(p); onClose(); go('profiles/' + encodeURIComponent(id)); };
   // The built-in reader always runs; with an LLM API set up, the model's reading wins where it has a value.
   const read = async file => { if (!file) return; setErr(''); setBusy(`Reading ${file.name}…`);
@@ -164,7 +164,7 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
       <Tile icon="upload" tone="blue" size={48} round /><b className="text-[15px]">{busy || 'Drop a CV (PDF)'}</b><span className="text-[13px] text-ink-3">{useAI ? `or click to choose. ${aiLabel(ai)} reads it with your API key.` : 'or click to choose. It’s read on this computer.'}</span>
       <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; read(f); }} /></label>
     {err ? <p role="alert" className="m-0 rounded-xl bg-bad-wash px-3 py-2 text-[13px] text-bad">{err}</p> : null}
-    {!aiReady(ai) ? <p className="m-0 text-center text-[12.5px] text-ink-3">For more accurate reading, <a href="#llm" onClick={onClose} className="font-semibold">set up ChatGPT, Gemini or Claude</a>.</p> : null}
+    {!aiReady(ai, 'cv') ? <p className="m-0 text-center text-[12.5px] text-ink-3">For more accurate reading, <a href="#llm" onClick={onClose} className="font-semibold">set up ChatGPT, Gemini or Claude</a>.</p> : null}
     <div className="flex flex-wrap justify-center gap-2">
       {base ? <Button variant="tint" icon="copy" onClick={() => add({ ...JSON.parse(JSON.stringify(base)), id: crypto.randomUUID(), name: `${base.name || role(base)} copy`, displayName: '', updatedAt: Date.now() })}>Copy {role(base)}</Button> : null}
       <Button variant="tint" icon="plus" onClick={() => add({ ...Object.fromEntries(SHARED_KEYS.filter(k => (base || {})[k]).map(k => [k, base[k]])), id: crypto.randomUUID(), name: 'New profile', workHistory: [], education: [], updatedAt: Date.now() })}>Start blank</Button></div>

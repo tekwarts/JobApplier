@@ -15,6 +15,9 @@
     if(!company)company=(document.title.match(/\s@\s(.+)$/)?.[1]||document.querySelector('[data-company-name]')?.getAttribute('data-company-name')||'');
     if(!company&&/lever\.co$/.test(location.hostname))company=document.title.match(/^(.+?) - /)?.[1]||'';
     if(!company&&/greenhouse\./.test(location.hostname))company=document.title.match(/ at (.+)$/)?.[1]||'';
+    // Oracle Recruiting (Candidate Experience): "<Job> - Linamar Career Site - New Careers" names the company in its site.
+    const oracle=/\.oraclecloud\.com$/.test(location.hostname)&&/\/CandidateExperience\//i.test(location.pathname),oracleParts=oracle?document.title.split(/\s+[-|–—]\s+/):[];
+    if(!company&&oracle)company=oracleParts.slice(1).map(p=>p.replace(/\b(?:external |candidate )?(?:career site|careers?|jobs?|recruiting)\b/gi,'').trim()).find(p=>p&&!/^(?:new|home|external|site)$/i.test(p))||'';
     if(!country.length){
       const labels=[...document.querySelectorAll('h2,h3,[data-automation-id="locations"],.posting-categories .location')];
       const places=labels.filter(el=>/^(?:job )?locations?$/i.test(el.textContent.trim())).map(el=>el.nextElementSibling?.textContent||el.parentElement?.querySelector('p')?.textContent||'');
@@ -29,7 +32,8 @@
     const key='applykit:job:'+location.hostname+(location.pathname.split('/apply')[0]);
     try{const store=globalThis.sessionStorage;if(store){if(country.length===1||company){const prior=JSON.parse(store.getItem(key)||'{}');store.setItem(key,JSON.stringify({country:country.length===1?country[0]:prior.country,company:company||prior.company}));}const saved=JSON.parse(store.getItem(key)||'{}');if(!country.length&&saved.country)country=[saved.country];if(!company&&saved.company)company=saved.company;}}catch{}
     // Job title: posting data, then the page heading, then Workday's URL slug (/job/<place>/Software-Engineer-III_1040032/).
-    let jobTitle=posting?.title||[...document.querySelectorAll('h1,[data-automation-id="jobPostingHeader"]')].map(el=>el.textContent.trim()).find(Boolean)||'';
+    // Oracle's apply steps have section headings ("Work Summary") and hidden dialogs as h1s; its tab title names the job.
+    let jobTitle=posting?.title||(oracle&&oracleParts.length>1?oracleParts[0].trim():'')||[...document.querySelectorAll('h1,[data-automation-id="jobPostingHeader"]')].filter(el=>el.getClientRects?.().length!==0).map(el=>el.textContent.trim()).find(Boolean)||'';
     if(!jobTitle&&/\/job\/[^/]+\/([^/]+)/.test(location.pathname)){try{jobTitle=decodeURIComponent(location.pathname.match(/\/job\/[^/]+\/([^/]+)/)[1]).replace(/_[A-Za-z]*-?\d[\w-]*$/,'').replace(/-+/g,' ').trim();}catch{}}
     if(!jobTitle)jobTitle=document.querySelector('h2')?.textContent?.trim()||document.title;
     // Experience requirements ("5+ years of experience") help place the job's level; application steps reuse the posting's.

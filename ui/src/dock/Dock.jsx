@@ -163,7 +163,7 @@ export function Dock({ ctl }) {
   if (ui.picker && ['offer', 'review', 'ready', 'best-effort'].includes(kind)) sheet = <PickerSheet ctl={ctl} />;
   const hasBar = Boolean(glyph);
   const sheetKey = kind + (ui.picker ? ':p' : kind === 'review' ? ':' + (ctl.curItem()?.id || '') : '');
-  return <div data-dock-root="1" className="fixed left-1/2 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center gap-2 font-sans text-ink antialiased transition-[bottom] duration-500"
+  return <div data-dock-root="1" className={cx('fixed left-1/2 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center gap-2 font-sans text-ink antialiased transition-[bottom,opacity]', ui.framed ? 'duration-150' : 'duration-500', ui.off && 'pointer-events-none opacity-0')}
     style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>
     {ui.callout ? <div role="status" className="flex max-w-[min(480px,calc(100vw-32px))] animate-up items-center gap-2 rounded-full bg-white py-1 pl-3.5 pr-1.5 text-[13px] shadow-pop">
       <span className="truncate"><b className="font-semibold">{ui.callout.title}</b>{ui.callout.sub ? ' · ' + ui.callout.sub : ''}</span>

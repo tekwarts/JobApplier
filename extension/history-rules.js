@@ -8,7 +8,7 @@
     // A screening question containing "to" (e.g. a visa question) is not a date.
     // Nor should a whole application containing contact fields become one history entry.
     if (values.some(s => /^(first name|last name|full name|email|email address|phone|phone number)$/.test(s))) return null;
-    const hasDates = values.some(s => /^(?:(?:employment|work|education|school|attendance) )?(?:(start|end|from|to|graduation|completion)(?: date| month| year)?|date of (?:graduation|completion))(?: required)?$/.test(s));
+    const hasDates = values.some(s => /^(?:(?:employment|work|education|school|attendance) )?(?:(start|end|from|to|graduation|completion)(?: date)?(?: month| year)?|date of (?:graduation|completion))(?: required)?$/.test(s));
     const school = values.some(s => /\b(school|university|institution|college)\b/.test(s));
     const qualification = values.some(s => /\b(degree|field of study|major)\b/.test(s));
     if (school && (qualification || hasDates)) return 'education';
@@ -19,7 +19,7 @@
   function classify(label, type) {
     const text = normalize(label);
     if (/\b(why|how|salary|reason|reference|authorization|sponsorship|consent|agree|birth|contact|phone|email|website)\b/.test(text)) return null;
-    if (/\b(current(?:ly)?|present)\b/.test(text) && /work|employ|study|studying|attend|enroll|current position|currently here/.test(text)) return 'current';
+    if (/\b(current(?:ly)?|present)\b/.test(text) && /work|employ|job|study|studying|attend|enroll|current position|currently here/.test(text)) return 'current';
     const start = /\b(start|from|begin|commencement)\b/.test(text), end = /\b(end|to|graduation|completion)\b/.test(text);
     if (start || end) {
       const key = start ? 'startDate' : 'endDate';
@@ -27,6 +27,10 @@
       if (/\bmonth\b/.test(text)) return key + ':month';
       if (/date|start|end|from|graduation|completion/.test(text)) return key;
     }
+    // "Employer Country" / "Employer City" (Oracle) are the job's place, not the employer's name.
+    if (/\bcountry\b/.test(text)) return 'country';
+    if (/\b(city|town)\b/.test(text)) return 'city';
+    if (/\b(province|state|region)\b/.test(text)) return 'state';
     if (type === 'work') {
       if (/\b(company|employer|organization)\b/.test(text)) return 'company';
       if (/\b(title|position|role)\b/.test(text)) return 'title';
@@ -44,6 +48,13 @@
     if (!entry || !key) return null;
     const [field, part] = key.split(':'); let result = entry[field];
     if (field === 'current') return entry.current === true;
+    // An entry keeps one place, "Toronto, Ontario, Canada": city first, country last.
+    if (['city', 'country', 'state'].includes(field)) {
+      const parts = String(entry.location || '').split(',').map(s => s.trim()).filter(Boolean);
+      if (field === 'city') return entry.city || parts[0] || null;
+      if (field === 'country') return entry.country || (parts.length > 1 ? parts.at(-1) : null);
+      return entry.state || (parts.length > 2 ? parts[1] : null);
+    }
     if (!result || ((field === 'endDate') && entry.current)) return null;
     if (part === 'year') return result.slice(0, 4);
     if (part === 'month') return result.length === 7 ? String(Number(result.slice(5))) : null;

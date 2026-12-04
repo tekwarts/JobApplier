@@ -36,7 +36,7 @@ ${JSON.stringify(SCHEMA)}`;
   const PROVIDERS = {
     groq: { label: 'Groq', model: 'llama-3.3-70b-versatile', origin: 'https://api.groq.com/*', keyHint: 'gsk_…' },
     gemini: { label: 'Google Gemini', model: 'gemini-2.5-flash', origin: 'https://generativelanguage.googleapis.com/*', keyHint: 'AIza…' },
-    openai: { label: 'ChatGPT (OpenAI)', model: 'gpt-4.1-mini', origin: 'https://api.openai.com/*', keyHint: 'sk-…' },
+    openai: { label: 'ChatGPT (OpenAI)', model: 'chatgpt-6-luna', origin: 'https://api.openai.com/*', keyHint: 'sk-…' },
     claude: { label: 'Claude (Anthropic)', model: 'claude-opus-5-5', origin: 'https://api.anthropic.com/*', keyHint: 'sk-ant-…' },
     nvidia: { label: 'NVIDIA', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b', origin: 'https://integrate.api.nvidia.com/*', keyHint: 'nvapi-…' },
   };
@@ -79,9 +79,15 @@ ${JSON.stringify(SCHEMA)}`;
       if (json.stop_reason === 'max_tokens') throw new Error('Claude\'s answer was cut off.');
       return (json.content || []).find(block => block.type === 'text')?.text;
     },
+    // Structured output (strict JSON Schema) with low reasoning effort: the schema does the heavy lifting, so the model
+    // needs little thinking and answers fast. Older non-reasoning models (gpt-4.x) don't take reasoning_effort.
     async openai({ apiKey, model }, job) {
-      const json = await post('https://api.openai.com/v1/chat/completions', { authorization: `Bearer ${apiKey}` },
-        { model, messages: [{ role: 'system', content: job.system }, { role: 'user', content: job.user }], response_format: { type: 'json_schema', json_schema: { name: job.name, strict: true, schema: job.schema } } }, 'openai');
+      const body = { model, messages: [{ role: 'system', content: job.system }, { role: 'user', content: job.user }], response_format: { type: 'json_schema', json_schema: { name: job.name, strict: true, schema: job.schema } } };
+      const reasons = !/^(?:gpt-4|gpt-3|chatgpt-4o)/i.test(model);
+      let json;
+      try { json = await post('https://api.openai.com/v1/chat/completions', { authorization: `Bearer ${apiKey}` }, reasons ? { ...body, reasoning_effort: 'low' } : body, 'openai'); }
+      catch (error) { if (!reasons || !/reasoning_effort|reasoning effort/i.test(error.message)) throw error;
+        json = await post('https://api.openai.com/v1/chat/completions', { authorization: `Bearer ${apiKey}` }, body, 'openai'); }
       const choice = json.choices?.[0];
       if (choice?.message?.refusal) throw new Error('ChatGPT declined the request.');
       if (choice?.finish_reason === 'length') throw new Error('ChatGPT\'s answer was cut off.');
@@ -139,8 +145,11 @@ ${JSON.stringify(SCHEMA)}`;
     catch { throw new Error(`${label(provider)} returned text that is not valid JSON.`); }
   }
 
-  function account(settings) {
-    const provider = settings?.provider, caller = callers[provider];
+  // Each task can use its own provider: cvProvider reads CVs, provider answers questions (and reads CVs when no
+  // cvProvider is chosen).
+  const providerFor = (settings, task) => (task === 'cv' && settings?.cvProvider && String(settings.keys?.[settings.cvProvider] || '').trim()) ? settings.cvProvider : settings?.provider;
+  function account(settings, task) {
+    const provider = providerFor(settings, task), caller = callers[provider];
     if (!caller) throw new Error('Choose an AI model on the LLM API page.');
     const apiKey = String(settings.keys?.[provider] || '').trim();
     if (!apiKey) throw new Error(`Add your ${label(provider)} API key on the LLM API page.`);
@@ -148,7 +157,7 @@ ${JSON.stringify(SCHEMA)}`;
     return { provider, caller, apiKey, model };
   }
   async function extract(settings, resumeText) {
-    const { provider, caller, apiKey, model } = account(settings);
+    const { provider, caller, apiKey, model } = account(settings, 'cv');
     const profile = validate(parseJSON(await caller({ apiKey, model }, { system: SYSTEM, user: user(resumeText), schema: SCHEMA, name: 'resume_profile' }), provider));
     return { profile, provider, model };
   }
@@ -228,7 +237,7 @@ ${JSON.stringify(ANSWERS)}`;
     return { profile, changed };
   }
 
-  const api = { PROVIDERS, SCHEMA, label, extract, answer, profileForPrompt, validate, merge, parseJSON };
+  const api = { PROVIDERS, SCHEMA, label, providerFor, extract, answer, profileForPrompt, validate, merge, parseJSON };
   globalThis.ApplyKitAI = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

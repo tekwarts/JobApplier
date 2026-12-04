@@ -141,18 +141,56 @@ function create(handlers = {}) {
   document.addEventListener('focusout', () => setTimeout(drawMarks, 0), true);
   const markTimer = setInterval(() => { if (marks.length) drawMarks(); }, 600);
 
+  // ── Embedded forms (Greenhouse's job_app iframe on a company careers site): the frame is often resized to its full
+  // content height, so the bottom of *this* window is far below the screen. An IntersectionObserver reports which part
+  // of the frame is on screen (it works across origins); the dock then sits at the bottom of that part, and steps aside
+  // while the form is scrolled out of view. ──
+  // One observer on the whole frame isn't enough: while the page scrolls, a same-sized window slides down the frame and
+  // the visible fraction never changes, so no update fires. Instead the frame's viewport is covered with thin fixed
+  // strips; strips entering and leaving the screen give the visible span to within a few pixels.
+  let visible = null;
+  if (window.top !== window && typeof IntersectionObserver === 'function') {
+    const STRIP = 30, seen = new Map(), layer = document.createElement('div');
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;overflow:hidden';
+    root.prepend(layer);
+    const io = new IntersectionObserver(entries => {
+      for (const e of entries) seen.set(e.target, e.isIntersecting ? e.intersectionRect : null);
+      let top = Infinity, bottom = -Infinity;
+      for (const r of seen.values()) if (r && r.height > 0) { top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom); }
+      visible = bottom > top ? { top, bottom } : { top: 0, bottom: 0 };
+      place();
+    }, { threshold: [0, .25, .5, .75, 1] });
+    const build = () => {
+      io.disconnect(); seen.clear(); layer.replaceChildren();
+      for (let y = 0, n = 0; y < innerHeight && n < 600; y += STRIP, n++) {
+        const s = document.createElement('i');
+        s.style.cssText = `position:absolute;left:0;right:0;top:${y}px;height:${Math.min(STRIP, innerHeight - y)}px`;
+        layer.append(s); io.observe(s);
+      }
+    };
+    build();
+    let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 200); });
+  }
   // ── placement: lift above fixed footers (the dock always stays full-size) ──
   function place() {
     if (store.ui.hidden) return;
     let next = 18;
-    for (const x of [innerWidth / 2, innerWidth / 2 - 160, innerWidth / 2 + 160, 40, innerWidth - 40]) for (const node of document.elementsFromPoint(Math.max(1, Math.min(innerWidth - 1, x)), innerHeight - 24)) {
+    // Only an embedded frame taller than what's on screen needs moving; a frame that fits shows the dock as usual.
+    const frame = visible && visible.bottom < innerHeight - 4 ? visible : null;
+    const off = Boolean(visible) && visible.bottom - visible.top < 160;
+    if (frame) next = Math.round(innerHeight - frame.bottom + 18);
+    const floor = frame ? frame.bottom : innerHeight;
+    for (const x of [innerWidth / 2, innerWidth / 2 - 160, innerWidth / 2 + 160, 40, innerWidth - 40]) for (const node of document.elementsFromPoint(Math.max(1, Math.min(innerWidth - 1, x)), floor - 24)) {
       if (node === host || host.contains(node)) continue;
       for (let n = node; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
         const pos = getComputedStyle(n).position;
-        if (pos === 'fixed' || pos === 'sticky') { const r = n.getBoundingClientRect(); if (r.top > innerHeight * .5 && r.height < innerHeight * .4) next = Math.max(next, Math.round(innerHeight - r.top + 12)); break; }
+        // A footer bar spans the bottom edge of what's on screen; a sticky block in mid-page (a section header) or a corner
+        // badge (reCAPTCHA) isn't one.
+        if (pos === 'fixed' || pos === 'sticky') { const r = n.getBoundingClientRect(), top0 = frame ? frame.top : 0; if (r.top > top0 + (floor - top0) * .5 && r.bottom >= floor - 40 && r.height < (floor - top0) * .4 && r.width >= innerWidth * .5) next = Math.max(next, Math.round(innerHeight - r.top + 12)); break; }
       }
     }
-    if (next !== store.ui.lift) store.ui$({ lift: next });
+    if (next !== store.ui.lift || off !== store.ui.off || Boolean(frame) !== store.ui.framed) store.ui$({ lift: next, off, framed: Boolean(frame) });
   }
   const placeTimer = setInterval(place, 1500);
   addEventListener('scroll', () => { clearTimeout(place.t); place.t = setTimeout(place, 120); }, { passive: true });

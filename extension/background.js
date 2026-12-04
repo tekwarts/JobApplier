@@ -239,7 +239,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
   const allowed=['application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
-  if(message.type==='application:badge'&&sender.tab&&sender.frameId===0&&sender.id===chrome.runtime.id){
+  if(message.type==='application:badge'&&sender.tab&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
     Promise.all([chrome.action.setBadgeText({tabId,text}),text?chrome.action.setBadgeBackgroundColor({tabId,color:/^#[0-9a-f]{6}$/i.test(message.color||'')?message.color:'#34c759'}):null,text&&chrome.action.setBadgeTextColor?chrome.action.setBadgeTextColor({tabId,color:'#ffffff'}):null]).then(()=>respond({ok:true,result:{}}),e=>respond({ok:false,error:e.message}));return true;}
   if(message.type==='application:sync-auto'&&trusted){syncAutomaticScripts().then(()=>respond({ok:true,result:{registered:true}}),error=>respond({ok:false,error:error.message}));return true;}

@@ -95,8 +95,11 @@
     suggestProfile();ui?.refresh();
   }
   // The job this page belongs to (top page only): its key and title choose the résumé version in the worker.
+  // The application page: the top page, or a frame that holds the form inside another site's page (Greenhouse's
+  // job_app embed on a company careers site). Small frames (reCAPTCHA, payment, video) never count.
+  function appFrame(){return window.top===window||innerWidth>=420&&formDetected();}
   function topJob(){
-    if(window.top!==window)return null;
+    if(!appFrame())return null;
     try{const T=globalThis.ApplyKitTracker,j=T.info(document,location);return {key:j.key,title:T.isJobTitle(j.jobTitle)?j.jobTitle:''};}catch{return null;}
   }
   // Why this version: shown on the offer ("✦ Best match", "✦ Your usual", "↺ Same as before") and in the side panel.
@@ -135,7 +138,7 @@
   function fillNow(){
     try{sessionStorage.setItem(ACCEPTED,trustKey());}catch{}
     // Only the page itself counts as a filled site; embedded frames (reCAPTCHA, tag managers, widgets) never do.
-    if(!state.acceptSent&&window.top===window){state.acceptSent=true;send({type:'application:fill-accepted',key:trustKey()}).then(r=>{policy=r||policy;}).catch(()=>{});}
+    if(!state.acceptSent&&appFrame()){state.acceptSent=true;send({type:'application:fill-accepted',key:trustKey()}).then(r=>{policy=r||policy;}).catch(()=>{});}
     offerNext=null;paused=false;state.seen=new Set();state.corrected=new Set();globalThis.ApplyKitWorkdayAuth?.reset();globalThis.ApplyKitSuccessFactorsAuth?.reset();state.attempts=new WeakMap();state.touched=new WeakSet();enabled=true;state.cancelled=false;
     capsule().set({kind:'filling',text:'Filling…',done:0,total:0});schedule();
   }
@@ -345,7 +348,7 @@
   // Toolbar badge: how many things need you on this tab, or a check when ready.
   let lastBadge='';
   function badge(st){
-    if(window.top!==window)return;
+    if(!appFrame())return;
     const text=st.kind==='review'?String(st.count||st.items?.length||''):['ready','submitted','saved','learn'].includes(st.kind)?'✓':'';
     const key=text+st.kind;if(key===lastBadge)return;lastBadge=key;
     send({type:'application:badge',text,color:st.kind==='review'?'#ff9f0a':'#34c759'}).catch(()=>{});
@@ -602,7 +605,7 @@
   function track(){
     const T=globalThis.ApplyKitTracker;if(!T)return;
     // Only the top page is an application; embedded frames (reCAPTCHA, payment, video) never are.
-    if(window.top!==window)return;
+    if(!appFrame())return;
     let job;try{job=T.info(document,location);}catch{return;}
     if(T.isJobTitle&&!T.isJobTitle(job.jobTitle))return;
     if(job.key===trackedKey)return;trackedKey=job.key;
