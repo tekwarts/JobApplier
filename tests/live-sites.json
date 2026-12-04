@@ -1,0 +1,62 @@
+{
+  "about": "Job postings the user sent for live testing in ego lite. Test ApplyKit on every one of these after changes; never submit an application. Add each new site the user sends.",
+  "sites": [
+    {
+      "platform": "Workday",
+      "company": "TD",
+      "url": "https://td.wd3.myworkdayjobs.com/en-US/td_bank_careers/job/Toronto-Ontario/Software-Engineer-II_R_1525066",
+      "covers": [
+        "auto-Apply",
+        "Apply Manually chooser",
+        "sign-in / create account (needs email verification)"
+      ],
+      "added": "2026-12-04"
+    },
+    {
+      "platform": "BambooHR",
+      "company": "AxisCare",
+      "url": "https://axiscare.bamboohr.com/careers/190",
+      "covers": [
+        "auto-Apply",
+        "fab-Select dropdowns with '–Select–' placeholders (Province, Country)",
+        "Submit button outside <form>",
+        "reCAPTCHA prompt"
+      ],
+      "added": "2026-12-04"
+    },
+    {
+      "platform": "iCIMS",
+      "company": "Quest",
+      "url": "https://careers-quest.icims.com/jobs/13731/intermediate-azure-software-developer/login",
+      "covers": [
+        "login",
+        "candidate profile",
+        "'-Select-' searchable Address dropdown",
+        "How did you hear about us"
+      ],
+      "added": "2026-12-04"
+    },
+    {
+      "platform": "Ashby",
+      "company": "Payward (Kraken)",
+      "url": "https://jobs.ashbyhq.com/Payward/d62250a9-363c-43b0-b3de-958e3cc9f97b/application",
+      "covers": [
+        "Yes/No button questions",
+        "required questions below the fold",
+        "close tab after submit"
+      ],
+      "added": "2026-12-04"
+    },
+    {
+      "platform": "Greenhouse",
+      "company": "Motive",
+      "url": "https://job-boards.greenhouse.io/gomotive/jobs/8905056002",
+      "covers": [
+        "invisible reCAPTCHA (no prompt)",
+        "Canada demographic survey",
+        "profile switch on the ready sheet"
+      ],
+      "added": "2026-12-04"
+    }
+  ]
+}

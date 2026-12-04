@@ -414,7 +414,7 @@ async function extractWithAI({ auto = false } = {}) {
   try {
     status(`Extracting with ${ApplyKitAI.label(ai.provider)}…`);
     const { text, name, resumeId, parsed, file, extraWarnings } = lastImport;
-    const result = await ApplyKitAI.extract(ai, text);
+    const result = await ApplyKitAI.extract(ai, text, { file: name });
     // The local parse fills anything the model left empty.
     const { profile, changed } = ApplyKitAI.merge(parsed, result.profile);
     showDraft(profile, [`Extracted with ${ApplyKitAI.label(result.provider)}. Still review names, employers, dates and bullets before saving.`, ...extraWarnings], { text, resumeId, engine: `Read on this device · structured by ${ApplyKitAI.label(result.provider)} (${result.model}) · updated ${changed.length ? changed.join(', ') : 'nothing'}` });

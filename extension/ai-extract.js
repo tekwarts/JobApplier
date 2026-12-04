@@ -54,7 +54,18 @@ ${JSON.stringify(SCHEMA)}`;
       if (response.status === 429) throw new Error(`${label(provider)} rate limit or quota reached. Try again later.`);
       throw new Error(`${label(provider)} request failed (${response.status}): ${reason}`);
     }
+    lastUsage = usageOf(json);
     return json;
+  }
+  // Tokens the provider billed for the last request, in one shape for every provider (0 when not reported).
+  let lastUsage = null;
+  function usageOf(json) {
+    const u = json?.usage || {}, g = json?.usageMetadata || {};
+    const input = u.prompt_tokens ?? u.input_tokens ?? g.promptTokenCount ?? 0;
+    const output = u.completion_tokens ?? u.output_tokens ?? g.candidatesTokenCount ?? 0;
+    const cached = u.prompt_tokens_details?.cached_tokens ?? u.cache_read_input_tokens ?? g.cachedContentTokenCount ?? 0;
+    const reasoning = u.completion_tokens_details?.reasoning_tokens ?? g.thoughtsTokenCount ?? 0;
+    return { input: Number(input) || 0, output: Number(output) || 0, cached: Number(cached) || 0, reasoning: Number(reasoning) || 0 };
   }
 
   // One request per provider, each asking for JSON in its native way. Returns the raw JSON text.
@@ -156,10 +167,14 @@ ${JSON.stringify(SCHEMA)}`;
     const model = String(settings.models?.[provider] || '').trim() || PROVIDERS[provider].model;
     return { provider, caller, apiKey, model };
   }
-  async function extract(settings, resumeText) {
+  // purpose: 'cv' (reading a résumé) or 'test' (the key check on the LLM API page); both are logged with their tokens.
+  async function extract(settings, resumeText, { purpose = 'cv', file = '' } = {}) {
     const { provider, caller, apiKey, model } = account(settings, 'cv');
+    lastUsage = null;
     const profile = validate(parseJSON(await caller({ apiKey, model }, { system: SYSTEM, user: user(resumeText), schema: SCHEMA, name: 'resume_profile' }), provider));
-    return { profile, provider, model };
+    const usage = lastUsage;
+    await record({ kind: purpose, provider, model, usage, file: String(file || '').slice(0, 120), name: [profile.firstName, profile.lastName].filter(Boolean).join(' ') }).catch(() => {});
+    return { profile, provider, model, usage };
   }
 
   // ── Answering application questions from one profile ──
@@ -171,7 +186,7 @@ Rules:
 - Answer as the candidate, in the first person where a sentence is needed. Be truthful: never invent employers, degrees, dates, numbers, skills or facts the profile and resume do not support. When they disagree, the profile wins.
 - Reuse a savedAnswer when it answers the same question.
 - If the sources do not let you answer with confidence, answer "" (empty). An empty answer is better than a guess.
-- For kind "choice", the answer must be exactly one of the given options, copied verbatim, or "". Pick the option that best fits the facts (e.g. a range that contains the candidate's number).
+- For kind "choice", the answer must be exactly one of the given options, copied verbatim, or "". Pick the option that best fits the facts (e.g. a range that contains the candidate's number). Questions asking the candidate to describe their own level or experience ("What best describes your experience with…") are answered from the resume: choose the option the resume's roles and projects support, honestly, rather than leaving them empty.
 - For kind "text", give a short value (a number, a name, a URL, a few words). Numbers are plain digits.
 - For kind "essay", write 2–5 sentences that connect specific resume evidence (roles, projects, results) to this job's needs; no greetings, sign-offs or filler. Respect maxLength when given.
 - Yes/No questions about experience with a skill, tool or domain: Yes only if the profile or resume shows it.
@@ -210,6 +225,16 @@ ${JSON.stringify(ANSWERS)}`;
     const text = lines.join('\n');
     return text.length > max ? text.slice(0, max) + '…' : text;
   }
+  // The model's choice → one of the real options: exact, then ignoring case/punctuation, then a clear prefix either way
+  // (long options are sometimes shortened in the reply), then "2" / "Option 2" by number. Anything else is dropped.
+  function pickOption(options, value) {
+    const norm = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const v = norm(value); if (!v) return '';
+    const exact = options.find(o => o === value) || options.find(o => norm(o) === v); if (exact) return exact;
+    const pre = options.filter(o => { const n = norm(o); return v.length >= 12 && (n.startsWith(v) || v.startsWith(n)); }); if (pre.length === 1) return pre[0];
+    const num = /^(?:option\s*)?(\d{1,2})$/i.exec(String(value).trim()); if (num && options[Number(num[1]) - 1]) return options[Number(num[1]) - 1];
+    return '';
+  }
   async function answer(settings, { profile, resumeText = '', job = {}, questions = [] }) {
     const { provider, caller, apiKey, model } = account(settings);
     const list = questions.slice(0, 40).map(q => ({ id: String(q.id), question: String(q.question || '').slice(0, 500), kind: ['text', 'essay', 'choice'].includes(q.kind) ? q.kind : 'text',
@@ -222,17 +247,18 @@ ${JSON.stringify(ANSWERS)}`;
 ${resume ? `<resume>\n${resume}\n</resume>\n` : ''}<job>${JSON.stringify({ title: job.jobTitle || '', company: job.company || '', description: String(job.description || '').slice(0, 4000) })}</job>
 Today is ${new Date().toISOString().slice(0, 10)}.
 <questions>${JSON.stringify(list)}</questions>`;
+    lastUsage = null;
     const raw = parseJSON(await caller({ apiKey, model }, { system: ANSWER_SYSTEM, user: prompt, schema: ANSWERS, name: 'application_answers' }), provider);
     const byId = new Map(list.map(q => [q.id, q]));
     const answers = [];
     for (const a of Array.isArray(raw?.answers) ? raw.answers : []) {
       const q = byId.get(String(a?.id)); let value = text(a?.answer);
       if (!q || !value) continue;
-      if (q.kind === 'choice') { value = q.options.find(o => o === value) || q.options.find(o => o.toLowerCase() === value.toLowerCase()) || ''; if (!value) continue; }
+      if (q.kind === 'choice') { value = pickOption(q.options, value); if (!value) continue; }
       if (q.maxLength) value = value.slice(0, q.maxLength);
       answers.push({ id: q.id, answer: value });
     }
-    return { answers, provider, model };
+    return { answers, provider, model, usage: lastUsage };
   }
 
   // Model values win where present; local values fill anything the model left empty.
@@ -261,7 +287,15 @@ Today is ${new Date().toISOString().slice(0, 10)}.
     return { profile, changed };
   }
 
-  const api = { PROVIDERS, SCHEMA, label, providerFor, extract, answer, profileForPrompt, trimResume, validate, merge, parseJSON };
+  // ── Usage log: every AI call, what it was for and the tokens the provider billed (shown on the LLM API page). ──
+  // entry = { kind: 'answers' | 'cv', provider, model, usage, company?, jobTitle?, url?, file?, items?: [{ question, kind, answer }] }
+  async function record(entry) {
+    const store = globalThis.chrome?.storage?.local; if (!store) return;
+    const { aiLog = [] } = await store.get('aiLog');
+    const row = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), ...entry };
+    await store.set({ aiLog: [row, ...aiLog].slice(0, 300) });
+  }
+  const api = { PROVIDERS, SCHEMA, label, providerFor, extract, answer, record, profileForPrompt, trimResume, validate, merge, parseJSON };
   globalThis.ApplyKitAI = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

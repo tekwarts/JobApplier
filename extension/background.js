@@ -253,7 +253,7 @@ async function resumeTextOf(resume){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
-  const allowed=['application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers'];
+  const allowed=['application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
@@ -269,6 +269,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     if(message.type==='application:enable-site'){const saved=await chrome.storage.local.get('applicationPreferences');const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);const host=new URL(sender.url).hostname;
       preferences.automatic.disabledSites=(preferences.automatic.disabledSites||[]).filter(h=>h!==host);await chrome.storage.local.set({applicationPreferences:preferences});return {enabled:true};}
     // Where the Capsule sits on this site: left, centre or right of the bottom edge.
+    // After a confirmed submission the page asks to close its own tab.
+    if(message.type==='application:close-tab'){if(!sender.tab?.id)throw Error('No tab');await chrome.tabs.remove(sender.tab.id);return {closed:true};}
     if(message.type==='application:capsule-detent'){const host=new URL(sender.url).hostname,{capsuleDetents={}}=await chrome.storage.local.get('capsuleDetents');
       if(message.detent===undefined)return {detent:capsuleDetents[host]||'right'};
       const d=['left','center','right'].includes(message.detent)?message.detent:'right';if(d==='right')delete capsuleDetents[host];else capsuleDetents[host]=d;await chrome.storage.local.set({capsuleDetents});return {detent:d};}
@@ -311,7 +313,13 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       const {aiSettings:ai={}}=await chrome.storage.local.get('aiSettings');
       if(!ai.provider||!String(ai.keys?.[ai.provider]||'').trim()||ai.answerQuestions===false)return {answers:[],off:true};
       const job={jobTitle:String(message.job?.jobTitle||'').slice(0,200),company:String(message.job?.company||'').slice(0,200),description:String(message.job?.description||'').slice(0,4000)};
-      return ApplyKitAI.answer(ai,{profile:current.profile,resumeText:await resumeTextOf(current.resume),job,questions:Array.isArray(message.questions)?message.questions.slice(0,40):[]});
+      const questions=Array.isArray(message.questions)?message.questions.slice(0,40):[];
+      const result=await ApplyKitAI.answer(ai,{profile:current.profile,resumeText:await resumeTextOf(current.resume),job,questions});
+      // Logged for the LLM API page: what was asked, what came back, and the tokens billed.
+      const by=new Map(result.answers.map(a=>[a.id,a.answer]));let url='';try{const u=new URL(sender.tab?.url||sender.url);url=u.origin+u.pathname;}catch{}
+      await ApplyKitAI.record({kind:'answers',provider:result.provider,model:result.model,usage:result.usage,company:job.company,jobTitle:job.jobTitle,url,
+        items:questions.map(q=>({question:String(q.question||'').slice(0,300),kind:q.kind||'text',answer:String(by.get(String(q.id))||'').slice(0,1500)}))}).catch(()=>{});
+      return result;
     }
     if(message.type==='application:track')return trackApplication(message.job,current);
     // The job-site login goes only to a Workday or SuccessFactors host's own content script, never with profile data.

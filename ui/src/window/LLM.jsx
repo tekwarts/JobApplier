@@ -29,7 +29,7 @@ function Provider({ l, ai, save, toast }) {
   const [show, setShow] = useState(false), [test, setTest] = useState(null);
   const run = async () => {
     setTest({ busy: true });
-    try { const r = await AI().extract({ provider: l.id, keys: { [l.id]: key }, models: { [l.id]: model } }, SAMPLE);
+    try { const r = await AI().extract({ provider: l.id, keys: { [l.id]: key }, models: { [l.id]: model } }, SAMPLE, { purpose: 'test' });
       setTest({ ok: r.profile.firstName === 'Jordan' ? `Works. ${r.model} read the sample CV.` : `Answered, but the sample was misread. Try another model.` });
     } catch (e) { setTest({ err: e.message }); }
   };
@@ -55,6 +55,45 @@ function Provider({ l, ai, save, toast }) {
   </section>;
 }
 
+// Where the money goes: every AI call ApplyKit made with your key, newest first, with the tokens the provider billed.
+// Answer calls list each question and what the AI wrote; CV reads name the file. Dollar cost is on the provider's own
+// usage page — prices change, so ApplyKit shows tokens, which is what you are billed for.
+const n = v => (Number(v) || 0).toLocaleString();
+const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+function UsageRow({ row }) {
+  const [open, setOpen] = useState(false), u = row.usage || {}, items = row.items || [], answered = items.filter(i => i.answer).length;
+  const what = row.kind === 'answers' ? [row.company, row.jobTitle].filter(Boolean).join(' · ') || 'Application questions' : row.kind === 'test' ? 'Key check' : `Read CV${row.file ? ' · ' + row.file : ''}`;
+  return <li className="border-b border-line-2 last:border-b-0">
+    <button type="button" aria-expanded={items.length ? open : undefined} disabled={!items.length} onClick={() => setOpen(!open)}
+      className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-[13.5px] enabled:hover:bg-tint">
+      <Tile icon={row.kind === 'answers' ? 'chat' : row.kind === 'test' ? 'check' : 'doc'} tone={row.kind === 'answers' ? 'blue' : 'gray'} size={28} />
+      <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{what}</b>
+        <span className="block truncate text-[12.5px] text-ink-3">{when(row.at)} · {AI()?.label(row.provider) || row.provider} · {row.model}{row.kind === 'answers' ? ` · ${answered} of ${items.length} answered` : ''}</span></span>
+      <span className="flex-none text-right text-[12.5px] tabular-nums text-ink-2" title={`${n(u.input)} in (${n(u.cached)} cached) · ${n(u.output)} out${u.reasoning ? ` (${n(u.reasoning)} reasoning)` : ''}`}>
+        {n((u.input || 0) + (u.output || 0))} tokens</span>
+      {items.length ? <Icon name={open ? 'chevronUp' : 'chevron'} className="text-ink-3" /> : <span className="w-4" />}</button>
+    {open ? <ol className="m-0 grid gap-2 px-3 pb-3 pl-[52px] text-[13px]">{items.map((i, k) => <li key={k} className="rounded-xl bg-[#FAFBFC] px-3 py-2 shadow-[0_0_0_1px_#EEF0F3]">
+      <div className="font-medium">{i.question}</div>
+      <div className={cx('mt-0.5 whitespace-pre-wrap break-words', i.answer ? 'text-ink-2' : 'italic text-ink-3')}>{i.answer || 'No answer: left for you'}</div></li>)}</ol> : null}
+  </li>;
+}
+function Usage({ log, toast }) {
+  const [all, setAll] = useState(false);
+  const rows = log || [], month = new Date().toISOString().slice(0, 7), thisMonth = rows.filter(r => String(r.at).startsWith(month));
+  const sum = (list, k) => list.reduce((t, r) => t + (Number(r.usage?.[k]) || 0), 0);
+  const answers = thisMonth.reduce((t, r) => t + (r.items || []).filter(i => i.answer).length, 0);
+  const clear = async () => { const before = rows; await chrome.storage.local.set({ aiLog: [] }); toast('AI history cleared', () => chrome.storage.local.set({ aiLog: before })); };
+  return <Card tone="blue" icon="spark" title="What AI did" action={rows.length ? <Button variant="tint" size="sm" onClick={clear}>Clear history</Button> : null}>
+    {rows.length ? <>
+      <dl className="m-0 mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">{[['Calls this month', n(thisMonth.length)], ['Questions answered', n(answers)], ['Tokens in', `${n(sum(thisMonth, 'input'))}`], ['Tokens out', n(sum(thisMonth, 'output'))]].map(([k, v]) =>
+        <div key={k} className="rounded-xl bg-[#F6F8FB] px-3 py-2"><dt className="text-[12px] text-ink-3">{k}</dt><dd className="m-0 text-[17px] font-semibold tabular-nums">{v}</dd></div>)}</dl>
+      <p className="-mt-1 mb-2.5 text-[12.5px] text-ink-3">{n(sum(thisMonth, 'cached'))} of this month's input tokens were cached (billed at a discount by most providers). Your provider's usage page shows the cost in dollars.</p>
+      <ul className="m-0 list-none overflow-hidden rounded-xl p-0 shadow-[0_0_0_1px_#EEF0F3]">{(all ? rows : rows.slice(0, 12)).map(r => <UsageRow key={r.id} row={r} />)}</ul>
+      {rows.length > 12 && !all ? <Button variant="tint" size="sm" className="mt-2.5" onClick={() => setAll(true)}>Show all {rows.length}</Button> : null}
+    </> : <p className="m-0 text-[13.5px] text-ink-3">Nothing yet. Every question the AI answers and every CV it reads will be listed here with the tokens it used.</p>}
+  </Card>;
+}
+
 export function LLM({ S, toast }) {
   const ai = S.aiSettings || {};
   const save = async (patch, msg) => { const before = (await chrome.storage.local.get('aiSettings')).aiSettings || null;
@@ -73,6 +112,7 @@ export function LLM({ S, toast }) {
       {ready ? <div className="grid gap-2"><label className="flex items-center gap-2.5 text-sm font-medium"><Switch checked={ai.auto !== false} label="Use AI for every new profile" onChange={v => save({ auto: v }, v ? 'AI reads every new CV' : 'AI is off for new CVs')} />Read every new CV</label>
         <label className="flex items-center gap-2.5 text-sm font-medium"><Switch checked={ai.answerQuestions !== false} label="Answer application questions with AI" onChange={v => save({ answerQuestions: v }, v ? 'AI answers questions your profile doesn\'t cover' : 'AI no longer answers questions')} />Answer application questions</label></div> : null}</div>
     <div className="grid items-start gap-4 lg:grid-cols-2">{LLMS.map(l => <Provider key={l.id} l={l} ai={ai} save={save} toast={toast} />)}</div>
+    <Usage log={S.aiLog} toast={toast} />
     <Card tone="gray" icon="lock" title="Privacy">
       <ul className="m-0 grid gap-1.5 pl-5 text-[13.5px] text-ink-2">
         <li>Your CV PDF is turned into text on this computer; only that text goes, straight from this browser, to the provider you choose. No ApplyKit server is involved.</li>

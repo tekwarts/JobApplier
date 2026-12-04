@@ -24,7 +24,13 @@
   const captionFields = 'input:not([type="hidden"]), textarea, select, button, [role="combobox"]';
   // A placeholder-like aria-label ("Select", "Search", "textbox" on Rippling) names the control, not the question.
   const placeholderAria = /^\s*(?:select|select one|select an option|select\.\.\.|please select|choose|choose one|search|textbox|text box|combobox|input|dropdown)\s*$/i;
-  function realAria(el) { const a = el.getAttribute?.('aria-label') || ''; return placeholderAria.test(a) ? '' : a; }
+  // A listbox button's aria-label often ends with its current choice ("State –Select–", then "State Texas" on BambooHR):
+  // drop it, so the question, and the field's identity, stay the same whatever is picked.
+  function realAria(el) {
+    let a = el.getAttribute?.('aria-label') || '';
+    if (el.tagName === 'BUTTON' && el.getAttribute?.('aria-haspopup') === 'listbox') { const own = String(el.textContent || '').replace(/\s+/g, ' ').trim(); if (own && a.trim().endsWith(own) && a.trim() !== own) a = a.trim().slice(0, -own.length).trim(); }
+    return placeholderAria.test(a) ? '' : a;
+  }
   function captionAbove(el) {
     const choice = ['radio','checkbox'].includes(el.type);
     // Custom dropdowns nest deep (Rippling: the question sits seven levels above its role=combobox div).
@@ -123,10 +129,12 @@
   const workdayPrompt = el => el.getAttribute?.('data-uxi-widget-type') === 'selectinput';
   // Plain "Select an option" buttons that open a role=listbox menu (Gem). Remembered once seen, because the button
   // shows the chosen option afterwards.
+  // Placeholders often wear decoration: "–Select–" (BambooHR), "-- Select --", "— Choose —".
+  const undecorated = t => String(t || '').replace(/^[\s\-–—_.:·•]+|[\s\-–—_.:·•]+$/g, '');
   function placeholderButton(el) {
     if (el.tagName !== 'BUTTON' || el.type !== 'button') return false;
     if (el.hasAttribute?.('data-applykit-listbox')) return true;
-    if (!/^(?:select|choose|pick)(?: an?| one| your)?(?: option| answer| one)?\.{0,3}$/i.test(text(el))) return false;
+    if (!/^(?:select|choose|pick)(?: an?| one| your)?(?: option| answer| one)?\.{0,3}$/i.test(undecorated(text(el)))) return false;
     el.setAttribute?.('data-applykit-listbox', ''); return true;
   }
   function combo(el) { return placeholderButton(el) || el.matches?.('a.select2-choice') || workdayPrompt(el) || el.getAttribute?.('role') === 'combobox' || el.getAttribute?.('aria-haspopup') === 'listbox' || el.getAttribute?.('aria-autocomplete') || Boolean(el.closest?.('.select__control, .select2-container, [data-automation-id="selectWidget"]')); }
@@ -134,13 +142,13 @@
     // Workday search prompts show chosen values as selected-item chips beside an empty search box.
     const chips = el.closest?.('[data-automation-id="multiSelectContainer"], [data-uxi-widget-type="multiselect"]')?.querySelectorAll?.('[data-automation-id="selectedItem"]');
     if (chips?.length) return [...chips].map(text).filter(Boolean).join(', ');
-    if (el.tagName === 'SELECT') return el.value && !/^(select|choose|please select)/i.test(el.selectedOptions[0]?.text || '') ? el.selectedOptions[0]?.text || el.value : '';
+    if (el.tagName === 'SELECT') return el.value && !/^(select|choose|please select)/i.test(undecorated(el.selectedOptions[0]?.text)) ? el.selectedOptions[0]?.text || el.value : '';
     // react-select (Greenhouse): the committed choice, never search text left in its input.
     if (reactSelectInput(el)) { const r = bridge(el, { op: 'value' }); if (r?.ok) return String(r.value || ''); }
     if (combo(el)) {
       // A listbox button shows its own choice; a surrounding group may hold other widgets' chips (Workday phone section).
       // A placeholder ("Select One") means empty; never borrow a neighbour's chip (Workday Phone Device Type sits beside Country Phone Code).
-      if (el.tagName === 'BUTTON' || el.tagName === 'A') { const own = text(el); if (own && !/^(select|choose|search)/i.test(own)) return own; if (el.getAttribute?.('aria-haspopup') === 'listbox' || el.hasAttribute?.('data-applykit-listbox')) return ''; }
+      if (el.tagName === 'BUTTON' || el.tagName === 'A') { const own = text(el); if (own && !/^(select|choose|search)/i.test(undecorated(own))) return own; if (el.getAttribute?.('aria-haspopup') === 'listbox' || el.hasAttribute?.('data-applykit-listbox')) return ''; }
       const wrapper = el.closest?.('.ant-select, .select__control, .select2-container, [data-automation-id="selectWidget"], [role="group"], .ashby-application-form-field');
       // Multi-selects (react-select "Check all that apply") show each choice as a chip.
       const multi = [...(wrapper?.querySelectorAll?.('[class*="multi-value__label"], [class*="multiValue"] [class*="label"], [class*="MultiValueLabel"], .ant-select-selection-item-content') || [])].map(text).filter(Boolean);
@@ -150,7 +158,7 @@
       if (text(selected)) return text(selected);
       if (el.tagName === 'BUTTON' || el.tagName === 'A') { const t = text(el); return /select|choose|search/i.test(t) ? '' : t; }
       // A div with role=combobox (Rippling) shows its choice as its own text, or a placeholder when empty.
-      if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') { const t = text(el); return t && !/^(?:select|choose|search|please select)\b/i.test(t) ? t : ''; }
+      if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') { const t = text(el); return t && !/^(?:select|choose|search|please select)\b/i.test(undecorated(t)) ? t : ''; }
     }
     return String(el.value || '').trim();
   }
@@ -169,8 +177,21 @@
     // Ignore options that were already visible (e.g. Workday renders selected items as role=option).
     const opened = () => el.getAttribute('aria-expanded') === 'true' || all('[role="option"], [data-automation-id="promptOption"]').some(o => visible(o) && !previous.has(o));
     if (await until(opened, 900)) return;
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
-    await until(() => el.getAttribute('aria-expanded') === 'true', 400);
+    // Menus that open on press (BambooHR's fab-Select) ignore a bare click(): send a real-looking press at the
+    // button's centre. Keyboard openers need the page to have focus, which a background tab does not.
+    if (globalThis.MouseEvent && el.getBoundingClientRect) {
+      const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, composed: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, view: globalThis.window };
+      const P = globalThis.PointerEvent || MouseEvent;
+      el.dispatchEvent(new P('pointerdown', { ...o, pointerType: 'mouse', isPrimary: true, buttons: 1 })); el.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 1 }));
+      el.dispatchEvent(new P('pointerup', { ...o, pointerType: 'mouse', isPrimary: true })); el.dispatchEvent(new MouseEvent('mouseup', o)); el.dispatchEvent(new MouseEvent('click', { ...o, detail: 1 }));
+      if (await until(opened, 600)) return;
+    }
+    // Keyboard openers carry which as well as keyCode: BambooHR's fab-Select reads which and ignores the rest.
+    for (const [key, code, keyCode] of [['Enter', 'Enter', 13], ['ArrowDown', 'ArrowDown', 40]]) {
+      el.focus?.();
+      el.dispatchEvent(new KeyboardEvent('keydown', { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }));
+      if (await until(opened, 500)) return;
+    }
   }
   // The choices of a custom dropdown (a div/button with role=combobox): open it, read the options, close it again.
   // Returns { labels, multi, chosen }; react-select dropdowns (Greenhouse) answer through the bridge without opening.
@@ -293,7 +314,7 @@
     }
     if (!option) {
       if (el.tagName === 'INPUT') nativeSet(el, original);
-      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); el.blur?.(); return false;
+      await closePopup(el); el.blur?.(); return false;
     }
     activate(option);
     // aria-selected only marks the highlighted row in type-ahead inputs, so an input must show the choice itself.
@@ -306,6 +327,16 @@
     if (!option.isConnected || list?.getAttribute?.('aria-multiselectable') === 'true' || !option.dispatchEvent || !globalThis.MouseEvent) return false;
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) option.dispatchEvent(new (globalThis.PointerEvent && type.startsWith('pointer') ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, composed: true, button: 0 }));
     return Boolean(await until(committed, 800));
+  }
+  // A menu left open swallows the next dropdown's click (BambooHR closes it instead of opening the next one), so a
+  // failed pick always closes its menu: a full Escape (BambooHR ignores one without keyCode) on the control and on
+  // whatever holds focus inside the menu.
+  async function closePopup(el) {
+    const esc = () => new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true });
+    el.dispatchEvent(esc());
+    const active = el.ownerDocument?.activeElement;
+    if (active && active !== el && active !== el.ownerDocument.body) active.dispatchEvent(esc());
+    if (el.getAttribute?.('aria-haspopup') === 'listbox') await until(() => el.getAttribute('aria-expanded') !== 'true', 400);
   }
   // Menus such as Ashby's select the highlighted row on click, so hover the option first; hovering never toggles.
   function activate(option) {

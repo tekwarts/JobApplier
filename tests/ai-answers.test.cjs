@@ -91,3 +91,10 @@ test('an over-long posting keeps its requirements and pay over the company blurb
   assert.ok(/5\+ years of Python/.test(out) && /Kafka in production/.test(out) && /\$150,000/.test(out));
   assert.ok(out.length <= 1200 && out.indexOf('Requirements') < out.indexOf('Compensation'));
 });
+test('choice answers match long options when the model shortens or numbers them', async () => {
+  const opts = ['I have built and operated systems serving millions of users or high-throughput workloads', 'I have worked on production systems with moderate scale and reliability needs', 'No'];
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ answers: [
+    { id: 'a', answer: 'I have worked on production systems with moderate scale' }, { id: 'b', answer: '1' }, { id: 'c', answer: 'Maybe' }] }) } }] }) });
+  const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: {}, questions: ['a', 'b', 'c'].map(id => ({ id, question: 'q', kind: 'choice', options: opts })) });
+  assert.deepEqual(r.answers, [{ id: 'a', answer: opts[1] }, { id: 'b', answer: opts[0] }]);
+});

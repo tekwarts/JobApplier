@@ -191,8 +191,17 @@
     comboChoices.set(key,{labels:(r.labels||[]).filter(l=>!placeholderOption(l)).slice(0,300),multi:Boolean(r.multi),chosen:r.chosen||[]});
     if(ui?.state.kind==='review')showReview();
   }
+  // Yes/No toggle buttons (Ashby): buttons with aria-pressed in one question, often beside a hidden checkbox.
+  function toggleButtons(el){
+    if(!el?.isConnected)return null;
+    if(!el.hasAttribute?.('aria-pressed')&&el.type!=='checkbox')return null;
+    const box=el.closest?.('.ashby-application-form-field-entry,[data-field-path],fieldset,[role="group"]');
+    const peers=box?[...box.querySelectorAll('button[aria-pressed]')].filter(b=>E.visible(b)):[];
+    return peers.length>1&&peers.length<=12?peers:null;
+  }
   function choicesFor(el){
     if(!el?.isConnected)return null;
+    const toggles=toggleButtons(el);if(toggles)return toggles.map(b=>({label:clean(b.textContent).slice(0,60),on:b.getAttribute('aria-pressed')==='true'}));
     if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.length)return null;const now=clean(E.displayValue(el)||''),picked=new Set(c.multi?c.chosen:[now]);
       const list=c.labels.map(label=>({label:label.slice(0,80),on:picked.has(label)}));list.multi=c.multi;return list;}
     if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!placeholderOption(o.textContent));return opts.length&&opts.length<=200?opts.map(o=>({label:o.textContent.trim().slice(0,80),on:o.selected&&el.value!==''})):null;}
@@ -220,7 +229,9 @@
       else recordLearn(el,label);
       return;
     }
-    if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));const o=opts[index];if(!o)return;label=o.textContent.trim();setValue(el,o.value);}
+    const toggles=toggleButtons(el);
+    if(toggles){const b=toggles[index];if(!b)return;label=clean(b.textContent);b.click();for(const m of toggles){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);}}
+    else if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));const o=opts[index];if(!o)return;label=o.textContent.trim();setValue(el,o.value);}
     else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];const r=peers[index];if(!r)return;label=clean(E.label(r))||r.value;r.click();}
     for(const m of el.type==='radio'&&el.name?[...document.getElementsByName(el.name)]:[el]){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);state.machineParsed.delete(m);}
     const question=clean(E.questionFor(el)||item.question);
@@ -292,10 +303,14 @@
     let filled=0;
     for(const a of reply.answers){
       const x=list.find(l=>l.key===a.id),el=x?.item.el;
-      if(!el?.isConnected||state.manual.has(el)||state.manualKeys.has(x.key)||E.displayValue(el))continue;
+      // A radio's value is its option's fixed value, so a radio question is answered only when one in the group is checked.
+      const tg=toggleButtons(el),answered=tg?tg.some(b=>b.getAttribute('aria-pressed')==='true'):el?.type==='radio'?(el.name?[...document.getElementsByName(el.name)]:[el]).some(r=>r.checked):Boolean(E.displayValue(el));
+      if(!el?.isConnected||state.manual.has(el)||state.manualKeys.has(x.key)||answered)continue;
       if(x.q.kind==='choice'){
         const index=x.q.options.indexOf(a.answer);if(index<0)continue;
-        if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));if(!opts[index])continue;setValue(el,opts[index].value);}
+        const toggles=toggleButtons(el);
+        if(toggles){if(!toggles[index])continue;toggles[index].click();for(const b of toggles)counts.add(E.identity(b));}
+        else if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));if(!opts[index])continue;setValue(el,opts[index].value);}
         else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];if(!peers[index])continue;peers[index].click();for(const r of peers)counts.add(E.identity(r));}
       }else{setValue(el,a.answer);state.expected.set(el,E.displayValue(el));}
       counts.add(x.key);aiFilled.set(x.key,{el,question:x.item.question,value:a.answer,by});filled++;
@@ -322,7 +337,9 @@
   }
   function submitCandidates(){
     const root=formRoot();
-    return [...root.querySelectorAll('button,input[type=submit],[role="button"]')].filter(b=>E.visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('[data-applykit-ui],header,nav')&&PRIMARY.test(buttonText(b)));
+    // Buttons tied to the form by its form="…" attribute count too (BambooHR puts Submit in a page footer, outside <form>).
+    const outside=root.id&&root.tagName==='FORM'?[...document.querySelectorAll(`button[form="${CSS.escape(root.id)}"],input[type=submit][form="${CSS.escape(root.id)}"]`)].filter(b=>!root.contains(b)):[];
+    return [...root.querySelectorAll('button,input[type=submit],[role="button"]'),...outside].filter(b=>E.visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('[data-applykit-ui],header,nav')&&PRIMARY.test(buttonText(b)));
   }
   function primaryAction(){
     let el=document.querySelector('[data-automation-id="pageFooterNextButton"]');
@@ -426,7 +443,10 @@
   function authNotice(message){
     const c=capsule();
     if(/won't try again|won’t try again/i.test(message))c.set({kind:'notice',tone:'amber',text:/already has an account/i.test(message)?'That password didn\'t work.':/creation failed/i.test(message)?'Couldn\'t create the account.':'That password didn\'t work.',sub:"We won't retry, so your account stays unlocked."});
-    else if(/verification|verify/i.test(message))c.set({kind:'notice',tone:'accent',text:'Account created.',sub:'Open the verification email, then come back.'});
+    // The account was made but the site won't sign it in until its email is verified. "Create again" is there for a
+    // creation that didn't take: one more create + one sign-in, still capped.
+    else if(/verification|verify/i.test(message)){const wd=/(^|\.)myworkday(?:jobs|site)\.com$/i.test(location.hostname)&&globalThis.ApplyKitWorkdayAuth?.forget;
+      c.set({kind:'notice',tone:'accent',text:'Verify your account to continue',sub:'Open the email from Workday, then reload this page.',...(wd?{action:{label:'Create again',quiet:true,run:()=>{ApplyKitWorkdayAuth.forget();c.set({kind:'filling',text:'Creating your account…',done:0,total:0});schedule();}}}:{})});}
     else if(/save your .*password/i.test(message))c.set({kind:'notice',tone:'amber',text:'Sign in yourself',sub:'or save a job-site login in ApplyKit',action:{label:'Settings',quiet:true,run:()=>send({type:'application:open-preferences',section:'sites'}).catch(()=>{})}});
     else if(/create it yourself/i.test(message))c.set({kind:'notice',tone:'amber',text:'Create the account yourself.',sub:'Automatic account creation is off.'});
     else c.set({kind:'notice',tone:'amber',text:message.length>70?message.slice(0,68)+'…':message});
@@ -495,6 +515,12 @@
     try{sessionStorage.removeItem(LEARN);}catch{}
     const job=tracked();capsule().set({kind:'submitted',added:historyAdded,company:job?.company||context?.company||''});
   }
+  // One-question wrappers (Ashby, data-field-path forms) mark required questions on the label's class; the asterisk is
+  // drawn by CSS, so it is not in the label text.
+  function labelRequired(el){
+    const box=el.closest?.('.ashby-application-form-field-entry,[data-field-path]');
+    return Boolean(box&&box.querySelector('label[class*="required"],legend[class*="required"],[class*="question-title"][class*="required"]'));
+  }
   // Every visible field on the page, grouped like the user sees them, with what it holds now.
   function fieldItems(){
     const out=[],seen=new Set();
@@ -507,18 +533,19 @@
       out.push({el,label:label.length>60?'Resume':label,required,status:done?'filled':required?'missing':'empty',value:done?(selection?.resume?.name||el.files?.[0]?.name||'Attached'):selection?.resume?'Attaching…':'No resume chosen for this profile'});
     }
     for(const el of fields()){
-      if(!E.visible(el)||['file','hidden','password','submit','reset','image','search'].includes(el.type)||el.closest('[data-applykit-ui],header,nav,[data-automation-id="utilityMenu"],[data-automation-id="globalNavigation"]'))continue;
+      // Toggle buttons (Ashby Yes/No) are type=submit by default; aria-pressed marks them as answers, not form submits.
+      if(!E.visible(el)||['file','hidden','password','submit','reset','image','search'].includes(el.type)&&!el.hasAttribute('aria-pressed')||el.closest('[data-applykit-ui],header,nav,[data-automation-id="utilityMenu"],[data-automation-id="globalNavigation"]'))continue;
       if(el.readOnly&&el.getAttribute('role')!=='combobox'&&!el.getAttribute('aria-haspopup'))continue;
       if(/leave (?:this|it) (?:field )?(?:blank|empty)/i.test(E.label(el)||''))continue;
       const choice=el.type==='radio'||el.type==='checkbox'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
       let group=el;
-      if(choice){const box=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-automation-id^="formField"],.field,.application-question');if(box&&box.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]').length>1)group=box;}
+      if(choice){const box=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-automation-id^="formField"],.ashby-application-form-field-entry,[data-field-path],.field,.application-question');if(box&&box.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]').length>1)group=box;}
       if(seen.has(group))continue;seen.add(group);
       const members=group===el?[el]:[...group.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]')];
       const picked=choice?members.filter(m=>m.checked||m.getAttribute('aria-checked')==='true'||m.getAttribute('aria-pressed')==='true'):[];
       const question=String((group===el?E.label(el)||E.questionFor(el):E.questionFor(el)||E.label(el))||'Untitled field').replace(/\s+/g,' ').trim();
       const value=choice?(group===el?(picked.length?'Checked':''):picked.map(m=>m.tagName==='INPUT'?E.label(m):m.textContent.trim()).join(', ')):String(E.displayValue(el)||'').trim();
-      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'));
+      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el);
       const invalid=members.some(m=>m.getAttribute('aria-invalid')==='true');
       const ours=members.some(m=>state.expected.has(m)||counts.has(E.identity(m)))&&!members.some(m=>state.manual.has(m));
       const status=invalid?'invalid':value?(ours?'filled':'yours'):required?'missing':'empty';
@@ -542,11 +569,11 @@
   function validate(report){
     const nodes=fields(),unmatched=new Set(report.unmatched||[]);let remaining=0,failed=0;
     for(const el of nodes){
-      if(!E.visible(el)||['file','hidden','password','submit','reset'].includes(el.type))continue;
+      if(!E.visible(el)||['file','hidden','password','submit','reset'].includes(el.type)&&!el.hasAttribute('aria-pressed'))continue;
       const group=el.closest?.('fieldset,[role="group"],[role="radiogroup"],.ashby-application-form-field-entry,[data-field-path]');
       const choice=el.type==='radio'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
       // Group-level "required" markers only apply to radio-style choices; Workday groups whole sections.
-      const required=el.required||el.getAttribute('aria-required')==='true'||choice&&Boolean(group?.querySelector('label[class*="required"],[aria-required="true"]'));
+      const required=el.required||el.getAttribute('aria-required')==='true'||choice&&Boolean(group?.querySelector('label[class*="required"],[aria-required="true"]'))||labelRequired(el);
       // Radios without a group box (Lever) are answered when any radio with the same name is checked.
       const sameName=el.type==='radio'&&el.name?[...document.getElementsByName(el.name)].some(r=>r.checked):false;
       // A checkbox group ("select the province…") is answered when any of its boxes is ticked.
@@ -593,12 +620,15 @@
     if(!list.length||hrefs.size>1||buttons.length>2)return null;
     return {el:links[0]||buttons[0],what:'apply'};
   }
-  let applying=false;
+  let applying=false,applyPressedThisLoad=false;
   function autoApply(){
     if(applying)return true;
     const target=applyTarget();if(!target)return false;
     const key=AUTO_APPLY+target.what+':'+location.href.split('#')[0];
-    try{if(sessionStorage.getItem(key))return false;sessionStorage.setItem(key,'1');}catch{return false;}
+    // Once per page per tab, so Back from the form never bounces the user forward again; a reload presses again.
+    const reloaded=(()=>{try{return performance.getEntriesByType('navigation')[0]?.type==='reload'&&!applyPressedThisLoad;}catch{return false;}})();
+    try{if(sessionStorage.getItem(key)&&!reloaded)return false;sessionStorage.setItem(key,'1');}catch{return false;}
+    applyPressedThisLoad=true;
     applying=true;
     (async()=>{
       try{
@@ -699,6 +729,12 @@
     try{sessionStorage.setItem(TRACKED,JSON.stringify({...job,platform,submitted:tracked()?.key===job.key&&tracked()?.submitted}));}catch{}
     send({type:'application:track',job:{...job,platform}}).catch(()=>{});
   }
+  // Sent and confirmed by the site: the success shows for a moment, then the tab closes itself (top frame only).
+  // Never while the user is typing on the page.
+  function closeAfterSubmit(){
+    if(window.top!==window)return;
+    setTimeout(()=>{const a=document.activeElement;if(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'&&!['button','submit'].includes(a.type)||a.isContentEditable))return;send({type:'application:close-tab'}).catch(()=>{});},4000);
+  }
   function watchSubmission(){
     if(submissionTimer)return;
     submissionTimer=setTimeout(()=>{submissionTimer=0;
@@ -720,7 +756,8 @@
         if(items.length)send({type:'application:queue-answers',answers:items.map(x=>({question:x.question,answer:x.answer,country:x.long?'':x.country}))}).catch(()=>{});
         try{sessionStorage.removeItem(LEARN);}catch{}
         capsule().set({kind:'submitted',added:historyAdded,company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});
-      }).catch(()=>{historyAdded=false;stopProgress();capsule().set({kind:'submitted',added:false,company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});});
+        closeAfterSubmit();
+      }).catch(()=>{historyAdded=false;stopProgress();capsule().set({kind:'submitted',added:false,company:job.company||context?.company||'',jobTitle:job.jobTitle||context?.jobTitle||''});closeAfterSubmit();});
     },1500);
   }
   function manual(event){notify();

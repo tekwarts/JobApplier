@@ -146,7 +146,9 @@
     state.stopped = `Workday account creation failed: ${result.error} Fix it on the page (for example, a password that meets the site's rules). ApplyKit won't try again on this site in this tab.`; save(state); return state.stopped;
   }
   function reset() { try { sessionStorage.removeItem(KEY); } catch {} }
-  const api = { active, run, reset, form };
+  // The user asked to create the account again: forget this site's creation and this tab's attempts (still capped).
+  function forget() { try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(COUNT); localStorage.removeItem(CREATED); } catch {} retriedThisLoad = false; }
+  const api = { active, run, reset, forget, form };
   globalThis.ApplyKitWorkdayAuth = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

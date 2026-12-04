@@ -152,7 +152,7 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
       const { draft, resume } = await globalThis.ApplyKitResumeImport.read(file); let p = draft, note = '';
       if (useAI && resume?.extraction?.text) {
         setBusy(`${aiLabel(ai)} is reading ${file.name}…`);
-        try { const { profile } = await globalThis.ApplyKitAI.extract(ai, resume.extraction.text); const merged = globalThis.ApplyKitAI.merge(draft, profile).profile;
+        try { const { profile } = await globalThis.ApplyKitAI.extract(ai, resume.extraction.text, { file: resume.name || '' }); const merged = globalThis.ApplyKitAI.merge(draft, profile).profile;
           p = { ...merged, id: draft.id, resumeId: draft.resumeId, name: merged.jobTitle || draft.name, updatedAt: Date.now() }; note = `Read by ${aiLabel(ai)}. Review it before applying.`; }
         catch (e) { note = `${aiLabel(ai)} couldn't read it (${e.message.replace(/\.$/, '')}), so the built-in reader was used.`; }
       }
