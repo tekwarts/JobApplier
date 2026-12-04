@@ -22,9 +22,13 @@
   // Forms without label links (Gem) put the question in a short text block just before the field's container.
   // Walk up a few levels; siblings holding the same choice group are skipped, any other field ends the search.
   const captionFields = 'input:not([type="hidden"]), textarea, select, button, [role="combobox"]';
+  // A placeholder-like aria-label ("Select", "Search", "textbox" on Rippling) names the control, not the question.
+  const placeholderAria = /^\s*(?:select|select one|select an option|select\.\.\.|please select|choose|choose one|search|textbox|text box|combobox|input|dropdown)\s*$/i;
+  function realAria(el) { const a = el.getAttribute?.('aria-label') || ''; return placeholderAria.test(a) ? '' : a; }
   function captionAbove(el) {
     const choice = ['radio','checkbox'].includes(el.type);
-    for (let node = el, depth = 0; node && node !== document.body && depth < 6; node = node.parentElement, depth++) {
+    // Custom dropdowns nest deep (Rippling: the question sits seven levels above its role=combobox div).
+    for (let node = el, depth = 0; node && node !== document.body && depth < 8; node = node.parentElement, depth++) {
       for (let prev = node.previousElementSibling, hops = 0; prev && hops < 3; prev = prev.previousElementSibling, hops++) {
         const fields = [...prev.querySelectorAll(captionFields), ...(prev.matches(captionFields) ? [prev] : [])];
         if (fields.length) { if (choice && fields.every(f => f.type === el.type)) continue; return ''; }
@@ -48,8 +52,10 @@
     const explicit = [...(el.labels || [])].map(text).filter(Boolean).join(' ');
     const labelled = (el.getAttribute?.('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(id => text(byId(el, id))).join(' ');
     const wrapper = el.closest?.(wrapperSelector);
-    const own = ['radio','checkbox'].includes(el.type) ? '' : explicit || labelled || el.getAttribute?.('aria-label') || directLabel(wrapper);
-    let result = explicit || labelled || el.getAttribute?.('aria-label') || directLabel(wrapper) || (!own && !['radio','checkbox'].includes(el.type) ? captionAbove(el) : '') || el.placeholder || el.name || el.id || el.getAttribute?.('data-automation-id') || '';
+    // A placeholder-like aria-label ("Select", "Search", "textbox" on Rippling) names the control, not the question.
+    const aria = realAria(el);
+    const own = ['radio','checkbox'].includes(el.type) ? '' : explicit || labelled || aria || directLabel(wrapper);
+    let result = explicit || labelled || aria || directLabel(wrapper) || (!own && !['radio','checkbox'].includes(el.type) ? captionAbove(el) : '') || el.placeholder || el.name || el.id || el.getAttribute?.('data-automation-id') || '';
     if (/^(month|year|mm|yyyy)$/i.test(result)) {
       let parent = el.parentElement;
       for (let i = 0; parent && i < 5; i++, parent = parent.parentElement) {
@@ -141,6 +147,8 @@
       const selected = wrapper?.querySelector?.('[class*="singleValue"], [class*="single-value"], .select2-chosen, [data-automation-id="selectedItem"], .ant-select-selection-item');
       if (text(selected)) return text(selected);
       if (el.tagName === 'BUTTON' || el.tagName === 'A') { const t = text(el); return /select|choose|search/i.test(t) ? '' : t; }
+      // A div with role=combobox (Rippling) shows its choice as its own text, or a placeholder when empty.
+      if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') { const t = text(el); return t && !/^(?:select|choose|search|please select)\b/i.test(t) ? t : ''; }
     }
     return String(el.value || '').trim();
   }
@@ -161,6 +169,19 @@
     if (await until(opened, 900)) return;
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
     await until(() => el.getAttribute('aria-expanded') === 'true', 400);
+  }
+  // The choices of a custom dropdown (a div/button with role=combobox): open it, read the options, close it again.
+  async function comboOptions(el) {
+    const selector = '[role="option"], .select2-result-label, [data-automation-id="promptOption"], [data-automation-id="menuItem"]';
+    const previous = new Set(all(selector).filter(visible));
+    await openPopup(el);
+    const found = await until(() => { const o = optionsFor(el, previous).filter(x => x.getAttribute?.('aria-disabled') !== 'true'); return o.length ? o : null; }, 1500) || [];
+    const labels = [...new Set(found.map(o => o.getAttribute?.('data-automation-label') || text(o)).filter(Boolean))].slice(0, 40);
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+    await wait(60);
+    if (el.getAttribute?.('aria-expanded') === 'true') { el.click?.(); await wait(60); }
+    el.blur?.();
+    return labels;
   }
   function optionsFor(el, previous) {
     const ids = [el.getAttribute?.('aria-controls'), el.getAttribute?.('aria-owns')].filter(Boolean).flatMap(x => x.split(/\s+/));
@@ -309,7 +330,7 @@
     // (Workday puts a hidden helper text box beside each listbox button; it is part of the same widget, not another question.)
     if (direct && !others) return direct;
     if (!direct && choice) { const caption = captionAbove(el); if (caption) return caption; }
-    return el.getAttribute?.('aria-label') || label(el) || direct;
+    return realAria(el) || label(el) || direct;
   }
 
   // Phone numbers with a separate dialing-code picker (Workday) are entered without the country code.
@@ -651,5 +672,5 @@
     }
     return [q, el.type === 'radio' ? label(el) : ''].join(':');
   }
-  globalThis.ApplyKitFormEngine = { actedRecently, linkedinUrl, splitPhone, openPopup, fill, label, all, historyContext, fieldValue, selectCombo, displayValue,questionFor,identity,visible };
+  globalThis.ApplyKitFormEngine = { actedRecently, linkedinUrl, splitPhone, openPopup, comboOptions, fill, label, all, historyContext, fieldValue, selectCombo, displayValue,questionFor,identity,visible };
 })();

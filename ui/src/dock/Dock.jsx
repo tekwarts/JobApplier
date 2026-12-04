@@ -86,6 +86,7 @@ function QuestionSheet({ ctl }) {
             className="flex w-full flex-col gap-0.5 rounded-xl bg-[#F5F8FF] px-3 py-2.5 text-left hover:bg-[#EDF2FF]"><small className="text-[11.5px] font-semibold text-accent">Start from a past answer</small>
             <span className="text-[12.5px] leading-snug text-[#2A2E36]">{sg.answer.length > 150 ? sg.answer.slice(0, 148) + '…' : sg.answer}</span></button>)}
           <div className="flex flex-wrap gap-2"><Choice onClick={() => handlers.jump?.(item)}>Write it on the page</Choice></div></>
+        : item.loading ? <p role="status" className="m-0 flex items-center gap-2 text-[13px] text-ink-3"><Icon name="clock" size={13} />Reading the choices…</p>
         : <div className="flex flex-wrap gap-2"><Choice onClick={() => handlers.jump?.(item)}>{item.el?.type === 'file' ? 'Attach it on the page' : 'Answer it on the page'}</Choice></div>}
     </>}
     <div className="flex items-center gap-2 pt-0.5">

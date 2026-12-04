@@ -62,7 +62,7 @@
       fill:()=>fillOffer(),
       menu:menuItems,
       jump:(item,reveal)=>reveal?revealField(item.el):focusField(item.el),
-      reveal:item=>revealField(item.el),
+      reveal:item=>{revealField(item.el);loadComboChoices(item);},
       answer:(item,value,remember)=>answerInline(item,value,remember),
       choose:(item,index,remember)=>answerChoice(item,index,remember),
       profiles:()=>dockProfiles(),
@@ -178,8 +178,20 @@
     schedule();
   }
   // A question with fixed options (a native select or a radio group): its options become chips in the dock.
+  // Custom dropdowns (div/button role=combobox) list their options only when opened; they are read once, when the
+  // question becomes current in the dock, then offered as chips like a native select.
+  const comboChoices=new Map();
+  const customCombo=el=>el&&el.tagName!=='SELECT'&&el.tagName!=='INPUT'&&(el.getAttribute('role')==='combobox'||el.getAttribute('aria-haspopup')==='listbox');
+  async function loadComboChoices(item){
+    const el=item?.el,key=el&&E.identity(el);if(!customCombo(el)||comboChoices.has(key))return;
+    comboChoices.set(key,'loading');if(ui?.state.kind==='review')showReview();
+    let labels=[];try{labels=await E.comboOptions(el);}catch{}
+    comboChoices.set(key,labels.filter(l=>!/^(?:select|select one|choose|please select|--|—)$/i.test(l)).slice(0,30));
+    if(ui?.state.kind==='review')showReview();
+  }
   function choicesFor(el){
     if(!el?.isConnected)return null;
+    if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!Array.isArray(c)||!c.length)return null;const now=clean(E.displayValue(el)||'');return c.map(label=>({label:label.slice(0,60),on:now===label}));}
     if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));return opts.length&&opts.length<=12?opts.map(o=>({label:o.textContent.trim().slice(0,60),on:o.selected&&el.value!==''})):null;}
     if(el.type==='radio'){const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];return peers.length>1&&peers.length<=12?peers.map(r=>({label:clean(E.label(r)).slice(0,60)||r.value,on:r.checked})):null;}
     return null;
@@ -187,6 +199,15 @@
   function answerChoice(item,index,remember){
     const el=item.el;if(!el?.isConnected)return;
     let label='';
+    if(customCombo(el)){
+      const c=comboChoices.get(E.identity(el));label=Array.isArray(c)?c[index]:'';if(!label)return;
+      state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);
+      E.selectCombo(el,label,'answer',selection?.profile||{},state).then(()=>schedule()).catch(()=>schedule());
+      const question=clean(E.questionFor(el)||item.question);
+      if(remember&&question){remembered.add(question);send({type:'application:save-answer',question,answer:label,country:context?.country||null}).catch(()=>{});}
+      else recordLearn(el,label);
+      return;
+    }
     if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));const o=opts[index];if(!o)return;label=o.textContent.trim();setValue(el,o.value);}
     else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];const r=peers[index];if(!r)return;label=clean(E.label(r))||r.value;r.click();}
     for(const m of el.type==='radio'&&el.name?[...document.getElementsByName(el.name)]:[el]){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);state.machineParsed.delete(m);}
@@ -206,9 +227,9 @@
       if(i.status!=='missing'&&i.status!=='invalid')continue;
       const id='n:'+E.identity(i.el);if(seen.has(id))continue;seen.add(id);
       const inline=inlineable(i.el)&&!isEssay(i.el),choices=choicesFor(i.el);
-      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,
+      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,loading:comboChoices.get(E.identity(i.el))==='loading',
         provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
-        remember:(inline||choices)&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))?{label:scopeLabel(),on:true}:null,
+        remember:(inline||choices||customCombo(i.el))&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))?{label:scopeLabel(),on:true}:null,
         suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined});
     }
     const all=fields();
