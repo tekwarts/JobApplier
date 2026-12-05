@@ -141,7 +141,8 @@
   // Before filling, picking a profile only changes what Fill will use; on a filled page it switches (your typing stays).
   function pickProfile(id){
     const p=profileList.find(x=>x.id===id);if(!p)return;
-    if(ui?.state.kind==='offer'){offerPick=id;ui.set({...ui.state,version:versionName(p),bestId:id,best:false});return;}
+    // Asked which profile to use: the pick starts filling with it.
+    if(ui?.state.kind==='offer'){offerPick=id;ui.set({...ui.state,version:versionName(p),bestId:id,best:false});if(ui.state.ask)fillOffer();return;}
     useProfile(id);
   }
   function fillOffer(){const st=ui?.state;if(st?.kind==='offer'&&st.bestId&&st.bestId!==activeProfile)return useProfile(st.bestId);fillNow();}
@@ -871,12 +872,13 @@
       if(!next?.enabled){stop();if(next?.reason==='site'){paused=true;capsule().set({kind:'paused'});}return;}
       if(currentGeneration!==generation)return;
       if(next.policy)policy=next.policy;
-      // Tap to fill: until this site's platform is trusted, the Capsule offers and the user taps (or presses ⌥⇧F).
-      if(!selection&&!next.auto&&!wasAccepted()){
+      // The dock offers instead of filling when automatic filling is off, or when the user has several profiles and hasn't
+      // chosen one for this application yet (it opens on the profile list; picking one starts filling).
+      if(!selection&&(!next.auto||next.ask)&&!wasAccepted()){
         offerNext=next;activeProfile=next.profile.id;
         context=context||{...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
         const st=capsule().state,badge=choiceBadge();
-        if(!paused&&!(offerPick&&st.kind==='offer'&&st.bestId===offerPick)&&(st.kind!=='offer'||st.version!==versionName(next.profile)||st.badge!==badge.badge))ui.set({kind:'offer',who:firstName(next.profile),version:versionName(next.profile),jobTitle:context.jobTitle||'',company:context.company||'',...badge});
+        if(!paused&&!(offerPick&&st.kind==='offer'&&st.bestId===offerPick)&&(st.kind!=='offer'||st.version!==versionName(next.profile)||st.badge!==badge.badge))ui.set({kind:'offer',ask:Boolean(next.ask),who:firstName(next.profile),version:versionName(next.profile),jobTitle:context.jobTitle||'',company:context.company||'',...badge});
         suggestProfile();return;
       }
       offerNext=null;

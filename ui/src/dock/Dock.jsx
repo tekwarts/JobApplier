@@ -57,13 +57,14 @@ function PickerSheet({ ctl }) {
   return <>
     <div className="flex items-center gap-2.5"><h2 className="m-0 flex-1 text-[17px] font-semibold">Fill as which profile?</h2><IconButton icon="x" label="Close" onClick={() => store.ui$({ picker: false })} /></div>
     <div role="radiogroup" aria-label="Profiles" className="grid gap-2">{list.map(p => <button key={p.id} type="button" role="radio" aria-checked={Boolean(p.active)}
-      onClick={() => { store.ui$({ picker: false }); if (!p.active) handlers.pickProfile?.(p.id); }}
+      onClick={() => { store.ui$({ picker: false }); if (!p.active || store.state.ask) handlers.pickProfile?.(p.id); }}
       className={cx('flex w-full items-center gap-3 rounded-[14px] px-3 py-[11px] text-left transition', p.active ? 'bg-[#F5F8FF] shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white shadow-[inset_0_0_0_1px_#E6E8EC] hover:shadow-[inset_0_0_0_1px_#CDD2DA]')}>
       <span className={cx('h-[18px] w-[18px] flex-none rounded-full', p.active ? 'border-[5px] border-accent' : 'border-[1.5px] border-[#C3C6CE]')} />
       <Avatar person={p} size={40} />
       {/* Name + profile name only: no country, city or email in the dock. */}
       <span className="flex min-w-0 flex-1 flex-col"><b className="truncate text-[15.5px] font-semibold">{[p.preferredName || p.firstName, p.label].filter(Boolean).join(' · ') || p.label}</b></span>
       {p.best ? <Chip tone="good">Best match</Chip> : p.isDefault ? <Chip>Default</Chip> : null}</button>)}</div>
+    {store.state.kind === 'offer' && store.state.ask ? <p className="m-0 text-[14px] text-ink-3">Pick the profile for this application. JobFiller starts filling right away and keeps it for the next pages.</p> : null}
     {after ? <p className="m-0 text-[13px] text-ink-3">Switching updates the fields that come from your profile. Anything you typed stays.</p> : null}</>;
 }
 
@@ -249,7 +250,7 @@ export function Dock({ ctl }) {
   const ji = handlers.job?.() || {};
   let glyph = null, eyebrow = '', main = '', sub = '', subTone = '', chip = null, buttons = [], sheet = null, menuOk = Boolean(handlers.menu), say = '';
   const btn = (label, run, variant = 'primary', extra) => <Button key={label} variant={variant} className="h-11 !text-[15.5px]" onClick={e => { e.stopPropagation(); run(); }}>{label}{extra}</Button>;
-  if (kind === 'offer') { glyph = <Glyph kind="logo" />; main = 'Ready to fill'; sub = 'Fills this form with your profile'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Fill', () => { store.ui$({ picker: false }); handlers.fill?.(); })]; }
+  if (kind === 'offer') { glyph = <Glyph kind="logo" />; main = st.ask ? 'Which profile?' : 'Ready to fill'; sub = st.ask ? 'Pick one and filling starts' : 'Fills this form with your profile'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Fill', () => { store.ui$({ picker: false }); handlers.fill?.(); })]; }
   else if (kind === 'filling') {
     // Left: the progress circle with its percentage. Middle: what is being filled right now.
     const p = st.total ? Math.min(1, st.done / st.total) : 0, phase = st.text && st.text !== 'Filling…' ? st.text : '', ai = /^Answering (\d+) questions? with AI/.exec(phase);

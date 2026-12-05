@@ -82,6 +82,8 @@ function create(handlers = {}) {
     // and reviewing; a problem or a question only JobFiller can ask opens it again.
     if (['error', 'trust'].includes(state.kind)) store.ui.folded = false;
     if (state.kind !== 'review') { store.done.clear(); store.drafts.clear(); store.ui.qCur = ''; }
+    // Several profiles: the offer opens on the profile list ("Fill as which profile?"), and stays open.
+    if (state.kind === 'offer' && state.ask && prevKind !== 'offer') { store.ui.picker = true; store.ui.folded = false; }
     if (state.kind === 'review') {
       if (prevKind !== 'review') { store.ui.qOpen = true; store.ui.picker = false; }
       // Folded while the user answered on the page: once that question is answered, open again on the next one.

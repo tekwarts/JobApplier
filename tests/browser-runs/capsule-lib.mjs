@@ -4,11 +4,11 @@ export const ext = "/Users/lixiong/Desktop/JobApplyAssistant/extension/";
 export const fixtures = "/Users/lixiong/Desktop/JobApplyAssistant/tests/fixtures/";
 export const out = globalThis.OUT || "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/46b3b66c-90f2-4d01-a446-05fd9a2c8c3a/scratchpad/shots/";
 const names = ["react-select-bridge", "rules", "history-rules", "adapters", "application-policy", "question-engine", "page-context", "language-model", "history-platforms", "form-engine", "upload-manager", "workday-auth", "successfactors-auth", "application-tracker", "profile-match", "default-profile", "dock"];
-export async function inject(page, { auto = false, accepts = 0, asked = false, profiles: names2 = null, answers = [], past = null, ai = false } = {}) {
+export async function inject(page, { auto = false, accepts = 0, asked = false, profiles: names2 = null, answers = [], past = null, ai = false, ask = false } = {}) {
   const fs = await import("node:fs/promises");
   const sources = await Promise.all(names.map(n => fs.readFile(ext + n + ".js", "utf8")));
   const boot = await fs.readFile(ext + "auto-bootstrap.js", "utf8");
-  await page.evaluate(({ sources, boot, auto, accepts, asked, names2, answers, past, ai }) => {
+  await page.evaluate(({ sources, boot, auto, accepts, asked, names2, answers, past, ai, ask }) => {
     try { sessionStorage.clear(); } catch {}
     const attach = Element.prototype.attachShadow; Element.prototype.attachShadow = function (o) { const r = attach.call(this, { ...o, mode: 'open' }); return r; };
     for (const s of sources) (0, eval)(s);
@@ -21,9 +21,9 @@ export async function inject(page, { auto = false, accepts = 0, asked = false, p
     window.__ai = [];
     window.chrome = { runtime: { id: "fixture", sendMessage: async m => { window.__msgs.push(m);
       if (m.type === "application:ai-answers") { if (!ai) return { ok: true, result: { answers: [], off: true } }; return new Promise(res => window.__ai.push({ m, profile: current, done: r => res({ ok: true, result: r }) })); }
-      const r = m.type === "application:auto-profile" ? { enabled: true, auto: trust.auto, policy: { key: m.key, ...trust }, profile: current, preferences: ApplyKitPolicy.effective(undefined, current), resume: null }
+      const r = m.type === "application:auto-profile" ? { enabled: true, auto: trust.auto, ask: ask && !window.__picked, policy: { key: m.key, ...trust }, profile: current, preferences: ApplyKitPolicy.effective(undefined, current), resume: null }
         : m.type === "application:profiles" ? { profiles: list.map(p => ({ id: p.id, name: p.name, firstName: p.firstName, lastName: p.lastName, email: p.email, city: p.city, country: p.country })), selected: current.id }
-        : m.type === "application:select-profile" ? (current = list.find(p => p.id === m.profileId), { selected: current.id })
+        : m.type === "application:select-profile" ? (current = list.find(p => p.id === m.profileId), window.__picked = true, { selected: current.id })
         : m.type === "application:fill-accepted" ? (trust.accepts++, { key: m.key, ...trust })
         : m.type === "application:fill-trust" ? (trust = { ...trust, auto: m.auto, asked: true }, { key: m.key, ...trust })
         : m.type === "application:track" ? (m.job?.submitted ? { id: "fixture-app", status: "Submitted" } : { id: "fixture-app", status: "In progress" })
@@ -32,7 +32,7 @@ export async function inject(page, { auto = false, accepts = 0, asked = false, p
         : {};
       return { ok: true, result: r }; }, onMessage: { addListener() {}, removeListener() {} } } };
     (0, eval)(boot);
-  }, { sources, boot, auto, accepts, asked, names2, answers, past, ai });
+  }, { sources, boot, auto, accepts, asked, names2, answers, past, ai, ask });
 }
 export const cap = page => page.evaluate(() => {
   const host = document.querySelector('aside[data-applykit-ui]'); if (!host) return null;

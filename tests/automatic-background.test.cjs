@@ -93,3 +93,15 @@ test('profile choice: title match, per-tab picks, frames share the tab, tracking
  // Another job in the same tab decides afresh.
  r=(await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/3',title:'Machine Learning Engineer'}},top)).result;assert.equal(r.profile.id,'ml');
 });
+test('with two or more profiles a new application asks which profile; once chosen for this job, or with one profile, it fills',async()=>{
+ const h=harness();
+ assert.equal((await h.request({type:'application:auto-profile',key:'Ashby'})).result.ask,true,'two profiles: ask first');
+ await h.request({type:'application:select-profile',profileId:'python',learn:false});
+ const next=(await h.request({type:'application:auto-profile',key:'Ashby'})).result;
+ assert.equal(next.ask,false,'chosen for this job: go on');assert.equal(next.profile.id,'python');
+ const one=harness();await new Promise(r=>setTimeout(r,50));one.state.profiles=[one.state.profiles.find(x=>x.id==='java')];// after the bundled profiles are seeded
+ assert.equal((await one.request({type:'application:auto-profile',key:'Ashby'})).result.ask,false,'one profile: fill at once');
+ const withSample=harness();await new Promise(r=>setTimeout(r,50));withSample.state.profiles=withSample.state.profiles.filter(x=>x.id!=='python');
+ assert.ok(withSample.state.profiles.length>=2,'own profile plus the bundled sample');
+ assert.equal((await withSample.request({type:'application:auto-profile',key:'Ashby'})).result.ask,false,'the bundled sample profile does not count');
+});
