@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const AI = require('../extension/ai-extract.js');
 
-test('ChatGPT answers questions from the profile: demographics never sent, bad choices dropped', async () => {
+test('ChatGPT answers from the profile: demographics and saved answers never sent, bad choices dropped', async () => {
   let sent;
   globalThis.fetch = async (url, init) => { sent = { url, headers: init.headers, body: JSON.parse(init.body) };
     return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ answers: [
@@ -15,7 +15,7 @@ test('ChatGPT answers questions from the profile: demographics never sent, bad c
   assert.equal(sent.headers.authorization, 'Bearer sk-test');
   assert.equal(sent.body.model, 'gpt-6-luna');
   const prompt = sent.body.messages[1].content;
-  assert.ok(!/demographics|"Man"/.test(prompt) && /Two weeks/.test(prompt) && /Kafka/.test(prompt));
+  assert.ok(!/demographics|Man\b/.test(prompt) && !/Two weeks/.test(prompt) && /Skills: Kafka/.test(prompt), 'only experience, education and skills go');
   assert.deepEqual(r.answers, [{ id: 'a', answer: '6' }, { id: 'b', answer: 'Yes' }]);
   assert.equal(r.provider, 'openai');
 });
@@ -48,26 +48,33 @@ test('only ChatGPT remains: an old saved provider or the wrong old model name ne
   assert.equal(body.model, 'gpt-6-luna');
 });
 
-test('ChatGPT answers with the resume text and trimmed job: low effort, prose not duplicated, cache-friendly order', async () => {
+test('only the profile’s experience is sent, compactly: roles with their bullets, education, skills; no contact details or résumé', async () => {
   let sent;
-  globalThis.fetch = async (url, init) => { sent = { url, body: JSON.parse(init.body) };
+  globalThis.fetch = async (url, init) => { sent = { body: JSON.parse(init.body) };
     return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"answers":[{"id":"a","answer":"I scaled Kafka pipelines at Acme."}]}' } }] }) }; };
-  const profile = { firstName: 'Alex', summary: 'LONG SUMMARY PROSE', workHistory: [{ title: 'Engineer', company: 'Acme', startDate: '2020-01', current: true, description: '• BULLET PROSE' }] };
-  const resumeText = 'Alex Doe\n\nPage 1 of 2\nEngineer, Acme   2020 – Present\n• Scaled Kafka pipelines to 2M events/s\nPage 2 of 2\n';
-  const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile, resumeText, job: { jobTitle: 'Data Engineer', description: 'Build streaming systems.' },
+  const profile = { firstName: 'Alex', email: 'alex@example.com', phone: '416-555-0101', linkedin: 'https://linkedin.com/in/alex', summary: 'LONG SUMMARY PROSE', jobTitle: 'Data Engineer',
+    workHistory: [{ title: 'Engineer', company: 'Acme', startDate: '2020-01', current: true, employmentType: 'Contract', description: '• Scaled Kafka pipelines to 2M events/s\n• Cut costs 30%\n• Three\n• Four\n• FIFTH BULLET' }],
+    education: [{ school: 'Waterloo', degree: 'BMath', fieldOfStudy: 'CS', startDate: '2014', endDate: '2018', gpa: '3.9' }], technicalSkills: ['Kafka', 'Python'] };
+  const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile, resumeText: 'RESUME TEXT SHOULD NOT BE SENT', job: { jobTitle: 'Data Engineer', company: 'Beta', description: 'Build   streaming systems.' },
     questions: [{ id: 'a', question: 'Why are you a fit?', kind: 'essay' }] });
   const { body } = sent, prompt = body.messages[1].content;
   assert.equal(body.model, 'gpt-6-luna'); assert.equal(body.reasoning_effort, 'low');
-  assert.ok(/<resume>\nAlex Doe\nEngineer, Acme 2020 – Present\n• Scaled Kafka/.test(prompt), 'resume trimmed: whitespace and page markers gone');
-  assert.ok(!/LONG SUMMARY PROSE|BULLET PROSE/.test(prompt) && /"company":"Acme"/.test(prompt), 'profile keeps facts, drops prose the resume repeats');
-  assert.ok(prompt.indexOf('<profile>') < prompt.indexOf('<resume>') && prompt.indexOf('<resume>') < prompt.indexOf('<job>') && prompt.indexOf('<job>') < prompt.indexOf('<questions>'));
+  assert.match(prompt, /^Candidate:\nHeadline: Data Engineer\nExperience:\n- Engineer, Acme \(2020-01–now\): Scaled Kafka pipelines to 2M events\/s; Cut costs 30%; Three; Four\nEducation:\n- BMath, CS, Waterloo \(2014–2018\)\nSkills: Kafka, Python\nJob: Data Engineer at Beta\nBuild streaming systems\.\nQuestions/);
+  assert.doesNotMatch(prompt, /alex@example|416-555|linkedin|LONG SUMMARY|FIFTH BULLET|RESUME TEXT|Contract|3\.9/);
+  assert.ok(body.messages[0].content.length < 1100, 'short instructions');
   assert.deepEqual(r.answers, [{ id: 'a', answer: 'I scaled Kafka pipelines at Acme.' }]);
 });
-test('without a resume the full profile is still sent', async () => {
+test('a profile with no experience bullets gets a short résumé excerpt instead', async () => {
   let prompt;
   globalThis.fetch = async (url, init) => { prompt = JSON.parse(init.body).messages[1].content; return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"answers":[]}' } }] }) }; };
-  await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: { summary: 'LONG SUMMARY PROSE' }, questions: [{ id: 'a', question: 'q', kind: 'text' }] });
-  assert.ok(/LONG SUMMARY PROSE/.test(prompt) && !/<resume>/.test(prompt));
+  await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: { workHistory: [{ title: 'Engineer', company: 'Acme' }] }, resumeText: 'Alex Doe\n\nPage 1 of 2\n• Scaled Kafka\n' + 'x'.repeat(5000), questions: [{ id: 'a', question: 'q', kind: 'text' }] });
+  assert.match(prompt, /Resume:\nAlex Doe\n• Scaled Kafka/);
+  assert.ok(prompt.length < 3600, 'the excerpt is capped');
+});
+test('essays are cut after their fifth sentence', async () => {
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ answers: [{ id: 'e', answer: 'One. Two! Three? Four. Five. Six. Seven.' }] }) } }] }) });
+  const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: {}, questions: [{ id: 'e', question: 'Tell us', kind: 'essay' }] });
+  assert.equal(r.answers[0].answer, 'One. Two! Three? Four. Five.');
 });
 test('job text for the AI drops legal boilerplate and repeats but keeps the pay range', () => {
   const { trimJobText } = require('../extension/page-context.js');
@@ -107,6 +114,6 @@ test('a question the user asked AI to write (from the dock) is marked draft, so 
   const prompt = sent.messages.at(-1).content, system = sent.messages[0].content;
   assert.match(prompt, /"id":"draft"[^}]*"draft":true/);
   assert.doesNotMatch(prompt, /"id":"auto"[^}]*"draft"/);
-  assert.match(system, /"draft": true was sent by the candidate/);
+  assert.match(system, /draft:true: always answer/);
   assert.deepEqual(r.answers, [{ id: 'draft', answer: 'I built an MCP server for our docs search.' }]);
 });
