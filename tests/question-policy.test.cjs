@@ -1,9 +1,9 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const policy=require('../extension/application-policy.js');const q=require('../extension/question-engine.js');
 const yesno=['Yes','No'];
-for(const question of ['Do you require work permit sponsorship in Canada?','Will you now or in the future require sponsorship for employment?','Will you now or in the future require sponsorship?'])test('Canadian sponsorship is No: '+question,()=>{const r=q.resolve(question,yesno,{}, {country:'Canada'});assert.equal(r.resolvedAnswer,'No');assert.equal(r.manualReview,false);});
-for(const question of ['Are you legally authorized to work in Canada?','Are you legally authorized to work in Canada without sponsorship now or in the future?','Are you authorised to work in the country in which this role is located?'])test('Canadian authorization is Yes: '+question,()=>assert.equal(q.resolve(question,yesno,{}, {country:'Canada'}).resolvedAnswer,'Yes'));
-for(const country of [null,'United States','United Kingdom'])test('Canadian answers are not applied to '+country,()=>{const r=q.resolve('Will you now or in the future require sponsorship?',yesno,{}, {country});assert.equal(r.resolvedAnswer,null);assert.equal(r.manualReview,true);});
+for(const question of ['Do you require work permit sponsorship in the United States?','Will you now or in the future require sponsorship for employment?','Will you now or in the future require sponsorship?'])test('US sponsorship defaults to No: '+question,()=>{const r=q.resolve(question,yesno,{}, {country:'United States'});assert.equal(r.resolvedAnswer,'No');assert.equal(r.manualReview,false);});
+for(const question of ['Are you legally authorized to work in the United States?','Are you legally authorized to work in the United States without sponsorship now or in the future?','Are you authorised to work in the country in which this role is located?'])test('US authorization defaults to Yes: '+question,()=>assert.equal(q.resolve(question,yesno,{}, {country:'United States'}).resolvedAnswer,'Yes'));
+for(const country of [null,'Canada','United Kingdom'])test('US answers are not applied to '+country,()=>{const r=q.resolve('Will you now or in the future require sponsorship?',yesno,{}, {country});assert.equal(r.resolvedAnswer,null);assert.equal(r.manualReview,true);});
 const privateQuestions=['What is your gender identity?','What is your gender?','How would you describe your gender identity?','How would you describe your sexual orientation?','Do you consider yourself a member of the 2SLGBTQIA+ community?','Sex'];
 const privateOptions=['Prefer not to answer','Prefer not to say','Decline to answer','Decline to self-identify','I do not wish to answer','I do not wish to disclose','I choose not to disclose','I do not wish to self-identify','Undisclosed'];
 for(const question of privateQuestions)for(const option of privateOptions)test(question+' → '+option,()=>{const r=q.resolve(question,['Male','Female',option],{customAnswers:[{question,answer:'Male'}]});assert.equal(r.matchingAvailableOption,option);assert.equal(r.source,'mandatory-non-disclosure');assert.equal(r.manualReview,false);});
@@ -21,7 +21,7 @@ test('auto-consent (default on) accepts acknowledgements but never signatures',(
  assert.equal(q.resolve('Please type your full name as your electronic signature to certify').manualReview,true);
 });
 test('company absence is not evidence of never having worked there',()=>{assert.equal(q.resolve('Have you ever worked at Gopuff?',yesno,{historyConfirmed:true,workHistory:[{company:'Other'}]},{company:'Gopuff'}).resolvedAnswer,null);assert.equal(q.resolve('Have you ever worked at Gopuff?',yesno,{historyConfirmed:true,historyComplete:true,workHistory:[{company:'Other'}]},{company:'Gopuff'}).resolvedAnswer,'No');});
-test('preference merges do not mutate defaults or accept prototype pollution keys',()=>{const a=policy.defaults();const b=policy.merge(a,JSON.parse('{"__proto__":{"polluted":true},"location":{"city":"Ottawa"}}'));assert.equal(a.location.city,'Toronto');assert.equal(b.location.city,'Ottawa');assert.equal({}.polluted,undefined);});
+test('preference merges do not mutate defaults or accept prototype pollution keys',()=>{const a=policy.defaults();const b=policy.merge(a,JSON.parse('{"__proto__":{"polluted":true},"location":{"city":"Ottawa"}}'));assert.equal(a.location.city,undefined);assert.equal(a.location.country,'United States');assert.equal(b.location.city,'Ottawa');assert.equal({}.polluted,undefined);});
 
 test('null facts, combined sponsorship and legal authorization remain conservative',()=>{
  const Q=require('../extension/question-engine.js');
@@ -39,9 +39,9 @@ test('country-scoped confirmed rules outrank general rules without dropping glob
  assert.equal(Q.resolve('Are you willing to relocate?',[],profile,context).resolvedAnswer,'Yes');
  assert.equal(Q.resolve('Which office?',[],profile,context).resolvedAnswer,'Toronto');
 });
-test('negated authorization wording reverses the affirmative Canadian fact',()=>{
- assert.equal(q.resolve('Are you not legally authorized to work in Canada?',yesno).resolvedAnswer,'No');
- assert.equal(q.resolve('Will you not require sponsorship in Canada?',yesno).resolvedAnswer,'Yes');
+test('negated authorization wording reverses the affirmative US default',()=>{
+ assert.equal(q.resolve('Are you not legally authorized to work in the United States?',yesno).resolvedAnswer,'No');
+ assert.equal(q.resolve('Will you not require sponsorship in the United States?',yesno).resolvedAnswer,'Yes');
 });
 test('existing user-entered scalar preferences remain usable after upgrade',()=>{
  const p={noticePeriod:'Two weeks',expectedSalary:'150000 CAD',yearsOfExperience:'4',willingToRelocate:'No',country:'Canada',workAuthorized:'Yes',requiresSponsorship:'No'};
@@ -49,37 +49,32 @@ test('existing user-entered scalar preferences remain usable after upgrade',()=>
  assert.equal(q.resolve('What are your salary expectations?',[],p).resolvedAnswer,'150000 CAD');
  assert.equal(q.resolve('Are you willing to relocate?',yesno,p).resolvedAnswer,'No');
  assert.equal(q.resolve('How much professional software development experience do you have?',[],p).resolvedAnswer,'4');
- assert.equal(q.resolve('Are you authorized to work in the US?',yesno,p).manualReview,true);
+ assert.equal(q.resolve('Are you authorized to work in the US?',yesno,p).resolvedAnswer,'Yes','the US default applies');
+ assert.equal(q.resolve('Are you authorized to work in the UK?',yesno,p).manualReview,true);
 });
 
 test('bundled profile answers common screening questions',()=>{
- const seed=require('../extension/default-profile.js'),p=seed.profile,ctx={country:'Canada',today:'2026-11-27'};
+ const seed=require('../extension/default-profile.js'),p=seed.profile,ctx={country:'United States',today:'2026-11-27'};
  const r=(question,options=[],c={})=>q.resolve(question,options,p,{...ctx,...c});
  assert.equal(r('Do you require visa sponsorship?',yesno).matchingAvailableOption,'No');
- assert.equal(r('Will you now or in the future require sponsorship to work in the US?',yesno).matchingAvailableOption,'Yes');
+ assert.equal(r('Will you now or in the future require sponsorship to work in the US?',yesno).matchingAvailableOption,'No');
+ assert.equal(r('Are you legally authorized to work in the United States?',yesno).matchingAvailableOption,'Yes');
  assert.equal(r('Are you willing to travel?',yesno).matchingAvailableOption,'Yes');
- assert.equal(r('This role requires up to 50% travel. Are you comfortable with that?',yesno).matchingAvailableOption,'No');
  assert.equal(r('What percentage of travel are you comfortable with?',['0%','Up to 25%','Up to 50%','75%+']).matchingAvailableOption,'Up to 25%');
- assert.equal(r('How much travel can you accommodate?').resolvedAnswer,'25%');
  assert.equal(r('Are you at least 18 years of age?',yesno).matchingAvailableOption,'Yes');
- assert.equal(r('Are you willing to work overtime or weekends when needed?',yesno).matchingAvailableOption,'Yes');
- assert.equal(r('When can you start?').resolvedAnswer,'Immediately');
- assert.equal(r('Earliest start date',[],{inputType:'date'}).resolvedAnswer,'2026-11-27');
  assert.equal(r('Are you willing to work in a hybrid environment?',yesno).matchingAvailableOption,'Yes');
  assert.equal(r('Are you open to relocation?',yesno).matchingAvailableOption,'Yes');
- assert.equal(r('Are you currently employed?',yesno).matchingAvailableOption,'No');
- assert.equal(r('What is your notice period?',['Immediately','2 weeks','1 month']).matchingAvailableOption,'Immediately');
+ assert.equal(r('What is your notice period?',['Immediately','2 weeks','1 month']).matchingAvailableOption,'2 weeks');
  assert.equal(r('Are you willing to undergo a background check?',yesno).matchingAvailableOption,'Yes');
- assert.equal(r('How many years of Python experience do you have?').resolvedAnswer,'2.2');
  assert.equal(r('Do you have a disability?',['Yes','No','I do not wish to answer']).matchingAvailableOption,'I do not wish to answer');
- assert.equal(r('Have you ever been convicted of a criminal offence?',yesno).manualReview,true);
- assert.equal(r("Do you have a valid driver's license?",yesno).manualReview,true);
+ assert.equal(r('Have you ever been convicted of a criminal offence?',yesno).matchingAvailableOption,'No');
+ assert.equal(r("Do you have a valid driver's license?",yesno).matchingAvailableOption,'Yes');
  assert.equal(r('What are your salary expectations?').source,'level-salary-default');
 });
 
 test('Workday bank screening questions with footnotes resolve from the bundled profile',()=>{
  const seed=require('../extension/default-profile.js'),questions=require('./citi-questions.json');
- const answers=questions.map(t=>q.resolve(t,['Yes','No'],seed.profile,{country:'Canada',company:'citi'}));
+ const answers=questions.map(t=>q.resolve(t,['Yes','No'],seed.profile,{country:'United States',company:'citi'}));
  assert.deepEqual(answers.map(r=>r.intent),['WORK_AUTHORIZATION','FAMILY_RELATIONSHIP','PREVIOUS_EMPLOYMENT','GOVERNMENT_OFFICIAL','SENIOR_COMMERCIAL','FUTURE_SPONSORSHIP']);
  assert.deepEqual(answers.map(r=>r.matchingAvailableOption),['Yes','No','No','No','No','No']);
  // Without a known job country, authorization stays manual.
@@ -121,7 +116,7 @@ test('profile-editor conflict answers override bundled preferences and employer 
  const seed=require('../extension/default-profile.js');
  assert.equal(q.resolve('Do you know anyone working at Citi?',['Yes','No'],{...seed.profile,knowsEmployee:'Yes'},{company:'citi'}).matchingAvailableOption,'Yes');
  assert.equal(q.resolve('Do you have any relatives working for Citi?',['Yes','No'],seed.profile,{company:'citi',preferences:{companies:{citi:{familyRelationship:true}}}}).matchingAvailableOption,'Yes');
- assert.equal(q.resolve('Do you know anyone working at Citi?',['Yes','No'],{},{company:'citi'}).manualReview,true);
+ assert.equal(q.resolve('Do you know anyone working at Citi?',['Yes','No'],{},{company:'citi'}).matchingAvailableOption,'No','defaults to No');
 });
 test('previous employment defaults to the configurable profile answer; work history still wins',()=>{
  const base={historyConfirmed:true,historyComplete:false,workHistory:[{company:'Ruiting Tech'}],previouslyEmployed:'No',previouslyApplied:'No'};
@@ -134,14 +129,13 @@ test('previous employment defaults to the configurable profile answer; work hist
  assert.equal(r('Have you ever been employed by Citi?',{...base,previouslyEmployed:''}),null);
  assert.equal(r('Have you ever been employed by Citi?',base,{company:'citi',preferences:{companies:{citi:{previouslyEmployed:true}}}}),'Yes');
 });
-test('military and veteran questions answer No for the default profile',()=>{
+test('military and veteran questions default to prefer not to say',()=>{
  const p=require('../extension/default-profile.js').profile;
  const r=(question,options=['Yes','No'])=>q.resolve(question,options,p,{company:'citi'});
  const armed=r('Are you serving, or have you ever served in the Armed Forces of the United States of America (to include active duty, Reserves, or National Guard)?*');
- assert.equal(armed.intent,'MILITARY_SERVICE');assert.equal(armed.matchingAvailableOption,'No');
- assert.equal(r('Are you a veteran?').matchingAvailableOption,'No');
- assert.equal(r('Protected veteran status',['I identify as one or more of the classifications of protected veteran','I am not a protected veteran','I do not wish to self-identify']).matchingAvailableOption,'I am not a protected veteran');
- assert.equal(r('Have you served in the military?').matchingAvailableOption,'No');
+ assert.equal(armed.intent,'MILITARY_SERVICE');assert.equal(armed.matchingAvailableOption,null);
+ assert.equal(r('Are you a veteran?',['Yes','No','I prefer not to answer']).matchingAvailableOption,'I prefer not to answer');
+ assert.equal(r('Protected veteran status',['I identify as one or more of the classifications of protected veteran','I am not a protected veteran','I do not wish to self-identify']).matchingAvailableOption,'I do not wish to self-identify');
 });
 test('Workday country-qualified self-identification options match',()=>{
  const p=require('../extension/default-profile.js').profile;
@@ -196,7 +190,7 @@ test('BambooHR screening wordings map to their options', () => {
   assert.equal(ask('Are you currently or have you previously worked at OICR?', ['Currently working here', 'Previously worked here', 'Never worked at OICR']).matchingAvailableOption, 'Never worked at OICR');
   assert.equal(ask('If I am not selected for this role, I am interested in being considered for other similar roles at OICR for which I may be qualified.', ['Yes', 'No']).matchingAvailableOption, 'Yes');
   assert.equal(ask('The information I have provided in this application is accurate and fully discloses my background, education and work history.', ['Agree', 'Disagree']).matchingAvailableOption, 'Agree');
-  assert.equal(ask('Have you ever been convicted of a criminal offence for which a pardon has not been granted?', ['Yes', 'No']).manualReview, true);
+  assert.equal(ask('Have you ever been convicted of a criminal offence for which a pardon has not been granted?', ['Yes', 'No']).matchingAvailableOption, 'No');
 });
 
 test('highest education picks the option with the same degree level, whatever its wording', () => {
@@ -237,7 +231,7 @@ test('a source with no matching option takes the closest category, never "Other"
 
 // Observed on Workday (GoodLife Fitness, 2026-12-01) Application Questions.
 test('GoodLife screening questions resolve from profile and editable defaults', () => {
-  const Q = require('../extension/question-engine.js'), P = require('../extension/application-policy.js'), profile = { previouslyEmployed: 'No', country: 'Canada' };
+  const Q = require('../extension/question-engine.js'), P = require('../extension/application-policy.js'), profile = { previouslyEmployed: 'No', country: 'Canada', applicationPreferences: { countries: { Canada: { workAuthorized: true, requiresSponsorship: false } } } };
   const ask = (q, options = [], inputType = '') => Q.resolve(q, options, profile, { country: 'Canada', jobTitle: 'Software Developer - Remote in Canada', inputType, preferences: P.effective(P.defaults(), profile) });
   assert.equal(ask('Are you a current Associate (paid employee) at any of the following brands/organizations: GoodLife Fitness, Fit4Less, GYMVMT, GoodLife Kids Foundation or canfitpro?', ['Yes', 'No']).matchingAvailableOption, 'No');
   assert.equal(ask('Are you legally entitled to work in Canada?', ['Yes', 'No']).matchingAvailableOption, 'Yes');
@@ -245,7 +239,7 @@ test('GoodLife screening questions resolve from profile and editable defaults', 
   assert.equal(ask('What are your wage expectations?', [], 'textarea').resolvedAnswer, '85000');
   assert.match(ask('Please list the days and hours you are available to work. (Example: Mon 9-5, Tue 7-3)', [], 'textarea').resolvedAnswer, /Monday to Friday/);
   assert.equal(ask('How long can you commit to this availability?', ['Less than 3 months', '3-6 months', '6-12 months', '12+ months']).matchingAvailableOption, '12+ months');
-  assert.equal(ask('Have you been convicted of a criminal offence for which no pardon has been granted?', ['Yes', 'No']).manualReview, true);
+  assert.equal(ask('Have you been convicted of a criminal offence for which no pardon has been granted?', ['Yes', 'No']).matchingAvailableOption, 'No');
 });
 
 // Observed on Dayforce (First National, 2026-12-01): Ant Design dialing-code options read "🇨🇦 +1 Canada".

@@ -97,7 +97,7 @@ test('AI extraction calls each provider directly with the user key and validates
   await assert.rejects(() => ai.extract({ provider: 'openai', keys: { openai: 'x' } }, 't'), /rejected the API key/);
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'not json' } }] }) });
   await assert.rejects(() => ai.extract({ provider: 'groq', keys: { groq: 'x' } }, 't'), /not valid JSON/);
-  await assert.rejects(() => ai.extract({ provider: 'gemini', keys: {} }, 't'), /Add your Google Gemini API key/);
+  await assert.rejects(() => ai.extract({ provider: 'gemini', keys: {} }, 't'), /Sign in to JobFiller/);
   delete globalThis.fetch;
 });
 test('AI-inferred projects and years of experience reach the draft and are not overwritten by import defaults', async () => {

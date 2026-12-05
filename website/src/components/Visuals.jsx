@@ -6,7 +6,7 @@ import { COUNT, Check, Dock, EMAIL, Picker, PROFILES, ProfileChip, Review, Sent,
 import { StoreButton } from './Layout.jsx';
 import { Reveal, useInView } from './Reveal.jsx';
 
-const ROWS = [['Name', 'Sam Rivera'], ['Email', EMAIL], ['Location', 'Toronto, Ontario'], ['Role', 'Operations Manager · Harbor Fresh'], ['Education', 'York University · B.Com'], ['Skills', 'Lean Six Sigma, WMS, S&OP']];
+const ROWS = [['Name', 'Sam Rivera'], ['Email', EMAIL], ['Location', 'Chicago, Illinois'], ['Role', 'Operations Manager · Harbor Fresh'], ['Education', 'DePaul University · B.Com'], ['Skills', 'Lean Six Sigma, WMS, S&OP']];
 
 export function ReadsVisual() {
   const ref = useRef(null), seen = useInView(ref, .3), n = useLoop(seen, 7000);
@@ -77,8 +77,8 @@ export function HistoryVisual() {
 
 // "One more thing": Sam's application on its last page. When it scrolls into view the dock counts down and submits;
 // the visitor can press Stop (then Submit is theirs) or Submit now.
-const TRY_ROWS = [['Resume/CV', 'Sam-Rivera-Operations.pdf'], ['Full name', 'Sam Rivera'], ['Email', EMAIL], ['Phone', '+1 416 555 0187'], ['Current company', 'Harbor Fresh Distribution'],
-  ['Are you legally authorized to work in Canada?', 'Yes'], ['Will you require sponsorship?', 'No'], ['Years of operations management experience', '8+ years'],
+const TRY_ROWS = [['Resume/CV', 'Sam-Rivera-Operations.pdf'], ['Full name', 'Sam Rivera'], ['Email', EMAIL], ['Phone', '+1 312 555 0187'], ['Current company', 'Harbor Fresh Distribution'],
+  ['Are you legally authorized to work in the United States?', 'Yes'], ['Will you require sponsorship?', 'No'], ['Years of operations management experience', '8+ years'],
   ['Tell us about an improvement you led', 'I redesigned pick paths and rolled out a new WMS, cutting order cycle time 32%.', true], ['Gender', 'Prefer not to say']];
 export function TrySubmit() {
   const ref = useRef(null), seen = useInView(ref, .5), [stopped, setStopped] = useState(false), [now, setNow] = useState(false);

@@ -1,29 +1,30 @@
-// Local, versioned preferences. Defaults below are editable under Answers & facts; personal facts stay undefined.
+// Local, versioned preferences. Defaults below are editable under Common Q&A.
 (() => {
   const TECHNOLOGIES = ['Java','Python','JavaScript','TypeScript','Spring Boot','Node.js','Express.js','NestJS','React','FastAPI','PostgreSQL','MySQL','MongoDB','Redis','Kafka','Elasticsearch','AWS','Azure','GCP','Docker','Kubernetes','LLMs','RAG','LangChain','LangGraph','AI Agents','MCP'];
   function defaults() {
     return {
       version: 1, automatic: { enabled: true, disabledSites: [], debug: false, autoConsent: true, continueSteps: true, submitForMe: true },
-      location: { address: '33 Charles St E', postalCode: 'M4Y 0A2', country: 'Canada', city: 'Toronto', state: 'Ontario', provinceAbbreviation: 'ON', timeZone: 'America/Toronto' },
-      countries: { Canada: { immigrationStatus: 'Permanent Resident', workAuthorized: true,
-        requiresSponsorship: false, futureSponsorship: false, workPermitRequired: false } },
-      // Optional self-identification defaults to "prefer not to answer"; enter your own answer to disclose.
+      // No street address here: the profile in use gives it. Jobs default to the United States.
+      location: { country: 'United States', timeZone: 'America/New_York' },
+      countries: { 'United States': { workAuthorized: true, requiresSponsorship: false, futureSponsorship: false, workPermitRequired: false } },
+      // Self-identification (gender, race, veteran, disability…) always defaults to "prefer not to say"; enter your own
+      // answer to disclose.
       demographics: Object.fromEntries(['SEX', 'GENDER', 'GENDER_IDENTITY', 'SEXUAL_ORIENTATION', 'LGBTQ_IDENTIFICATION',
         'VETERAN_STATUS', 'PROTECTED_VETERAN_STATUS', 'MILITARY_SERVICE', 'DISABILITY_STATUS', 'RACE_ETHNICITY', 'HISPANIC_LATINO',
         'VISIBLE_MINORITY', 'INDIGENOUS_IDENTIFICATION', 'PRONOUNS', 'AGE_RANGE'].map(name => [name, 'non-disclosure'])),
-      // Editable defaults for common screening questions (Answers & facts). Start date, licence, criminal record and
-      // experience durations stay unset: they are personal facts and are never guessed. Salary, when unset, uses the
+      // Every common screening question has a default (Common Q&A); each can be changed. Salary, when unset, uses the
       // job-level default in the question engine (75k entry / 85k mid / 100k senior).
-      compensation: { currency: 'CAD', negotiable: true },
+      compensation: { currency: 'USD', negotiable: true },
       employment: {
-        willingToRelocate: true, preferredOffice: 'Toronto, ON', onsite: true, hybrid: true, remote: true, commuting: true,
+        willingToRelocate: true, preferredOffice: '', onsite: true, hybrid: true, remote: true, commuting: true,
         businessTravel: true, travelPercentage: 25, overtime: true, onCall: true, weekends: true, shiftWork: false,
         referredByEmployee: false, applicationSource: 'LinkedIn', nonCompete: 'No', securityClearance: 'No', talentPool: true, confidentialInfo: true, contactMethod: 'Email',
+        relativesAtEmployer: false, knowsEmployee: false, conflictOfInterest: false,
       },
       availability: { noticePeriod: '2 weeks', immediate: false, fullTime: true, contract: true, partTime: false,
         workHours: 'Monday to Friday, 9:00 AM – 5:00 PM; flexible when needed', commitment: 'Long term',
         backgroundCheck: true, drugScreening: true, referenceCheck: true },
-      eligibility: { legalAge: true },
+      eligibility: { legalAge: true, driversLicense: true, criminalConviction: false, governmentOfficial: false },
       companies: {}, answers: [],
       technicalExperience: Object.fromEntries(TECHNOLOGIES.map(name => [name, { years: null }])),
     };

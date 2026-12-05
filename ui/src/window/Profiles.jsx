@@ -9,8 +9,7 @@ import { TONES } from '../lib/icons.js';
 import { cx } from '../lib/cx.js';
 import { fileFor, put, role } from './data.js';
 import { Dialog } from './bits.jsx';
-import { aiLabel, aiReady } from './LLM.jsx';
-import { entOf } from './Account.jsx';
+import { accountsOn, entOf } from './Account.jsx';
 
 const TONE = { contact: 'blue', summary: 'pink', experience: 'amber', education: 'violet', skills: 'teal', links: 'green' };
 const EMP = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance', 'Temporary'];
@@ -145,35 +144,35 @@ function Entry({ kind, e, i, folded, onFold, commit, remove, draft }) {
 // ── Adding a profile ─────────────────────────────────────────────────────────────────────────────────────────────────
 export function AddProfile({ open, onClose, S, act, go, toast }) {
   const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [over, setOver] = useState(false), base = S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0];
-  const ai = S.aiSettings || {}, own = aiReady(ai, 'cv') && ai.auto !== false;
-  // Signed in on Pro or a Sprint Pass without a key of their own: JobFiller AI reads the CV.
+  const ai = S.aiSettings || {};
+  // Signed in: JobFiller AI reads the CV (one AI response from the plan). Signed out: the built-in reader.
   const ent = entOf(S), full = !globalThis.ApplyKitPlans?.canAddProfile(ent, S.profiles.length) && Number.isFinite(ent.profiles);
-  const hosted = !own && Boolean(S.account) && ent.aiResume && ai.hosted !== false && ai.auto !== false, useAI = own || hosted, who = own ? aiLabel(ai) : 'JobFiller AI';
+  const useAI = Boolean(S.account) && ent.aiResume && ai.hosted !== false, who = 'JobFiller AI';
   const add = async p => { const id = await act.addProfile(p); onClose(); go('profiles/' + encodeURIComponent(id)); };
-  // The built-in reader always runs; with an LLM API set up, the model's reading wins where it has a value.
+  // The built-in reader always runs; when JobFiller AI reads it too, the AI's reading wins where it has a value.
   const read = async file => { if (!file) return; setErr(''); setBusy(`Reading ${file.name}…`);
     try {
       const { draft, resume } = await globalThis.ApplyKitResumeImport.read(file); let p = draft, note = '';
       if (useAI && resume?.extraction?.text) {
         setBusy(`${who} is reading ${file.name}…`);
-        try { const { profile } = own ? await globalThis.ApplyKitAI.extract(ai, resume.extraction.text, { file: resume.name || '' }) : await globalThis.ApplyKitClient.request({ type: 'account:ai-extract', text: resume.extraction.text, file: resume.name || '' }); const merged = globalThis.ApplyKitAI.merge(draft, profile).profile;
+        try { const { profile } = await globalThis.ApplyKitClient.request({ type: 'account:ai-extract', text: resume.extraction.text, file: resume.name || '' }); const merged = globalThis.ApplyKitAI.merge(draft, profile).profile;
           p = { ...merged, id: draft.id, resumeId: draft.resumeId, name: merged.jobTitle || draft.name, updatedAt: Date.now() }; note = `Read by ${who}. Review it before applying.`; }
         catch (e) { note = `${who} couldn't read it (${e.message.replace(/\.$/, '')}), so the built-in reader was used.`; }
       }
       await add(p); if (note) toast?.(note);
     } catch (e) { setErr(e.message); } finally { setBusy(''); } };
-  // The free plan keeps up to three profiles (more ones made earlier stay); Pro and the Sprint Pass have no limit.
-  if (full) return <Dialog open={open} onClose={onClose} title="More profiles are on Pro">
-    <p className="m-0 text-sm text-ink-2">The free plan keeps {ent.profiles} profiles, and you have {S.profiles.length}. Pro and the Sprint Pass have unlimited profiles, one for every kind of job.</p>
+  // The free plan keeps up to two profiles (more ones made earlier stay); Premium has no limit.
+  if (full) return <Dialog open={open} onClose={onClose} title="More profiles are on Premium">
+    <p className="m-0 text-sm text-ink-2">The free plan keeps {ent.profiles} profiles, and you have {S.profiles.length}. Premium has unlimited profiles, one for every kind of job.</p>
     <p className="m-0 text-[13px] text-ink-3">Or make room: delete a profile you don’t use, or change one of yours for the new kind of job.</p>
     <div className="flex justify-end gap-2"><Button variant="tint" onClick={onClose}>Not now</Button><Button icon="zap" onClick={() => { onClose(); go('account'); }}>See plans</Button></div></Dialog>;
   return <Dialog open={open} onClose={onClose} title="New profile">
     <label onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer?.files?.[0]); }}
       className={cx('flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-[1.5px] border-dashed px-6 py-9 text-center transition', over ? 'border-accent bg-accent-wash' : 'border-[#D3D6DC] hover:border-line-hover')}>
-      <Tile icon="upload" tone="blue" size={48} round /><b className="text-[15px]">{busy || 'Drop a CV (PDF)'}</b><span className="text-[13px] text-ink-3">{useAI ? `or click to choose. ${who} reads it${own ? ' with your API key' : ''}.` : 'or click to choose. It’s read on this computer.'}</span>
+      <Tile icon="upload" tone="blue" size={48} round /><b className="text-[15px]">{busy || 'Drop a CV (PDF)'}</b><span className="text-[13px] text-ink-3">{useAI ? `or click to choose. ${who} reads it.` : 'or click to choose. It’s read on this computer.'}</span>
       <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; read(f); }} /></label>
     {err ? <p role="alert" className="m-0 rounded-xl bg-bad-wash px-3 py-2 text-[13px] text-bad">{err}</p> : null}
-    {!aiReady(ai, 'cv') ? <p className="m-0 text-center text-[12.5px] text-ink-3">For more accurate reading, <a href="#llm" onClick={onClose} className="font-semibold">set up ChatGPT, Gemini or Claude</a>.</p> : null}
+    {!S.account && accountsOn() ? <p className="m-0 text-center text-[12.5px] text-ink-3">For more accurate reading, <a href="#account" onClick={onClose} className="font-semibold">sign in</a> and JobFiller AI reads it.</p> : null}
     <div className="flex flex-wrap justify-center gap-2">
       {base ? <Button variant="tint" icon="copy" onClick={() => add({ ...JSON.parse(JSON.stringify(base)), id: crypto.randomUUID(), name: `${base.name || role(base)} copy`, displayName: '', updatedAt: Date.now() })}>Copy {role(base)}</Button> : null}
       <Button variant="tint" icon="plus" onClick={() => add({ ...Object.fromEntries(SHARED_KEYS.filter(k => (base || {})[k]).map(k => [k, base[k]])), id: crypto.randomUUID(), name: 'New profile', workHistory: [], education: [], updatedAt: Date.now() })}>Start blank</Button></div>
@@ -261,7 +260,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
       {!isDefault ? <Button variant="tint" icon="star" onClick={() => act.setDefault(p)}>Make default</Button> : null}
       <label className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[11px] bg-tint px-4 text-sm font-semibold hover:bg-tint-2"><Icon name="upload" size={15} strokeWidth={2} />{file ? 'Replace CV' : 'Attach CV'}
         <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; replaceFile(f); }} /></label>
-      <IconButton icon="copy" label="Duplicate this profile" onClick={async () => { if (!globalThis.ApplyKitPlans?.canAddProfile(entOf(S), S.profiles.length)) { toast(`The free plan keeps ${entOf(S).profiles} profiles. Pro and the Sprint Pass have no limit.`); go('account'); return; } const nid = await act.addProfile({ ...JSON.parse(JSON.stringify(p)), id: crypto.randomUUID(), name: `${p.name || role(p)} copy`, displayName: '', updatedAt: Date.now() }); go('profiles/' + encodeURIComponent(nid)); }} />
+      <IconButton icon="copy" label="Duplicate this profile" onClick={async () => { if (!globalThis.ApplyKitPlans?.canAddProfile(entOf(S), S.profiles.length)) { toast(`The free plan keeps ${entOf(S).profiles} profiles. Premium has no limit.`); go('account'); return; } const nid = await act.addProfile({ ...JSON.parse(JSON.stringify(p)), id: crypto.randomUUID(), name: `${p.name || role(p)} copy`, displayName: '', updatedAt: Date.now() }); go('profiles/' + encodeURIComponent(nid)); }} />
       <IconButton icon="trash" tone="bad" label="Delete this profile" onClick={() => setConfirm(true)} /></div></header>
     {confirm ? <div className="flex flex-wrap items-center gap-3 bg-bad-wash px-6 py-2.5"><span className="flex-1 text-sm"><b>Delete {role(p)}?</b> Its CV file stays in your library and applications keep their history.</span>
       <Button variant="tint" size="sm" onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" size="sm" onClick={async () => { await act.removeProfile(p.id); go('profiles'); }}>Delete</Button></div> : null}

@@ -13,9 +13,9 @@
     chain: { label: 'Supply Chain', resume: 'Sam-Rivera-Supply-Chain.pdf', years: '5–7 years',
       why: 'I plan supply for 300+ stores at Harbor Fresh and led our S&OP process. Northwind’s growth in same-day delivery needs that planning discipline behind it.' },
   };
-  const COMMON = { first: 'Sam', last: 'Rivera', email: 'sam.rivera@example.com', phone: '+1 416 555 0187', li: 'https://www.linkedin.com/in/sam-rivera-ops', auth: 'Yes' };
+  const COMMON = { first: 'Sam', last: 'Rivera', email: 'sam.rivera@example.com', phone: '+1 312 555 0187', li: 'https://www.linkedin.com/in/sam-rivera-ops', auth: 'Yes' };
   const ORDER = ['first', 'last', 'email', 'phone', 'cv', 'li', 'auth', 'years', 'why'];
-  const LABELS = { first: 'First Name', last: 'Last Name', email: 'Email', phone: 'Phone', cv: 'Resume/CV', li: 'LinkedIn Profile', auth: 'Are you legally authorized to work in Canada?', years: 'Years of operations management experience', why: 'Why do you want to work at Northwind Labs?' };
+  const LABELS = { first: 'First Name', last: 'Last Name', email: 'Email', phone: 'Phone', cv: 'Resume/CV', li: 'LinkedIn Profile', auth: 'Are you legally authorized to work in the United States?', years: 'Years of operations management experience', why: 'Why do you want to work at Northwind Labs?' };
   const value = (key, p) => key === 'cv' ? PROFILES[p].resume : key === 'years' || key === 'why' ? PROFILES[p][key] : COMMON[key];
 
   const LESSONS = [
@@ -85,7 +85,7 @@
     let sheet = '', bar = '';
     const job = `${JOB} · ${COMPANY}`;
     if (picker) sheet = `<div class="d-sheet-h"><b>Fill as which profile?</b></div><div class="d-picks" role="radiogroup" aria-label="Profiles">${Object.entries(PROFILES).map(([id, p]) =>
-      `<button type="button" role="radio" aria-checked="${id === profile}" data-pick="${id}" class="${id === profile ? 'on' : ''}"><i></i><span class="d-av big">SR</span><span class="d-pt"><b>Sam Rivera · ${p.label}</b><small>🇨🇦 Toronto, ON · sam.rivera@example.com</small></span>${p.best ? '<em>Best match</em>' : ''}</button>`).join('')}</div>
+      `<button type="button" role="radio" aria-checked="${id === profile}" data-pick="${id}" class="${id === profile ? 'on' : ''}"><i></i><span class="d-av big">SR</span><span class="d-pt"><b>Sam Rivera · ${p.label}</b><small>🇺🇸 Chicago, IL · sam.rivera@example.com</small></span>${p.best ? '<em>Best match</em>' : ''}</button>`).join('')}</div>
       <p class="d-note">Switching updates the fields that come from your profile. Anything you typed stays.</p>`;
     if (dock === 'offer') bar = `${logo}<span class="d-text"><b>Ready to fill</b><small>${esc(job)}</small></span>${chip()}<button type="button" class="d-btn" data-act="fill">Fill</button>${tail}`;
     else if (dock === 'filling') { const p = filled.size / ORDER.length; bar = `${ring(p)}<span class="d-text"><b>Filling · ${Math.round(p * 100)}%</b><small>${filled.has('years') && !filled.has('why') ? 'Writing an answer from Sam’s résumé…' : esc(job)}</small></span>${chip()}${tail}`; }
@@ -170,7 +170,7 @@
   });
   $('panel').addEventListener('click', e => {
     if (!e.target.closest('[data-act="open"]')) return;
-    $('win').innerHTML = `<nav class="w-side"><div class="w-brand"><span class="d-glyph d-logo">J</span>JobFiller</div><span>Profiles</span><span>Common Q&amp;A</span><span>Learned Q&amp;A</span><span>Job-site logins</span><span class="on">Application history</span></nav>
+    $('win').innerHTML = `<nav class="w-side"><div class="w-brand"><span class="d-glyph d-logo">J</span>JobFiller</div><span>Profiles</span><span>Common Q&amp;A</span><span>Job-site logins</span><span class="on">Application history</span></nav>
       <div class="w-main"><h4>Application history</h4><div class="w-week"><div><b>This week</b><small>4 of 5 applications</small></div><span class="w-goal"><i></i></span></div>
       <ul>${HISTORY.map(([co, job, day, st, fresh], i) => `<li class="${fresh ? 'fresh' : ''}" style="--i:${i}"><span class="w-logo l${i}">${co[0]}</span><span class="w-what"><b>${esc(co)}</b><small>${esc(job)}</small></span><span class="w-day">${day}</span><span class="w-pill ${st.toLowerCase()}">${st}</span></li>`).join('')}</ul></div>`;
     $('win').hidden = false; $('panel').hidden = true; hint();

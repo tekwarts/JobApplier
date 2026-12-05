@@ -52,7 +52,7 @@ ${JSON.stringify(SCHEMA)}`;
     const json = await response.json().catch(() => ({}));
     if (!response.ok) {
       const reason = json?.error?.message || json?.error?.status || json?.message || response.statusText;
-      if (response.status === 401 || response.status === 403) throw new Error(`${label(provider)} rejected the API key (${response.status}). Check it on the LLM API page.`);
+      if (response.status === 401 || response.status === 403) throw new Error(`${label(provider)} rejected the API key (${response.status}). Check the API key.`);
       if (response.status === 429) throw new Error(`${label(provider)} rate limit or quota reached. Try again later.`);
       throw new Error(`${label(provider)} request failed (${response.status}): ${reason}`);
     }
@@ -107,16 +107,15 @@ ${JSON.stringify(SCHEMA)}`;
       return choice?.message?.content;
     },
     // The hosted model: same prompt and schema, sent to the JobFiller server, which adds its key and counts the plan's allowance.
-    async applykit({ apiKey, app }, job) {
+    async applykit({ apiKey }, job) {
       const base = globalThis.ApplyKitConfig?.supabaseUrl;
       if (!base) throw new Error('JobFiller AI is not set up in this build.');
       let response;
       try { response = await fetch(new URL('/functions/v1/ai', base), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, apikey: globalThis.ApplyKitConfig.supabaseAnonKey },
-        body: JSON.stringify({ task: job.name === 'resume_profile' ? 'cv' : 'answers', app: app || undefined, system: job.system, user: job.user, schema: job.schema, name: job.name }) }); }
+        body: JSON.stringify({ task: job.name === 'resume_profile' ? 'cv' : 'answers', system: job.system, user: job.user, schema: job.schema, name: job.name }) }); }
       catch { throw new Error('Could not reach JobFiller AI. Check your connection.'); }
       const json = await response.json().catch(() => ({}));
-      if (response.status === 402) throw new Error(json.error === 'plan' ? 'Reading résumés with JobFiller AI is part of Pro and the Sprint Pass. JobFiller\'s built-in reader still read it.'
-        : 'You\'ve used the JobFiller AI applications on your plan. Upgrade on the Account page, or add your own API key on the LLM API page: it\'s free and unlimited.');
+      if (response.status === 402) throw new Error('You\'ve used this month\'s JobFiller AI responses. Upgrade to Premium on the Account page for more.');
       if (response.status === 401) throw new Error('Sign in to JobFiller again to use JobFiller AI.');
       if (!response.ok) throw new Error(json.error || `JobFiller AI request failed (${response.status}).`);
       lastUsage = usageOf(json);
@@ -179,9 +178,9 @@ ${JSON.stringify(SCHEMA)}`;
   const providerFor = (settings, task) => (task === 'cv' && settings?.cvProvider && String(settings.keys?.[settings.cvProvider] || '').trim()) ? settings.cvProvider : settings?.provider;
   function account(settings, task) {
     const provider = providerFor(settings, task), caller = callers[provider];
-    if (!caller) throw new Error('Choose an AI model on the LLM API page.');
+    if (!caller) throw new Error('Sign in to JobFiller to use JobFiller AI.');
     const apiKey = String(settings.keys?.[provider] || '').trim();
-    if (!apiKey) throw new Error(`Add your ${label(provider)} API key on the LLM API page.`);
+    if (!apiKey) throw new Error('Sign in to JobFiller to use JobFiller AI.');
     const model = String(settings.models?.[provider] || '').trim() || PROVIDERS[provider].model;
     return { provider, caller, apiKey, model };
   }

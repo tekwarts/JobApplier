@@ -33,12 +33,11 @@ FEATURES
 • Application history, tracked automatically
 
 PRIVATE BY DEFAULT
-No account needed: everything stays in your browser. Sign in with Google (optional) to back up and sync, and to get 15 applications a month answered by JobFiller AI, free. Job-site passwords and API keys never leave your browser. No ads, no tracking, never sold.
+No account needed to autofill: everything stays in your browser. Sign in with Google (optional) to back up and sync, and to get 50 JobFiller AI responses a month, free. No API key to set up. Job-site passwords never leave your browser. No ads, no tracking, never sold.
 
 PRICING
-Free: unlimited autofill on every site, unlimited AI with your own OpenAI / Gemini / Claude key, 15 applications a month with JobFiller AI, 3 profiles.
-Pro ($12/month or $96/year): 150 applications a month with JobFiller AI, unlimited profiles and AI résumé reading.
-Sprint Pass ($24 once, 30 days): everything in Pro with 200 applications. Never renews.
+Free: unlimited autofill and submission on every site, 50 JobFiller AI responses a month, 2 profiles.
+Premium ($5.99/month): 2,000 JobFiller AI responses a month and unlimited profiles.
 ```
 
 ## Images
@@ -75,7 +74,7 @@ All in `docs/store/`, made from the website and the extension with Sam Rivera, t
 
 **Data usage.** Tick these:
 - **Personally identifiable information:** name, email, address, phone, employment and education history, which are stored locally and, when signed in, synced to the user's account.
-- **Authentication information:** job-site passwords and API keys, stored locally only and never sent to JobFiller's servers.
+- **Authentication information:** job-site passwords, stored locally only and never sent to JobFiller's servers.
 - **Website content:** application form fields and job descriptions read to fill forms; trimmed job text is sent to AI only to answer questions.
 
 Leave unticked:

@@ -22,9 +22,9 @@ function SignedOut({ toast }) {
   const [busy, setBusy] = useState(false);
   const signIn = async () => { setBusy(true); try { await ask({ type: 'account:sign-in' }); toast('Signed in. Your data is syncing.'); } catch (e) { toast(e.message); } finally { setBusy(false); } };
   const P = globalThis.ApplyKitPlans?.PLANS || {};
-  const perks = [['spark', 'AI answers without an API key', `${P.free?.aiApps} applications a month with JobFiller AI, free. ${P.pro?.aiApps} on Pro.`],
+  const perks = [['spark', 'JobFiller AI, built in', `${P.free?.aiResponses} AI responses a month, free. ${P.pro?.aiResponses?.toLocaleString('en-US')} on Premium.`],
     ['upload', 'Back up and sync', 'Profiles, résumés, answers and history, on every computer you sign in on.'],
-    ['lock', 'Still private', 'Job-site passwords and API keys never leave this browser.']];
+    ['lock', 'Still private', 'Job-site passwords never leave this browser.']];
   return <section className="grid max-w-[640px] gap-6 rounded-[26px] bg-white p-8 shadow-card max-sm:p-5">
     <div className="grid gap-2"><h2 className="m-0 text-[22px] font-bold tracking-[-.015em]">Sign in to JobFiller</h2>
       <p className="m-0 text-sm text-ink-3">Optional. JobFiller fills applications without an account; signing in adds these.</p></div>
@@ -35,51 +35,40 @@ function SignedOut({ toast }) {
   </section>;
 }
 
-// The plan card: what this plan includes, its JobFiller AI allowance (counted per application), the switches for
-// JobFiller AI, and the way up: Pro (monthly or yearly) or a Sprint Pass.
+// The plan card: what this plan includes, its JobFiller AI allowance (AI responses a month), the switch for JobFiller
+// AI, and the way up: Premium. Autofill and submission are free on every plan.
 const PL = () => globalThis.ApplyKitPlans;
-export const entOf = S => PL()?.entitlements(S.account, accountsOn()) || { id: 'local', profiles: Infinity, aiResume: true };
-function Offer({ busy, bill, pass }) {
-  const [year, setYear] = useState(true), P = PL().PLANS;
-  return <div className="grid gap-3">
-    <div className="grid gap-3 rounded-2xl bg-accent-wash p-4">
-      <div className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1"><b className="block text-[15px]">Pro</b>
-        <span className="text-[12.5px] text-ink-2">{year ? `${P.pro.price.year} a year (${P.pro.price.yearPerMonth}/month)` : `${P.pro.price.month} a month`} · cancel anytime</span></div>
-        <div role="group" aria-label="Billing period" className="flex rounded-full bg-white p-0.5 text-[12.5px] font-semibold shadow-field">
-          {[['Yearly', true], ['Monthly', false]].map(([l, v]) => <button key={l} type="button" aria-pressed={year === v} onClick={() => setYear(v)} className={cx('rounded-full px-3 py-1', year === v ? 'bg-accent text-white' : 'text-ink-2')}>{l}</button>)}</div></div>
-      <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px] text-ink-2">{[`${P.pro.aiApps} applications with JobFiller AI a month`, 'Unlimited profiles', 'JobFiller AI reads your résumé'].map(x =>
-        <li key={x} className="flex items-center gap-2"><Icon name="check" size={13} className="text-accent" />{x}</li>)}</ul>
-      <Button icon="zap" className="justify-self-start" disabled={!!busy} onClick={() => bill('checkout', { plan: 'pro', interval: year ? 'year' : 'month' })}>{busy === 'pro' ? 'Opening…' : 'Upgrade to Pro'}</Button></div>
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-tint p-4"><div className="min-w-0 flex-1"><b className="block text-[14.5px]">{pass ? 'Add 30 days' : 'Sprint Pass'} · {P.pass.price}</b>
-      <span className="text-[12.5px] text-ink-2">Everything in Pro for {P.pass.days} days, {P.pass.aiApps} AI applications. One payment, never renews.</span></div>
-      <Button variant="outline" disabled={!!busy} onClick={() => bill('checkout', { plan: 'pass' })}>{busy === 'pass' ? 'Opening…' : pass ? 'Add 30 days' : 'Get the pass'}</Button></div>
-  </div>;
+export const entOf = S => PL()?.entitlements(S.account, accountsOn()) || { id: 'local', profiles: Infinity, aiResume: false };
+const n = v => Number(v).toLocaleString('en-US');
+function Offer({ busy, bill }) {
+  const P = PL().PLANS;
+  return <div className="grid gap-3 rounded-2xl bg-accent-wash p-4">
+    <div className="min-w-0"><b className="block text-[15px]">Premium</b>
+      <span className="text-[12.5px] text-ink-2">{P.pro.price.month} a month · cancel anytime</span></div>
+    <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px] text-ink-2">{[`${n(P.pro.aiResponses)} AI responses a month`, 'Unlimited profiles'].map(x =>
+      <li key={x} className="flex items-center gap-2"><Icon name="check" size={13} className="text-accent" />{x}</li>)}</ul>
+    <Button icon="zap" className="justify-self-start" disabled={!!busy} onClick={() => bill('checkout', { plan: 'pro', interval: 'month' })}>{busy === 'pro' ? 'Opening…' : 'Upgrade to Premium'}</Button></div>;
 }
 function Plan({ S, toast }) {
-  const a = S.account, ent = entOf(S), paid = ent.id === 'pro' || ent.id === 'pass', limit = ent.aiApps, used = Math.min(a.aiUsed || 0, limit), ai = S.aiSettings || {};
-  const own = Boolean(ai.provider && String(ai.keys?.[ai.provider] || '').trim());
+  const a = S.account, ent = entOf(S), paid = ent.id === 'pro', limit = ent.aiResponses, used = Math.min(a.aiUsed || 0, limit), ai = S.aiSettings || {};
   const [busy, setBusy] = useState('');
   const bill = async (action, opts = {}) => { setBusy(opts.plan || action); try { await ask({ type: 'account:billing', action, ...opts }); } catch (e) { toast(e.message); } finally { setBusy(''); } };
-  const hosted = v => chrome.storage.local.set({ aiSettings: { ...ai, hosted: v } }).then(() => toast(v ? 'JobFiller AI answers when you have no API key' : 'JobFiller AI is off'));
-  const status = ent.id === 'pro' ? <Chip tone="good" icon="check">{a.renews ? `Renews ${prettyDay(a.renews)}` : 'Active'}{a.interval === 'year' ? ' · yearly' : a.interval === 'month' ? ' · monthly' : ''}</Chip>
-    : ent.id === 'pass' ? <Chip tone="good" icon="clock">Ends {prettyDay(a.passEnds)}</Chip> : null;
-  return <Card tone={paid ? 'green' : 'blue'} icon="spark" title={ent.id === 'pro' ? 'JobFiller Pro' : ent.id === 'pass' ? 'Sprint Pass' : 'Free plan'} action={status}>
+  const hosted = v => chrome.storage.local.set({ aiSettings: { ...ai, hosted: v } }).then(() => toast(v ? 'JobFiller AI is on' : 'JobFiller AI is off'));
+  const status = paid ? <Chip tone="good" icon="check">{a.plan === 'pass' && a.passEnds ? `Until ${prettyDay(a.passEnds)}` : a.renews ? `Renews ${prettyDay(a.renews)}` : 'Active'}</Chip> : null;
+  return <Card tone={paid ? 'green' : 'blue'} icon="spark" title={paid ? 'JobFiller Premium' : 'Free plan'} action={status}>
     <div className="grid gap-4">
-      <div className="grid gap-2"><div className="flex items-baseline justify-between text-sm"><span className="text-ink-2">Applications with JobFiller AI {ent.id === 'pass' ? 'on this pass' : 'this month'}</span><b className="tabular-nums">{used} / {limit}</b></div>
+      <div className="grid gap-2"><div className="flex items-baseline justify-between text-sm"><span className="text-ink-2">AI responses this month</span><b className="tabular-nums">{n(used)} / {n(limit)}</b></div>
         <div className="h-2 overflow-hidden rounded-full bg-[#ECEDEF]"><div className={cx('h-2 rounded-full transition-all', used >= limit ? 'bg-bad' : used >= limit * .8 ? 'bg-warn-dot' : 'bg-accent')} style={{ width: `${limit ? Math.max(2, used / limit * 100) : 0}%` }} /></div>
-        <span className="text-[12.5px] text-ink-3">{own ? 'You use your own API key: free and unlimited, nothing is counted.' : `Every question on one application counts once, however many there are. ${ent.id === 'pass' ? 'Lasts until the pass ends.' : 'Resets on the 1st.'}`}</span></div>
+        <span className="text-[12.5px] text-ink-3">Each answer JobFiller AI writes for a page, or each résumé it reads, is one response. Resets on the 1st.</span></div>
       <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px]">
-        {[['Autofill on every site', true, 'Unlimited, on every plan'], ['Profiles', true, Number.isFinite(ent.profiles) ? `Up to ${ent.profiles} (${S.profiles.length} used)` : 'Unlimited'],
-          ['JobFiller AI reads your résumé', ent.aiResume, ent.aiResume ? 'Included' : 'Pro and Sprint Pass. The built-in reader is free.'],
-          ['Continues pages and submits for you', true, 'Every plan, and you can always stop it'],
-          ['Backup, sync and history', true, 'Every plan']].map(([t, on, d]) =>
-          <li key={t} className="flex items-start gap-2"><Icon name={on ? 'check' : 'lock'} size={13} className={cx('mt-1', on ? 'text-good' : 'text-ink-4')} /><span><b className="font-medium">{t}</b> <span className="text-ink-3">· {d}</span></span></li>)}</ul>
-      <div className="grid gap-3 border-t border-[#F1F2F4] pt-3">
-        <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><b className="block text-sm font-medium">Answer with JobFiller AI</b><span className="text-[12.5px] text-ink-3">When you have no API key of your own</span></div>
-          <Switch checked={ai.hosted !== false} label="Answer with JobFiller AI" onChange={hosted} /></div>
-</div>
-      {ent.id === 'pro' ? <Button variant="tint" icon="settings" className="justify-self-start" disabled={!!busy} onClick={() => bill('portal')}>{busy ? 'Opening…' : 'Manage billing'}</Button>
-        : <Offer busy={busy} bill={bill} pass={ent.id === 'pass'} />}
+        {[['Autofill and submission', 'Free and unlimited, on every plan'], ['Profiles', Number.isFinite(ent.profiles) ? `Up to ${ent.profiles} (${S.profiles.length} used)` : 'Unlimited'],
+          ['Continues pages and submits for you', 'Every plan, and you can always stop it'],
+          ['Backup, sync and history', 'Every plan']].map(([t, d]) =>
+          <li key={t} className="flex items-start gap-2"><Icon name="check" size={13} className="mt-1 text-good" /><span><b className="font-medium">{t}</b> <span className="text-ink-3">· {d}</span></span></li>)}</ul>
+      <div className="flex items-center gap-3 border-t border-[#F1F2F4] pt-3"><div className="min-w-0 flex-1"><b className="block text-sm font-medium">Answer with JobFiller AI</b><span className="text-[12.5px] text-ink-3">Writes answers your profile doesn’t cover</span></div>
+        <Switch checked={ai.hosted !== false} label="Answer with JobFiller AI" onChange={hosted} /></div>
+      {a.plan === 'pro' ? <Button variant="tint" icon="settings" className="justify-self-start" disabled={!!busy} onClick={() => bill('portal')}>{busy ? 'Opening…' : 'Manage billing'}</Button>
+        : paid ? null : <Offer busy={busy} bill={bill} />}
     </div></Card>;
 }
 
@@ -91,7 +80,7 @@ function Sync({ S, toast }) {
   return <Card tone="blue" icon="upload" title="Backup & sync" action={<Switch checked={on} label="Sync" onChange={toggle} />}>
     <div className="grid gap-3 text-sm">
       <p className="m-0 text-ink-2">Profiles, résumés, Q&A answers, preferences and application history.</p>
-      <p className="m-0 flex items-center gap-2 text-[12.5px] text-ink-3"><Icon name="lock" size={13} />Job-site passwords and API keys stay on this computer.</p>
+      <p className="m-0 flex items-center gap-2 text-[12.5px] text-ink-3"><Icon name="lock" size={13} />Job-site passwords stay on this computer.</p>
       {on ? <div className={cx('flex items-center gap-2 rounded-xl px-3 py-2 text-[13px]', m.error ? 'bg-bad-wash text-bad' : 'bg-tint text-ink-2')}>
         <Icon name={m.error ? 'help' : 'check'} size={14} /><span className="flex-1">{m.error ? `Last sync failed: ${m.error}` : `Last synced: ${ago(m.lastSync)}`}</span>
         <Button variant="quiet" size="sm" disabled={busy} onClick={now}>{busy ? 'Syncing…' : 'Sync now'}</Button></div> : null}

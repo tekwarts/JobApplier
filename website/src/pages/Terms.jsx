@@ -26,10 +26,10 @@ export function Terms() {
 <p>AI answers can be wrong or incomplete. They are drafts for you to review. JobFiller marks them so you can find them. You decide what you submit.</p>
 
 <h2>Plans and payment</h2>
-<p>JobFiller is free to use. The Pro plan is a monthly or yearly subscription billed through Stripe. It renews automatically until you cancel; you can cancel anytime under Manage billing, and keep Pro until the end of the paid period. The Sprint Pass is a single payment for 30 days of Pro features; it never renews and ends on its own. Plan limits (such as the number of applications answered by JobFiller AI) are shown in the extension. Except where the law requires otherwise, payments are non-refundable. We may change prices with at least 30 days’ notice; changes apply from your next billing period.</p>
+<p>JobFiller is free to use, including autofill and submission. The Premium plan is a monthly subscription billed through Stripe. It renews automatically until you cancel; you can cancel anytime under Manage billing, and keep Premium until the end of the paid period. Plan limits (such as the number of JobFiller AI responses a month and the number of profiles) are shown in the extension. Except where the law requires otherwise, payments are non-refundable. We may change prices with at least 30 days’ notice; changes apply from your next billing period.</p>
 
 <h2>Third-party sites and services</h2>
-<p>JobFiller works on job sites run by other companies, and can use AI providers you choose. We don’t control those sites or services and aren’t responsible for them, their availability, or whether an employer receives or considers your application.</p>
+<p>JobFiller works on job sites run by other companies, and uses third-party AI providers to power JobFiller AI. We don’t control those sites or services and aren’t responsible for them, their availability, or whether an employer receives or considers your application.</p>
 
 <h2>Your content</h2>
 <p>You own your résumé, profiles and answers. You give us permission to store and process them only as needed to provide JobFiller, as described in the <a href="/privacy.html">Privacy Policy</a>.</p>

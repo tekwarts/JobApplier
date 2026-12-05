@@ -66,7 +66,7 @@
     const { authSession: s, account } = await store().get(['authSession', 'account']);
     // The server rolls periods over on the next AI request; show the fresh numbers already.
     const passOver = row?.plan === 'pass' && !(row.pass_ends_at && Date.parse(row.pass_ends_at) > Date.now());
-    const monthOver = row && row.plan !== 'pass' && new Date(row.period_start) < new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const monthOver = row && new Date(row.period_start) < new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     const fresh = !row ? row : passOver ? { ...row, plan: 'free', pass_ends_at: null, ai_used: 0, cv_used: 0 } : monthOver ? { ...row, ai_used: 0, cv_used: 0 } : row;
     const next = { ...(account || {}), ...publicOf(s, fresh || {}) };
     await store().set({ account: next });
@@ -87,8 +87,8 @@
     const access = await token(); if (!access) throw new Error('Sign in to JobFiller first.');
     return api(`/functions/v1/${fn}`, { method: 'POST', token: access, body });
   }
-  async function billing(action, { plan = 'pro', interval = 'month' } = {}) {
-    const { url } = await call('billing', { action, plan, interval });
+  async function billing(action) {
+    const { url } = await call('billing', { action });
     await chrome.tabs.create({ url });
     return { opened: true };
   }
@@ -97,17 +97,14 @@
     await signOut(true);
     return { deleted: true };
   }
-  // What the plan includes right now (extension/plans.js): Free, Pro or a running Sprint Pass; everything when this
-  // build has no accounts.
+  // What the plan includes right now (extension/plans.js): Free or Premium; a build without accounts has no hosted AI.
   async function entitlements() {
     const { account } = await store().get('account');
     return globalThis.ApplyKitPlans.entitlements(account, configured());
   }
-  // Settings that route ApplyKitAI through the hosted model, or null when the user has their own key, is signed out,
-  // or (for résumé reads) is on the free plan.
+  // Settings that route ApplyKitAI through JobFiller AI (the only AI: users never need an API key of their own), or
+  // null when the user is signed out or switched JobFiller AI off.
   async function hostedSettings(ai = {}, task = 'answers') {
-    const provider = task === 'cv' && ai.cvProvider ? ai.cvProvider : ai.provider;
-    if (provider && String(ai.keys?.[provider] || '').trim()) return null;
     if (ai.hosted === false || ai.answerQuestions === false && task === 'answers') return null;
     if (task === 'cv' && !(await entitlements()).aiResume) return null;
     const access = await token(); if (!access) return null;

@@ -15,7 +15,7 @@ export function Privacy() {
   <li>Without an account, everything stays in your browser. We receive nothing.</li>
   <li>An account is optional. If you sign in with Google, we store your name, email and profile photo, plus anything you choose to sync.</li>
   <li>We never sell your data, show ads, or use your data to train AI models.</li>
-  <li>Job-site passwords and AI API keys never leave your browser.</li>
+  <li>Job-site passwords never leave your browser.</li>
   <li>You can delete your account and all its cloud data from inside the extension at any time.</li>
 </ul>
 
@@ -27,7 +27,7 @@ export function Privacy() {
   <li>Preferences, such as where you can work and how to answer demographic questions.</li>
   <li>Your application history: the company, job title, page address, date and status of each application.</li>
   <li>The email and password you save for job sites that require an account (such as Workday). These are sent only to those job sites, to sign you in.</li>
-  <li>AI provider API keys you add, and a log of AI requests (the questions, answers and token counts) so you can see what AI did.</li>
+  <li>A log of AI requests (the questions, answers and token counts) so you can see what AI did.</li>
 </ul>
 
 <h2>Web pages JobFiller reads</h2>
@@ -35,18 +35,17 @@ export function Privacy() {
 
 <h2>Your JobFiller account (optional)</h2>
 <p>If you choose “Continue with Google”, we use Google Sign-In to create your account. We receive your Google account ID, name, email address and profile photo. We do not receive your Google password or access to your Gmail, Drive or other Google data.</p>
-<p><b>Backup and sync.</b> While you are signed in with sync on (the default after sign-in, which you can turn off), JobFiller uploads your profiles, résumé files, saved answers, preferences and application history to your account, so you can use them on other computers. Job-site passwords, API keys and the AI request log are never synced.</p>
+<p><b>Backup and sync.</b> While you are signed in with sync on (the default after sign-in, which you can turn off), JobFiller uploads your profiles, résumé files, saved answers, preferences and application history to your account, so you can use them on other computers. Job-site passwords and the AI request log are never synced.</p>
 
 <h2>AI answers</h2>
 <p>When a form asks something your profile doesn’t answer, JobFiller can draft an answer with an AI model. To do this it sends the questions, a trimmed copy of the job posting, and the profile and résumé text you are applying with. Questions about gender, race, ethnicity, sexual orientation, disability or veteran status, and consent or signature questions, are never sent to AI.</p>
 <p><b>Consent boxes.</b> By default JobFiller ticks standard acknowledgements such as “I certify that this information is true”. Signatures, and consent to interview recording or biometric analysis, are always left for you.</p>
 <ul>
-  <li><b>With your own API key</b>, requests go directly from your browser to the provider you choose (OpenAI, Google, Anthropic, Groq or NVIDIA), under that provider’s terms. We receive nothing.</li>
-  <li><b>With JobFiller AI</b> (signed in, no key of your own), requests pass through our server to OpenAI’s API. Our server does not store the text of requests or answers. We keep only the date, model and token counts, to apply plan limits. OpenAI does not use API data to train its models; see OpenAI’s API data policy.</li>
+  <li><b>JobFiller AI</b> (signed in) is the only AI JobFiller uses. Requests pass through our server to OpenAI’s API. Our server does not store the text of requests or answers. We keep only the date, model and token counts, to apply plan limits. OpenAI does not use API data to train its models; see OpenAI’s API data policy.</li>
 </ul>
 
 <h2>Payments</h2>
-<p>Pro subscriptions and Sprint Pass payments are processed by Stripe. We never see or store your card details. We store your Stripe customer ID, your plan, and its renewal or end date.</p>
+<p>Premium subscriptions are processed by Stripe. We never see or store your card details. We store your Stripe customer ID, your plan, and its renewal or end date.</p>
 
 <h2>Service providers</h2>
 <div className="table"><table>

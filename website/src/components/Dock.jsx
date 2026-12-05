@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 
 // Sam Rivera, the practice candidate, keeps two profiles: one per kind of job (same as the extension's onboarding).
 export const PROFILES = [
-  { id: 'ops', label: 'Operations', city: 'Toronto, ON', resume: 'Sam-Rivera-Operations.pdf', title: 'Operations Manager', best: 'Operations' },
-  { id: 'sc', label: 'Supply Chain', city: 'Toronto, ON', resume: 'Sam-Rivera-Supply-Chain.pdf', title: 'Supply Chain Lead', best: 'Supply Chain' },
+  { id: 'ops', label: 'Operations', city: 'Chicago, IL', resume: 'Sam-Rivera-Operations.pdf', title: 'Operations Manager', best: 'Operations' },
+  { id: 'sc', label: 'Supply Chain', city: 'Chicago, IL', resume: 'Sam-Rivera-Supply-Chain.pdf', title: 'Supply Chain Lead', best: 'Supply Chain' },
 ];
 export const EMAIL = 'sam.rivera@example.com';
 
@@ -30,7 +30,7 @@ export function ProfileChip({ profile, onClick, open, pulse }) {
 export function Picker({ value, onPick }) {
   return <><div className="kd-sheet-h"><b>Fill as which profile?</b></div>
     <div className="kd-picks" role="radiogroup" aria-label="Profiles">{PROFILES.map(p => <button key={p.id} type="button" role="radio" aria-checked={p.id === value} className={p.id === value ? 'on' : ''} onClick={() => onPick(p.id)}>
-      <i className="kd-radio" /><Avatar size={36} /><span className="kd-pick-t"><b>Sam Rivera · {p.label}</b><small>🇨🇦 {p.city} · {EMAIL}</small></span>{p.id === 'sc' ? <em>Best match</em> : null}</button>)}</div>
+      <i className="kd-radio" /><Avatar size={36} /><span className="kd-pick-t"><b>Sam Rivera · {p.label}</b><small>🇺🇸 {p.city} · {EMAIL}</small></span>{p.id === 'sc' ? <em>Best match</em> : null}</button>)}</div>
     <p className="kd-note">Switching updates the fields that come from your profile. Anything you typed stays.</p></>;
 }
 

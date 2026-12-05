@@ -2,7 +2,7 @@
 // them by name, pre-picks where they can work from it, and they're ready. Screens change with a view transition.
 const $ = id => document.getElementById(id);
 const OB = globalThis.ApplyKitOnboarding, CFG = globalThis.ApplyKitConfig || {};
-const COUNTRIES = [['Canada', '🇨🇦'], ['United States', '🇺🇸'], ['United Kingdom', '🇬🇧'], ['Australia', '🇦🇺'], ['Germany', '🇩🇪'], ['India', '🇮🇳'], ['Ireland', '🇮🇪'], ['Netherlands', '🇳🇱'], ['Singapore', '🇸🇬']];
+const COUNTRIES = [['United States', '🇺🇸'], ['Canada', '🇨🇦'], ['United Kingdom', '🇬🇧'], ['Australia', '🇦🇺'], ['Germany', '🇩🇪'], ['India', '🇮🇳'], ['Ireland', '🇮🇪'], ['Netherlands', '🇳🇱'], ['Singapore', '🇸🇬']];
 const ALIASES = { 'United States': /^(united states|usa?|u\.s\.a?\.?)$/i, 'United Kingdom': /^(united kingdom|uk|u\.k\.|great britain|england|scotland|wales)$/i };
 const SCREENS = ['yours', 'found-step', 'where', 'ready'];
 let draft = null, step = '', signedIn = false;
@@ -125,7 +125,7 @@ $('countries-next').onclick = async () => {
 if (OB.accounts) {
   $('privacy').href = `${CFG.siteUrl}/privacy.html`;
   const FREE = globalThis.ApplyKitPlans?.PLANS.free;
-  if (FREE) $('backup-note').firstChild.textContent = `Optional. Sync across computers, plus ${FREE.aiApps} applications a month with JobFiller AI, free. `;
+  if (FREE) $('backup-note').firstChild.textContent = `Optional. Sync across computers, plus ${FREE.aiResponses} JobFiller AI responses a month, free. `;
   ApplyKitClient.request({ type: 'account:state' }).then(s => { signedIn = Boolean(s?.account); $('backup').hidden = signedIn; }).catch(() => { $('backup').hidden = false; });
   $('google').onclick = async () => {
     $('google').disabled = true; $('google-label').textContent = 'Opening Google…'; $('auth-error').hidden = true;

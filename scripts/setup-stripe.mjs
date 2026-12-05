@@ -23,13 +23,10 @@ const stripe = (...a) => {
 const check = o => { if (o.livemode !== live) { console.error(`Stopped: expected livemode=${live}, Stripe returned ${o.livemode}.`); process.exit(1); } return o; };
 
 const PLANS = [
-  { key: 'jobfiller_pro_month', product: 'JobFiller Pro', amount: 1200, interval: 'month', nickname: 'Pro monthly', secret: 'STRIPE_PRICE_PRO_MONTH',
-    description: '150 applications a month with JobFiller AI, unlimited profiles, AI résumé reading.' },
-  { key: 'jobfiller_pro_year', product: 'JobFiller Pro', amount: 9600, interval: 'year', nickname: 'Pro yearly', secret: 'STRIPE_PRICE_PRO_YEAR' },
-  { key: 'jobfiller_pass', product: 'JobFiller Sprint Pass', amount: 2400, nickname: 'Sprint Pass', secret: 'STRIPE_PRICE_PASS',
-    description: 'Everything in Pro for 30 days, 200 AI applications. One payment, never renews.' },
+  { key: 'jobfiller_premium_month', product: 'JobFiller Premium', amount: 599, interval: 'month', nickname: 'Premium monthly', secret: 'STRIPE_PRICE_PREMIUM_MONTH',
+    description: '2,000 JobFiller AI responses a month and unlimited profiles. Autofill and submission stay free.' },
 ];
-const EVENTS = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'checkout.session.completed', 'checkout.session.async_payment_succeeded'];
+const EVENTS = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
 const hook = `https://${project}.supabase.co/functions/v1/stripe-webhook`;
 console.log(`Stripe ${live ? 'LIVE' : 'test/sandbox'} → Supabase ${project}`);
 
@@ -64,17 +61,19 @@ if (!endpoint) {
   console.log(`  ✓ webhook ${endpoint.id}${missing.length ? ` (added ${missing.join(', ')})` : ''} — its signing secret is already set`);
 }
 
-// Customer portal (cancel at period end, card, invoices, monthly ↔ yearly)
+// Customer portal (cancel at period end, card, invoices)
 const portals = stripe('billing_portal', 'configurations', 'list', '--limit', '20').data || [];
-if (!portals.some(c => c.is_default && c.features?.subscription_cancel?.enabled)) {
-  const pro = products['JobFiller Pro'];
+const portal = portals.find(c => c.is_default && c.features?.subscription_cancel?.enabled);
+if (!portal) {
   const c = check(stripe('billing_portal', 'configurations', 'create',
     '-d', 'business_profile[headline]=JobFiller: manage your plan', '-d', 'business_profile[privacy_policy_url]=https://jobfiller.app/privacy', '-d', 'business_profile[terms_of_service_url]=https://jobfiller.app/terms',
     '-d', 'features[subscription_cancel][enabled]=true', '-d', 'features[subscription_cancel][mode]=at_period_end', '-d', 'features[payment_method_update][enabled]=true', '-d', 'features[invoice_history][enabled]=true',
-    '-d', 'features[subscription_update][enabled]=true', '-d', 'features[subscription_update][default_allowed_updates][]=price', '-d', 'features[subscription_update][proration_behavior]=create_prorations',
-    '-d', `features[subscription_update][products][0][product]=${pro}`, '-d', `features[subscription_update][products][0][prices][]=${secrets.STRIPE_PRICE_PRO_MONTH}`, '-d', `features[subscription_update][products][0][prices][]=${secrets.STRIPE_PRICE_PRO_YEAR}`,
     '-d', 'default_return_url=https://jobfiller.app/account'));
   console.log(`  + portal ${c.id}`);
+} else if (portal.features?.subscription_update?.enabled) {
+  // The old Pro monthly ↔ yearly switch has no Premium counterpart.
+  stripe('billing_portal', 'configurations', 'update', portal.id, '-d', 'features[subscription_update][enabled]=false');
+  console.log(`  ✓ customer portal (plan switching turned off)`);
 } else console.log('  ✓ customer portal');
 
 // Supabase secrets (values never printed)

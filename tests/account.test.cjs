@@ -34,15 +34,14 @@ test('authorize URL asks Supabase for Google with the extension redirect and S25
   assert.equal(url.searchParams.get('code_challenge_method'), 's256');
 });
 
-test('hosted AI is used only when signed in and without an own key', async () => {
+test('JobFiller AI is the only AI: used whenever signed in, never an own key', async () => {
   delete store.data.authSession;
   assert.equal(await Account.hostedSettings({}), null, 'signed out');
   store.data.authSession = { access: 'tok', refresh: 'r', expires: Date.now() + 3600e3, user: { id: 'u1' } };
   assert.deepEqual((await Account.hostedSettings({})).keys, { applykit: 'tok' });
-  assert.equal(await Account.hostedSettings({ provider: 'openai', keys: { openai: 'sk-1' } }), null, 'own key wins');
+  assert.equal((await Account.hostedSettings({ provider: 'openai', keys: { openai: 'sk-1' } })).provider, 'applykit', 'an old saved key is ignored');
   assert.equal(await Account.hostedSettings({ hosted: false }), null, 'switched off');
   assert.equal(await Account.hostedSettings({ answerQuestions: false }), null, 'AI answers off');
-  assert.ok(await Account.hostedSettings({ provider: 'openai', keys: { openai: '' } }), 'empty key does not count');
 });
 
 test('JobFiller AI provider posts the prompt to the server and maps the plan limit', async () => {
@@ -58,14 +57,10 @@ test('JobFiller AI provider posts the prompt to the server and maps the plan lim
   const body = JSON.parse(calls[0].init.body);
   assert.equal(body.task, 'answers'); assert.equal(body.name, 'application_answers'); assert.ok(body.schema && body.system && body.user.includes('driver licence'));
 
-  assert.equal(body.app, undefined, 'no application key unless the background gives one');
-  await AI.answer({ ...settings, app: 'a'.repeat(32) }, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] });
-  assert.equal(JSON.parse(calls[1].init.body).app, 'a'.repeat(32), 'answers are counted under the application key');
+  assert.equal(body.app, undefined, 'no page address or key of it is sent');
 
-  globalThis.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: 'plan' }) });
-  await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /part of Pro and the Sprint Pass/);
   globalThis.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: 'limit' }) });
-  await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /used the JobFiller AI applications on your plan.*Upgrade/);
+  await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /used this month's JobFiller AI responses.*Premium/);
 });
 
 test('first sync unites lists by id (this device wins) and keeps local settings', () => {

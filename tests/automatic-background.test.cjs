@@ -15,7 +15,7 @@ test('persistent automatic content scripts register only for explicitly granted 
 });
 test('automatic broker returns only selected profile and its selected original file',async()=>{
  const h=harness(),r=await h.request({type:'application:auto-profile',profileId:'python',resumeId:'python-pdf'});
- assert.equal(r.ok,true);assert.equal(r.result.profile.id,'java');assert.equal(r.result.resume.id,'alternate-pdf');assert.equal(r.result.resume.data,'YWJj');assert.equal(r.result.profile.city,'Toronto');
+ assert.equal(r.ok,true);assert.equal(r.result.profile.id,'java');assert.equal(r.result.resume.id,'alternate-pdf');assert.equal(r.result.resume.data,'YWJj');assert.equal(r.result.profile.city,'');assert.equal(r.result.profile.country,'United States');
 });
 test('automatic broker: global off asks first, a paused site is paused, and trust is earned per platform',async()=>{
  const h=harness({enabled:false});const off=(await h.request({type:'application:auto-profile',key:'Ashby'})).result;assert.equal(off.enabled,true);assert.equal(off.auto,false,'automatic filling off means the Capsule asks first');
@@ -69,14 +69,6 @@ test('a tab filled from the popup reports its application even without automatic
   assert.equal(h.state.applications[0].profileName,'Java');assert.equal(h.state.applications[0].resumeName,'java-pdf.pdf');
   await h.request({type:'application:track',job:{...job,key:'other'}},{...h.sender,url:'https://evil.example/apply'});assert.ok(!h.state.applications.some(a=>a.key==='other'),'another origin in the tab is refused');
   h.session['applykit:track:7'].expiresAt=Date.now()-1;await h.request({type:'application:track',job:{...job,key:'later'}});assert.ok(!h.state.applications.some(a=>a.key==='later'),'expired records are refused');
- }
-});
-test('seed v10 moves the unchanged old default address and keeps an edited one',async()=>{
- const seed=require('../extension/default-profile.js');assert.equal(seed.profile.address,'33 Charles St E');assert.equal(seed.profile.postalCode,'M4Y 0A2');
- for(const [address,postalCode,expected] of [['75 St Nicholas Street','M4Y 0A5','33 Charles St E'],['1 Custom Rd','M5V 1A1','1 Custom Rd']]){
-  const h=harness();h.state.defaultProfileSeeded=9;h.state.profiles=[{...seed.profile,address,postalCode}];h.state.selectedProfile=seed.profile.id;
-  await h.request({type:'application:sync-auto'},{id:'fixture',url:'chrome-extension://fixture/you.html'});
-  const r=await h.request({type:'application:auto-profile'});assert.equal(r.result.profile.address,expected);
  }
 });
 // 3.1: the résumé version is chosen per job, per tab, and never changes the global default.

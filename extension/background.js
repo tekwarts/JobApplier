@@ -97,12 +97,12 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       case 'account:sync': return ApplyKitSync.now();
       case 'account:forget-resume': return ApplyKitSync.forget(String(message.id || ''));
       case 'account:wipe-sync': return ApplyKitSync.wipe();
-      case 'account:billing': return ApplyKitAccount.billing(message.action === 'portal' ? 'portal' : 'checkout', { plan: message.plan === 'pass' ? 'pass' : 'pro', interval: message.interval === 'year' ? 'year' : 'month' });
+      case 'account:billing': return ApplyKitAccount.billing(message.action === 'portal' ? 'portal' : 'checkout');
       case 'account:delete': return ApplyKitAccount.remove();
-      // A CV read by JobFiller AI for signed-in users without their own key.
+      // A CV read by JobFiller AI for signed-in users (one AI response from the plan).
       case 'account:ai-extract': {
         const { aiSettings: ai = {} } = await chrome.storage.local.get('aiSettings'), settings = await ApplyKitAccount.hostedSettings(ai, 'cv');
-        if (!settings) throw new Error((await ApplyKitAccount.entitlements()).aiResume ? 'Sign in to JobFiller to use JobFiller AI.' : 'Reading résumés with JobFiller AI is part of Pro and the Sprint Pass.');
+        if (!settings) throw new Error('Sign in to JobFiller to use JobFiller AI.');
         const result = await ApplyKitAI.extract(settings, String(message.text || '').slice(0, 60000), { file: String(message.file || '').slice(0, 200) });
         ApplyKitAccount.refreshAccount().catch(() => {});
         return result;
@@ -352,19 +352,16 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       if(chrome.storage.session)await chrome.storage.session.set({[pickKey(sender.tab.id)]:{profileId:message.profileId,jobKey:job?.key||'',at:Date.now()}});
       if(job?.title&&message.learn!==false){const picks=[{title:job.title,profileId:message.profileId,at:new Date().toISOString()},...(saved.profilePicks||[]).filter(p=>p.title!==job.title)].slice(0,200);await chrome.storage.local.set({profilePicks:picks});}
       return {selected:message.profileId};}
-    // Questions the profile could not answer go, with the profile in use, straight to the user's own LLM provider.
+    // Questions the profile could not answer go, with the profile in use, to JobFiller AI (counted against the plan).
     if(message.type==='application:ai-answers'){
       const {aiSettings:ai={}}=await chrome.storage.local.get('aiSettings');
       if(ai.answerQuestions===false)return {answers:[],off:true};
-      // Your own key wins; without one, a signed-in account answers with JobFiller AI (counted against the plan).
-      const settings=ai.provider&&String(ai.keys?.[ai.provider]||'').trim()?ai:await ApplyKitAccount.hostedSettings(ai,'answers');
+      const settings=await ApplyKitAccount.hostedSettings(ai,'answers');
       if(!settings)return {answers:[],off:true};
-      // JobFiller AI counts by application: this page's address, hashed (all of a Workday flow's steps share one key).
-      if(settings.provider==='applykit')settings.app=await ApplyKitPlans.appKey(sender.tab?.url||sender.url||'');
       const job={jobTitle:String(message.job?.jobTitle||'').slice(0,200),company:String(message.job?.company||'').slice(0,200),description:String(message.job?.description||'').slice(0,4000)};
       const questions=Array.isArray(message.questions)?message.questions.slice(0,40):[];
       const result=await ApplyKitAI.answer(settings,{profile:current.profile,resumeText:await resumeTextOf(current.resume),job,questions});
-      // Logged for the LLM API page: what was asked, what came back, and the tokens billed.
+      // Logged locally: what was asked, what came back, and the tokens used.
       const by=new Map(result.answers.map(a=>[a.id,a.answer]));let url='';try{const u=new URL(sender.tab?.url||sender.url);url=u.origin+u.pathname;}catch{}
       await ApplyKitAI.record({kind:'answers',provider:result.provider,model:result.model,usage:result.usage,company:job.company,jobTitle:job.jobTitle,url,
         items:questions.map(q=>({question:String(q.question||'').slice(0,300),kind:q.kind||'text',answer:String(by.get(String(q.id))||'').slice(0,1500)}))}).catch(()=>{});

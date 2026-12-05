@@ -7,45 +7,26 @@ async function boot(initial){
   vm.runInContext(fs.readFileSync('extension/background.js','utf8'),context);
   await new Promise(resolve=>setTimeout(resolve,20));return state;
 }
-test('first run seeds the default and mock profiles and selects the default',async()=>{
+test('first run seeds the mock US profile and selects it',async()=>{
   const state=await boot({});
-  assert.deepEqual(Array.from(state.profiles,p=>p.id),['default-eddie-li','mock-alex-morgan']);
-  assert.equal(state.selectedProfile,'default-eddie-li');assert.equal(state.defaultProfileSeeded,seed.seedVersion);
-});
-test('upgrading from seed v1 adds the mock profile without overwriting edits or the selection',async()=>{
-  const edited={...seed.profile,phone:'edited'};
-  const state=await boot({profiles:[edited,{id:'own',name:'Own'}],selectedProfile:'own',defaultProfileSeeded:1});
-  assert.equal(state.profiles.find(p=>p.id==='default-eddie-li').phone,'edited');
-  assert.ok(state.profiles.some(p=>p.id==='mock-alex-morgan'));assert.equal(state.selectedProfile,'own');
-});
-test('a default profile deleted after an earlier seed is not recreated',async()=>{
-  const state=await boot({profiles:[],defaultProfileSeeded:1});
   assert.deepEqual(Array.from(state.profiles,p=>p.id),['mock-alex-morgan']);
+  assert.equal(state.selectedProfile,'mock-alex-morgan');assert.equal(state.defaultProfileSeeded,seed.seedVersion);
+  const p=state.profiles[0];assert.equal(p.country,'United States');assert.match(p.summary,/MOCK/);
 });
-test('seeded profiles pass the options-page history validation',()=>{
+test('an existing install keeps its profiles and selection; nothing is added or overwritten',async()=>{
+  const own={id:'own',name:'Own',phone:'mine'};
+  const state=await boot({profiles:[own,{...seed.profile,phone:'edited'}],selectedProfile:'own',defaultProfileSeeded:11});
+  assert.deepEqual(Array.from(state.profiles,p=>p.id),['own','mock-alex-morgan']);
+  assert.equal(state.profiles[1].phone,'edited');assert.equal(state.selectedProfile,'own');
+});
+test('a bundled profile deleted after an earlier seed is not recreated',async()=>{
+  const state=await boot({profiles:[{id:'own',name:'Own'}],selectedProfile:'own',defaultProfileSeeded:11});
+  assert.deepEqual(Array.from(state.profiles,p=>p.id),['own']);
+});
+test('seeded profiles pass the history validation',()=>{
   const model=require('../extension/profile-model.js');
   for(const profile of seed.profiles){model.validateHistory('work',profile.workHistory);model.validateHistory('education',profile.education);}
 });
-test('seed v3 adds language levels only to seeded profiles that have none',async()=>{
-  const {languages,...withoutLanguages}=seed.profile;
-  const state=await boot({profiles:[withoutLanguages,{...seed.profiles[1],languages:[{language:'Edited',overall:'Fluent'}]}],selectedProfile:'default-eddie-li',defaultProfileSeeded:2});
-  assert.equal(state.profiles.find(p=>p.id==='default-eddie-li').languages[0].fluent,true);
-  assert.equal(state.profiles.find(p=>p.id==='mock-alex-morgan').languages[0].language,'Edited');
-});
-test('seed v4 adds common-question answers without overwriting existing preferences',async()=>{
-  const state=await boot({profiles:[{...seed.profile,applicationPreferences:{employment:{travelPercentage:10}}}],selectedProfile:'default-eddie-li',defaultProfileSeeded:3});
-  const prefs=state.profiles[0].applicationPreferences;
-  assert.equal(prefs.employment.travelPercentage,10);assert.equal(prefs.employment.businessTravel,true);
-  assert.equal(prefs.countries.Canada.requiresSponsorship,false);
-});
-test('seed v6 fills conflict-of-interest fields only where unset',async()=>{
-  const {knowsEmployee,...rest}=seed.profile;
-  const state=await boot({profiles:[{...rest,relativesAtEmployer:'Yes'}],selectedProfile:'default-eddie-li',defaultProfileSeeded:5});
-  assert.equal(state.profiles[0].relativesAtEmployer,'Yes');assert.equal(state.profiles[0].knowsEmployee,'No');
-});
-test('seed v9 switches unchanged veteran non-disclosure to No and keeps user edits',async()=>{
-  const prefs={demographics:{VETERAN_STATUS:'non-disclosure',PROTECTED_VETERAN_STATUS:'Yes',MILITARY_SERVICE:'non-disclosure',DISABILITY_STATUS:'non-disclosure'}};
-  const state=await boot({profiles:[{...seed.profile,applicationPreferences:prefs}],selectedProfile:'default-eddie-li',defaultProfileSeeded:8});
-  const d=state.profiles[0].applicationPreferences.demographics;
-  assert.equal(d.VETERAN_STATUS,'No');assert.equal(d.MILITARY_SERVICE,'No');assert.equal(d.PROTECTED_VETERAN_STATUS,'Yes');assert.equal(d.DISABILITY_STATUS,'non-disclosure');
+test('the bundled profile is made up and US-based',()=>{
+  for(const p of seed.profiles){assert.match(p.email,/@example\.com$/);assert.equal(p.country,'United States');assert.match(p.phone,/555-01\d\d/);}
 });

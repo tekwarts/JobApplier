@@ -9,33 +9,31 @@ import { Reveal } from '../components/Reveal.jsx';
 import { SiteCarousel } from '../components/SiteCarousel.jsx';
 import { HistoryVisual, ReadsVisual, SwitchVisual, TrySubmit, WritesVisual } from '../components/Visuals.jsx';
 
+const n = v => v.toLocaleString('en-US');
 const FAQ = [
-  ['What counts as one application?', 'Every question JobFiller AI answers on one job application counts once, however many there are, across all of Workday’s steps. An application is never cut off halfway.'],
-  ['What happens when the Sprint Pass ends?', 'You’re back on Free. Nothing renews and nothing is charged again. Your profiles, history and answers all stay.'],
-  ['Does JobFiller submit applications for me?', 'Yes, if you let it. On the last page the dock shows everything the employer will receive and counts down. Click anywhere, or Stop, and the Submit button is yours. You can turn it off.'],
-  ['Do I need an account?', `No. Everything works in your browser without one. A free Google sign-in adds backup, sync and ${PLANS.free.aiApps} applications a month answered by JobFiller AI.`],
-  ['Can I keep more than one profile?', 'Yes. Keep one per kind of job, each with its own résumé. JobFiller picks the best match for each job, and you can switch from the dock in one tap.'],
+  ['What is an AI response?', 'Each time JobFiller AI writes answers for a page your profile doesn’t cover, or reads a résumé, that’s one response. Free includes ' + PLANS.free.aiResponses + ' a month; Premium includes ' + n(PLANS.premium.aiResponses) + '. Counts reset on the 1st.'],
+  ['Do I need my own AI API key?', 'No. JobFiller uses its own AI for you. There’s nothing to set up and no key to paste.'],
+  ['Does JobFiller submit applications for me?', 'Yes, if you let it, on every plan for free. On the last page the dock shows everything the employer will receive and counts down. Click anywhere, or Stop, and the Submit button is yours. You can turn it off.'],
+  ['Do I need an account?', `Not for autofill: it works in your browser without one. A free Google sign-in adds backup, sync and ${PLANS.free.aiResponses} JobFiller AI responses a month.`],
+  ['Can I keep more than one profile?', `Yes. Free keeps ${PLANS.free.profiles}; Premium has no limit. Keep one per kind of job, each with its own résumé. JobFiller picks the best match for each job, and you can switch from the dock in one tap.`],
   ['What does the AI see?', 'Only the questions your profile can’t answer, a trimmed copy of the job post, and your profile and résumé text. Demographic, signature and consent questions are never sent. JobFiller’s server keeps token counts, never the text.'],
   ['Does it tick consent boxes?', 'It ticks standard acknowledgements like “I certify this information is true”. Signatures, and consent to interview recording or biometric analysis, always wait for you.'],
 ];
 
-// Three plans in one row. Pro defaults to yearly; the toggle shows monthly.
+// Two plans side by side. Autofill and submission are free on both.
 function Plans() {
-  const [year, setYear] = useState(true);
   const plans = [
-    { name: 'Free', price: '$0', per: 'forever', note: 'Everything you need to apply.', items: ['Autofill on every site, unlimited', 'Continues every page and submits for you', `${PLANS.free.aiApps} applications a month with JobFiller AI`, 'Unlimited AI with your own API key', `${PLANS.free.profiles} profiles`, 'Backup, sync and application history'] },
-    { name: 'Pro', price: year ? `$${PLANS.pro.year / 12}` : `$${PLANS.pro.month}`, per: year ? `/month, billed $${PLANS.pro.year} a year` : '/month', note: 'For a steady search.', best: true,
-      items: ['Everything in Free', `${PLANS.pro.aiApps} applications a month with JobFiller AI`, 'Unlimited profiles', 'JobFiller AI reads your résumé'] },
-    { name: 'Sprint Pass', price: `$${PLANS.pass.price}`, per: `once, for ${PLANS.pass.days} days`, note: 'For an all-out month. Never renews.', items: ['Everything in Pro', `${PLANS.pass.aiApps} applications with JobFiller AI`, 'No subscription to cancel', 'Back to Free when it ends, everything kept'] },
+    { name: 'Free', price: '$0', per: 'forever', note: 'Everything you need to apply.', items: ['Autofill on every site, unlimited', 'Continues every page and submits for you', `${PLANS.free.aiResponses} AI responses a month`, `${PLANS.free.profiles} profiles`, 'Backup, sync and application history'] },
+    { name: 'Premium', price: `$${PLANS.premium.month}`, per: '/month', note: 'For a serious search.', best: true,
+      items: ['Everything in Free', `${n(PLANS.premium.aiResponses)} AI responses a month`, 'Unlimited profiles', 'Cancel anytime'] },
   ];
-  return <Reveal className="plans3" delay={120}>
-    <div className="period" role="group" aria-label="Billing period">{[['Yearly', true], ['Monthly', false]].map(([l, v]) => <button key={l} type="button" aria-pressed={year === v} onClick={() => setYear(v)}>{l}{v ? <em>save 33%</em> : null}</button>)}</div>
+  return <Reveal className="plans3 two" delay={120}>
     <div className="cards">{plans.map(p => <div key={p.name} className={`p3${p.best ? ' best' : ''}`}>
       {p.best ? <span className="tag3">Most popular</span> : null}
       <h3>{p.name}</h3><p className="p3-price">{p.price}<small> {p.per}</small></p><p className="p3-note">{p.note}</p>
       <ul>{p.items.map(x => <li key={x}>{x}</li>)}</ul>
       <StoreButton variant={p.best ? 'primary' : 'ghost'}>{p.name === 'Free' ? 'Add to Chrome' : 'Start free, upgrade in the app'}</StoreButton></div>)}</div>
-    <p className="p3-foot">Upgrade from the Account page inside JobFiller. Every plan: hands-free filling you can stop anytime, your résumé read on your computer, and your data never sold.</p>
+    <p className="p3-foot">Upgrade from the Account page inside JobFiller. Every plan: autofill and submission free, hands-free filling you can stop anytime, your résumé read on your computer, and your data never sold.</p>
   </Reveal>;
 }
 
@@ -88,11 +86,11 @@ export function Home() {
 
     <section id="privacy" className="privacy2"><div className="wrap center">
       <Reveal><h2>Your résumé is read<br />on your computer.</h2>
-        <p className="lede">No account needed. No ads, no tracking, never sold. Job-site passwords and API keys never leave your browser. Questions about gender, race, disability or veterans: “Prefer not to say”.</p></Reveal>
+        <p className="lede">No account needed to autofill. No ads, no tracking, never sold. Job-site passwords never leave your browser. Questions about gender, race, disability or veterans: “Prefer not to say”.</p></Reveal>
     </div></section>
 
     <section id="pricing" className="pricing2"><div className="wrap center">
-      <Reveal><h2>Free. Really.</h2><p className="lede">Autofill on every site is free and unlimited, and so is AI with your own OpenAI, Gemini or Claude key. Pay only if you want JobFiller’s AI to do more.</p></Reveal>
+      <Reveal><h2>Free. Really.</h2><p className="lede">Autofill and submission are free and unlimited on every site, for everyone. AI is built in, with no key to set up. Pay only if you want JobFiller’s AI to do more.</p></Reveal>
       <Plans />
     </div></section>
 

@@ -7,34 +7,34 @@ import { useEffect, useRef, useState } from 'react';
 import { COUNT, Check, Dock, Logo, PROFILES, ProfileChip, Ring, finalDock, useTicks } from './Dock.jsx';
 
 const OPS = PROFILES[0], CHAIN = PROFILES[1];
-const WHY_HP = 'Your push to cut food waste across 40 distribution centres is the work I do best. At Harbor Fresh I cut order cycle time 32% with new pick paths and a WMS rollout.';
+const WHY_HP = 'Your push to cut food waste across 40 distribution centers is the work I do best. At Harbor Fresh I cut order cycle time 32% with new pick paths and a WMS rollout.';
 const WHY_CF = 'Eight years running fulfillment for 300+ stores. I led our move to a new WMS and Lean pick paths, cutting cycle time 32% with flat headcount.';
 const SITES = [
-  { key: 'workday', name: 'Workday', url: 'northwind.wd3.myworkdayjobs.com/en-US/careers/job/Toronto-ON/Operations-Manager--Fulfillment_R-10482/apply/applyManually', company: 'Northwind Labs', job: 'Operations Manager, Fulfillment', profile: OPS,
+  { key: 'workday', name: 'Workday', url: 'northwind.wd3.myworkdayjobs.com/en-US/careers/job/Chicago-IL/Operations-Manager--Fulfillment_R-10482/apply/applyManually', company: 'Northwind Labs', job: 'Operations Manager, Fulfillment', profile: OPS,
     pages: [
       { name: 'My Information', fields: [
         { id: 'hear', label: 'How Did You Hear About Us?', value: 'LinkedIn', kind: 'prompt', req: true },
         { id: 'prev', label: 'Have you previously worked for Northwind Labs?', value: 'No', kind: 'radio', options: ['Yes', 'No'], req: true },
-        { id: 'country', label: 'Country', value: 'Canada', kind: 'dropdown', req: true },
+        { id: 'country', label: 'Country', value: 'United States of America', kind: 'dropdown', req: true },
         { id: 'given', label: 'Given Name(s)', value: 'Sam', req: true, group: 'Legal Name' },
         { id: 'family', label: 'Family Name', value: 'Rivera', req: true },
-        { id: 'city', label: 'City', value: 'Toronto', group: 'Address' },
+        { id: 'city', label: 'City', value: 'Chicago', group: 'Address' },
         { id: 'email', label: 'Email Address', value: 'sam.rivera@example.com', group: 'Email' },
         { id: 'device', label: 'Phone Device Type', value: 'Mobile', kind: 'dropdown', req: true, group: 'Phone' },
-        { id: 'phone', label: 'Phone Number', value: '416 555 0187', req: true } ] },
+        { id: 'phone', label: 'Phone Number', value: '312 555 0187', req: true } ] },
       { name: 'My Experience', fields: [
         { id: 'title', label: 'Job Title', value: 'Operations Manager', req: true, group: 'Work Experience 1' },
         { id: 'company', label: 'Company', value: 'Harbor Fresh Distribution', req: true },
-        { id: 'loc', label: 'Location', value: 'Toronto, ON' },
+        { id: 'loc', label: 'Location', value: 'Chicago, IL' },
         { id: 'current', label: 'I currently work here', value: true, kind: 'check' },
         { id: 'from', label: 'From', value: '06/2021', req: true, kind: 'date' },
-        { id: 'desc', label: 'Role Description', value: 'Run fulfillment for 300+ stores across Ontario. Led the WMS rollout and pick-path redesign that cut order cycle time 32%.', kind: 'area' },
-        { id: 'school', label: 'School or University', value: 'York University', req: true, group: 'Education 1' },
+        { id: 'desc', label: 'Role Description', value: 'Run fulfillment for 300+ stores across the Midwest. Led the WMS rollout and pick-path redesign that cut order cycle time 32%.', kind: 'area' },
+        { id: 'school', label: 'School or University', value: 'DePaul University', req: true, group: 'Education 1' },
         { id: 'degree', label: 'Degree', value: 'Bachelor of Commerce', kind: 'dropdown', req: true },
         { id: 'cv', label: 'Upload a file (5MB max)', value: OPS.resume, kind: 'file', group: 'Resume/CV' } ] },
       { name: 'Application Questions', fields: [
-        { id: 'auth', label: 'Are you legally authorized to work in Canada?', value: 'Yes', kind: 'dropdown', req: true },
-        { id: 'spons', label: 'Will you now or in the future require sponsorship to work in Canada?', value: 'No', kind: 'dropdown', req: true },
+        { id: 'auth', label: 'Are you legally authorized to work in the United States?', value: 'Yes', kind: 'dropdown', req: true },
+        { id: 'spons', label: 'Will you now or in the future require sponsorship to work in the United States?', value: 'No', kind: 'dropdown', req: true },
         { id: 'years', label: 'How many years of operations management experience do you have?', value: '8+ years', kind: 'dropdown', req: true },
         { id: 'why', label: 'Why are you interested in this role at Northwind Labs?', value: 'Northwind is scaling same-day fulfillment, the work I do best. At Harbor Fresh I cut order cycle time 32% with new pick paths and a WMS rollout.', kind: 'area', ai: true, req: true } ] },
       { name: 'Voluntary Disclosures', fields: [
@@ -43,22 +43,22 @@ const SITES = [
         { id: 'terms', label: 'I have read and consent to the Terms and Conditions', value: true, kind: 'check', req: true, group: 'Terms and Conditions' } ] },
       { name: 'Review', review: true },
     ] },
-  { key: 'greenhouse', name: 'Greenhouse', url: 'job-boards.greenhouse.io/harborandpine/jobs/4821077', company: 'Harbor & Pine', job: 'Supply Chain Manager', loc: 'Toronto, Ontario', profile: CHAIN,
+  { key: 'greenhouse', name: 'Greenhouse', url: 'job-boards.greenhouse.io/harborandpine/jobs/4821077', company: 'Harbor & Pine', job: 'Supply Chain Manager', loc: 'Chicago, Illinois', profile: CHAIN,
     fields: [
       { id: 'first', label: 'First Name', value: 'Sam', req: true }, { id: 'last', label: 'Last Name', value: 'Rivera', req: true },
       { id: 'email', label: 'Email', value: 'sam.rivera@example.com', req: true },
-      { id: 'phone', label: 'Phone', value: '416 555 0187', kind: 'phone', req: true },
-      { id: 'loc', label: 'Location (City)', value: 'Toronto, Ontario, Canada', req: true },
+      { id: 'phone', label: 'Phone', value: '312 555 0187', kind: 'phone', req: true },
+      { id: 'loc', label: 'Location (City)', value: 'Chicago, Illinois, United States', req: true },
       { id: 'cv', label: 'Resume/CV', value: CHAIN.resume, kind: 'file', req: true },
       { id: 'li', label: 'LinkedIn Profile', value: 'https://www.linkedin.com/in/sam-rivera-ops' },
-      { id: 'auth', label: 'Are you legally authorized to work in Canada?', value: 'Yes', kind: 'select', req: true },
+      { id: 'auth', label: 'Are you legally authorized to work in the United States?', value: 'Yes', kind: 'select', req: true },
       { id: 'why', label: 'Why do you want to join Harbor & Pine?', value: WHY_HP, kind: 'textarea', ai: true, req: true },
     ] },
-  { key: 'lever', name: 'Lever', url: 'jobs.lever.co/cobaltfreight/7c1e2f90-55d1-4b8e-a0c4-2f1d6e9b3a71/apply', company: 'Cobalt Freight', job: 'Operations Lead', loc: 'Toronto, Ontario', team: 'Operations / Full-Time / On-Site', profile: OPS,
+  { key: 'lever', name: 'Lever', url: 'jobs.lever.co/cobaltfreight/7c1e2f90-55d1-4b8e-a0c4-2f1d6e9b3a71/apply', company: 'Cobalt Freight', job: 'Operations Lead', loc: 'Chicago, Illinois', team: 'Operations / Full-Time / On-Site', profile: OPS,
     fields: [
       { id: 'cv', label: 'Resume/CV', value: OPS.resume, kind: 'file', req: true },
       { id: 'name', label: 'Full name', value: 'Sam Rivera', req: true }, { id: 'email', label: 'Email', value: 'sam.rivera@example.com', req: true },
-      { id: 'phone', label: 'Phone', value: '+1 416 555 0187' }, { id: 'loc', label: 'Current location', value: 'Toronto, Ontario, Canada', req: true },
+      { id: 'phone', label: 'Phone', value: '+1 312 555 0187' }, { id: 'loc', label: 'Current location', value: 'Chicago, Illinois, United States', req: true },
       { id: 'co', label: 'Current company', value: 'Harbor Fresh Distribution' },
       { id: 'li', label: 'LinkedIn URL', value: 'https://www.linkedin.com/in/sam-rivera-ops', section: 'Links' },
       { id: 'add', label: 'Additional information', value: WHY_CF, kind: 'textarea', ai: true, section: 'Additional information' },
@@ -164,7 +164,7 @@ function Greenhouse({ site, on }) {
         {v ? <p className="gh-attached"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l4 4v16H6z" /></svg>{f.value}<b>×</b></p>
           : <div className="gh-btns">{['Attach', 'Dropbox', 'Google Drive', 'Enter manually'].map(b => <span key={b}>{b}</span>)}</div>}
         <small>Accepted file types: pdf, doc, docx, txt, rtf</small></div>;
-      if (f.kind === 'phone') return <div key={f.id} data-f={f.id} className="gh-row"><div className="gh-box narrow"><label>Country<span className="req">*</span></label><div className="gh-val">{v ? '🇨🇦 +1' : ''}<span className="gh-tri">▼</span></div></div>
+      if (f.kind === 'phone') return <div key={f.id} data-f={f.id} className="gh-row"><div className="gh-box narrow"><label>Country<span className="req">*</span></label><div className="gh-val">{v ? '🇺🇸 +1' : ''}<span className="gh-tri">▼</span></div></div>
         <div className="gh-box"><label>{f.label}<span className="req">*</span></label><div className="gh-val">{v ? f.value : ''}</div></div></div>;
       return <div key={f.id} data-f={f.id} className={`gh-box${f.kind === 'textarea' ? ' area' : ''}`}><label>{f.label}{f.req ? <span className="req">*</span> : null}</label>
         <div className="gh-val"><span>{v ? f.value : f.kind === 'select' ? <span className="ph">Select...</span> : ''}</span>{f.kind === 'select' ? <span className="gh-tri">{v ? '×  ' : ''}▼</span> : null}</div></div>;
