@@ -24,10 +24,26 @@ run('npm run build');
 run('npm test --silent');
 run('node tests/check.cjs');
 
+// Only the newest upload stays in dist/, so an old zip can't be uploaded by mistake.
+mkdirSync(join(root, 'dist'), { recursive: true });
+for (const name of readdirSync(join(root, 'dist'))) rmSync(join(root, 'dist', name), { recursive: true, force: true });
 const stage = join(root, 'dist', `jobfiller-${env}`);
-rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
-cpSync(join(root, 'extension'), stage, { recursive: true, filter: src => !/(^|\/)\.DS_Store$|\.map$/.test(src) });
+// Not shipped: the pre-React options page (replaced by app/window.html; nothing links to it, its tests still run from
+// extension/), the source SVG of the icons, and editor/OS leftovers.
+const LEGACY = new Set(['options.html', 'options.js', 'profile-page.js', 'styles.css', 'nav.js', 'tabs.js', 'history-editor.js',
+  'answers-editor.js', 'languages-editor.js', 'metadata-editor.js', 'icons/icon.svg']);
+cpSync(join(root, 'extension'), stage, { recursive: true, filter: src => {
+  const rel = relative(join(root, 'extension'), src);
+  return !LEGACY.has(rel) && !/(^|\/)\.DS_Store$|\.map$/.test(src);
+} });
+
+// Store builds only accept messages from the live website (localhost is for developing the website).
+if (env !== 'dev') {
+  const path = join(stage, 'manifest.json'), m = JSON.parse(readFileSync(path, 'utf8'));
+  m.externally_connectable.matches = m.externally_connectable.matches.filter(u => !u.includes('localhost'));
+  writeFileSync(path, JSON.stringify(m, null, 2) + '\n');
+}
 
 // Backend settings for this build.
 if (env !== 'dev') {
@@ -51,6 +67,20 @@ for (const file of walk(stage)) {
   const hit = readFileSync(file, 'utf8').match(SECRET);
   if (hit) fail(`${relative(stage, file)} contains something that looks like a secret (${hit[1].slice(0, 12)}…). Not packaging.`);
 }
+// Every page, script and icon the package refers to must be in it (catches a shipped file that still needs a legacy one).
+const shipped = new Set(walk(stage).map(f => relative(stage, f)));
+const need = (from, ref) => { const p = join(from, ref).replace(/^\.\//, ''); if (!shipped.has(p)) fail(`${from || '.'}: refers to ${ref}, which is not in the package.`); };
+const shippedManifest = JSON.parse(readFileSync(join(stage, 'manifest.json'), 'utf8'));
+for (const ref of [shippedManifest.background.service_worker, shippedManifest.options_page, shippedManifest.side_panel?.default_path,
+  ...Object.values(shippedManifest.icons), ...Object.values(shippedManifest.action?.default_icon || {})].filter(Boolean)) need('', ref);
+for (const file of [...shipped].filter(f => f.endsWith('.html'))) {
+  const dir = file.includes('/') ? file.slice(0, file.lastIndexOf('/')) : '';
+  for (const [, ref] of readFileSync(join(stage, file), 'utf8').matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|html))"/g)) need(ref.startsWith('/') ? '' : dir, ref.replace(/^\//, ''));
+}
+const bg = readFileSync(join(stage, shippedManifest.background.service_worker), 'utf8');
+for (const [, list] of bg.matchAll(/importScripts\(([^)]*)\)/g)) for (const [, ref] of list.matchAll(/'([^']+)'/g)) need('', ref);
+for (const [, list] of bg.matchAll(/files:\s*\[([^\]]*)\]/g)) for (const [, ref] of list.matchAll(/'([^']+\.js)'/g)) need('', ref);
+
 const cfgOut = readFileSync(join(stage, 'config.js'), 'utf8');
 if (/example-ref|preview-only/.test(cfgOut)) fail('config.js still has placeholder backend values.');
 
