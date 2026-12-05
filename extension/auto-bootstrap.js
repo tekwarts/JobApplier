@@ -25,7 +25,8 @@
     // Workday's SPA has no <form>: applyFlowPage wraps every application step.
     const container=document.querySelector('form,[class*="application"],[data-automation-id="jobApplicationPage"],[data-automation-id="applyFlowPage"]');
     const screening=nodes.some(el=>E.visible(el)&&!['search','password','hidden','submit','reset'].includes(el.type)&&!/^search\b/i.test(E.label(el))&&!el.closest('header,[data-automation-id="utilityMenu"],[data-automation-id="globalNavigation"]'));
-    const continuation=Boolean(selection)||ApplyKitAdapters.detect(location.hostname,document,location)!=='Standard form'&&/apply|application/i.test(location.pathname);
+    // On a known job platform, its sign-in step belongs to the application too (iCIMS: /jobs/<id>/<title>/login).
+    const continuation=Boolean(selection)||ApplyKitAdapters.detect(location.hostname,document,location)!=='Standard form'&&/apply|application|\/jobs\/\d+\/[^/]+\/(?:login|candidate)\b/i.test(location.pathname);
     // Experience steps can show only Add buttons (Workday "My Experience", Workable profile sections).
     const repeatable=Boolean(document.querySelector('[role="group"][aria-labelledby$="-section"] [data-automation-id="add-button"],[data-ui="experience"] [data-ui="add-section"],[data-ui="education"] [data-ui="add-section"]'));
     if(!jobApplication(file||repeatable))return false;

@@ -295,3 +295,5 @@ test('notice acknowledgements are consent: never auto-ticked, never sent to AI',
     assert.equal(Q.classify(t), 'LEGAL_CONSENT', t);
   assert.notEqual(Q.classify('Have you previously been interviewed for positions at CIBC?'), 'LEGAL_CONSENT');
 });
+for(const question of ['Who referred you for this position?','Referred by','Referrer name','Name of the employee who referred you'])test('asks for the referrer, never answers Yes/No: '+question,()=>{const r=q.resolve(question,[],{}, {});assert.equal(r.intent,'REFERRER_NAME');assert.equal(r.resolvedAnswer,null);});
+test('"Were you referred?" is still a Yes/No question',()=>assert.equal(q.resolve('Were you referred by an employee?',yesno,{}, {}).resolvedAnswer,'No'));

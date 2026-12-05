@@ -104,6 +104,8 @@
     if (/\bnon compete\b|\bnon solicitation\b|\brestrictive covenants?\b|\bagreements?\b.*\b(?:current|former|previous|prior|past) employers?\b.*\b(?:impact|affect|restrict|prevent|limit|prohibit)|\b(?:restrictions?|restricted|limitations?)\b.*\bagreements?\b.*\b(?:current|former|previous|prior|past) employers?\b/.test(q)) return 'NON_COMPETE';
     if (/\bsecurity clearance\b/.test(q)) return 'SECURITY_CLEARANCE';
     if (/\b(?:family|relatives|relationship)\b/.test(q)) return 'FAMILY_RELATIONSHIP';
+    // "Who referred you?" / "Referrer's name" asks for a person, not Yes/No.
+    if (/\bwho (?:referred|refer)\b|\b(?:name|email) of (?:the )?(?:person|employee|individual|referr\w*) (?:who )?refer|\breferr(?:er|ing (?:employee|person))(?: s)? (?:name|email|full name)\b|^referred by$|^referral name$|^referrer$/.test(q)) return 'REFERRER_NAME';
     if (/\b(?:referr(?:ed|al|ing)|employee referral|referring employee|were you referred)\b/.test(q)) return 'EMPLOYEE_REFERRAL';
     if (/\b(?:hear(?:d)? about|learn(?:ed)? (?:about|of)|find out|came? across|discovery source|how did you (?:find|learn|hear) (?:out )?(?:about )?(?:us|this|the (?:job|role|position|posting|opportunity|opening)|our|[a-z]+ (?:job|role|position))|how did you hear\b|first hear|application source|source of hire|where did you (?:see|find|hear)|how did you come to know)\b/.test(q)) return 'APPLICATION_SOURCE';
     // "What best describes the type/s of companies you've worked for?" is about kinds of employers, not this one.
@@ -293,6 +295,8 @@
     }
     // Employer-specific facts win; otherwise the profile's general "none at any employer" answer applies.
     if (intent === 'FAMILY_RELATIONSHIP') return done(companyPreference.familyRelationship ?? preferences.employment.relativesAtEmployer,companyPreference.familyRelationship !== undefined ? 'company-preference' : 'employment-preference');
+    // Only the user knows who referred them; never answer with Yes/No.
+    if (intent === 'REFERRER_NAME') { result.reason = 'Only you know who referred you.'; return result; }
     if (intent === 'EMPLOYEE_REFERRAL') return done(companyPreference.referral ?? preferences.employment.referredByEmployee,companyPreference.referral !== undefined ? 'company-preference' : 'employment-preference');
     if (intent === 'KNOWS_EMPLOYEE') return done(companyPreference.knowsEmployee ?? preferences.employment.knowsEmployee,companyPreference.knowsEmployee !== undefined ? 'company-preference' : 'profile-conflict-of-interest');
     if (intent === 'CONFLICT_OF_INTEREST') return done(companyPreference.conflictOfInterest ?? preferences.employment.conflictOfInterest,companyPreference.conflictOfInterest !== undefined ? 'company-preference' : 'profile-conflict-of-interest');

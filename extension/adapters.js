@@ -227,6 +227,12 @@
         return name === normalize(want[1]) && new RegExp(`(?:^|\\D)${want[2]}(?:\\D|$)`).test(raw);
       }
     }
+    // Schools: pickers list "The University of Texas at Austin" for "University of Texas at Austin", and may write
+    // "University of Texas - Austin" or "University of Texas, Austin".
+    if (key === 'school') {
+      const bare = x => normalize(String(x ?? '').replace(/\s+[-–—,]\s+|,\s*/g, ' at ')).replace(/^the /, '').replace(/\bat at\b/g, 'at').replace(/\s+/g, ' ').trim();
+      if (bare(option) && bare(option) === bare(value)) return true;
+    }
     // Screening answers compare by meaning (degree level, Yes ↔ "Agree", ranges), as the question engine does.
     if (key === 'answer' && globalThis.ApplyKitQuestions?.optionMatch(option, value)) return true;
     return false;

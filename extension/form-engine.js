@@ -23,7 +23,7 @@
   // Walk up a few levels; siblings holding the same choice group are skipped, any other field ends the search.
   const captionFields = 'input:not([type="hidden"]), textarea, select, button, [role="combobox"]';
   // A placeholder-like aria-label ("Select", "Search", "textbox" on Rippling) names the control, not the question.
-  const placeholderAria = /^\s*(?:select|select one|select an option|select\.\.\.|please select|choose|choose one|search|textbox|text box|combobox|input|dropdown)\s*$/i;
+  const placeholderAria = /^\s*(?:select|select one|select an option|select\.\.\.|please select|choose|choose one|search|textbox|text box|combobox|input|dropdown|file|file[- ]input|file[- ]upload|upload|upload file|choose file)\s*$/i;
   // A listbox button's aria-label often ends with its current choice ("State –Select–", then "State Texas" on BambooHR):
   // drop it, so the question, and the field's identity, stay the same whatever is picked.
   function realAria(el) {

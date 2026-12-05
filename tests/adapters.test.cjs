@@ -25,3 +25,8 @@ test('answers screening questions only from explicit saved answers, and excludes
   assert.equal(A.explicitAnswer(profile, 'Are you authorized to work?'), null);
   assert.equal(A.explicitAnswer(profile, 'I agree to the terms'), null);
 });
+test('school pickers match "The University of …" and dash/comma campus names, never another campus', () => {
+  assert.equal(A.matches('The University of Texas at Austin', 'University of Texas at Austin', 'school'), true);
+  assert.equal(A.matches('University of Texas - Austin', 'University of Texas at Austin', 'school'), true);
+  assert.equal(A.matches('The University of Texas at Dallas', 'University of Texas at Austin', 'school'), false);
+});
