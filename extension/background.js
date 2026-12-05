@@ -1,5 +1,5 @@
 // UI pages are authenticated by their extension URL, including when opened in a tab.
-importScripts('resume-store.js', 'resume-text.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js', 'ai-extract.js', 'config.js', 'account.js', 'sync.js', 'practice-candidate.js');
+importScripts('resume-store.js', 'resume-text.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js', 'ai-extract.js', 'config.js', 'plans.js', 'account.js', 'sync.js', 'practice-candidate.js');
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(error => console.error('ApplyKit storage:', error.message));
 const scripts = ['rules.js', 'history-rules.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'page-context.js', 'language-model.js', 'history-platforms.js', 'form-engine.js', 'application-tracker.js', 'content.js'];
 // A popup fill lets that tab report its application to the dashboard for a while, even without automatic access.
@@ -97,12 +97,12 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       case 'account:sync': return ApplyKitSync.now();
       case 'account:forget-resume': return ApplyKitSync.forget(String(message.id || ''));
       case 'account:wipe-sync': return ApplyKitSync.wipe();
-      case 'account:billing': return ApplyKitAccount.billing(message.action === 'portal' ? 'portal' : 'checkout');
+      case 'account:billing': return ApplyKitAccount.billing(message.action === 'portal' ? 'portal' : 'checkout', { plan: message.plan === 'pass' ? 'pass' : 'pro', interval: message.interval === 'year' ? 'year' : 'month' });
       case 'account:delete': return ApplyKitAccount.remove();
       // A CV read by ApplyKit AI for signed-in users without their own key.
       case 'account:ai-extract': {
         const { aiSettings: ai = {} } = await chrome.storage.local.get('aiSettings'), settings = await ApplyKitAccount.hostedSettings(ai, 'cv');
-        if (!settings) throw new Error('Sign in to ApplyKit to use ApplyKit AI.');
+        if (!settings) throw new Error((await ApplyKitAccount.entitlements()).aiResume ? 'Sign in to ApplyKit to use ApplyKit AI.' : 'Reading résumés with ApplyKit AI is part of Pro and the Sprint Pass.');
         const result = await ApplyKitAI.extract(settings, String(message.text || '').slice(0, 60000), { file: String(message.file || '').slice(0, 200) });
         ApplyKitAccount.refreshAccount().catch(() => {});
         return result;
@@ -294,7 +294,7 @@ async function resumeTextOf(resume){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
-  const allowed=['application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers'];
+  const allowed=['application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:plan'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
@@ -359,6 +359,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       // Your own key wins; without one, a signed-in account answers with ApplyKit AI (counted against the plan).
       const settings=ai.provider&&String(ai.keys?.[ai.provider]||'').trim()?ai:await ApplyKitAccount.hostedSettings(ai,'answers');
       if(!settings)return {answers:[],off:true};
+      // ApplyKit AI counts by application: this page's address, hashed (all of a Workday flow's steps share one key).
+      if(settings.provider==='applykit')settings.app=await ApplyKitPlans.appKey(sender.tab?.url||sender.url||'');
       const job={jobTitle:String(message.job?.jobTitle||'').slice(0,200),company:String(message.job?.company||'').slice(0,200),description:String(message.job?.description||'').slice(0,4000)};
       const questions=Array.isArray(message.questions)?message.questions.slice(0,40):[];
       const result=await ApplyKitAI.answer(settings,{profile:current.profile,resumeText:await resumeTextOf(current.resume),job,questions});
@@ -370,6 +372,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       return result;
     }
     if(message.type==='application:track')return trackApplication(message.job,current);
+    // What the plan includes, for the page's dock (Workday's "fill every step" is on Pro and the Sprint Pass).
+    if(message.type==='application:plan'){const ent=await ApplyKitAccount.entitlements(),{accountPrefs={}}=await chrome.storage.local.get('accountPrefs');return {...ent,profiles:Number.isFinite(ent.profiles)?ent.profiles:null,everyStep:ent.everyStep&&accountPrefs.everyStep!==false};}
     // The job-site login goes only to a Workday or SuccessFactors host's own content script, never with profile data.
     // The same saved job-site login serves SuccessFactors career sites (career*.sapsf.com/.eu).
     if(message.type==='application:workday-credentials'||message.type==='application:site-credentials'){

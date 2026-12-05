@@ -1,10 +1,12 @@
 // Hosted AI for signed-in users without their own API key. The extension builds the same prompt it would send to
-// OpenAI directly; this function adds the server's key, a fixed model and output cap, and counts it against the plan.
+// OpenAI directly; this function adds the server's key, a fixed model and output cap, and counts it against the plan:
+// answers by application (body.app, a hash of the page address; one application counts once however many requests
+// it takes), résumé reads on paid plans only.
 // Prompts and answers are passed through and never stored; only token counts are kept (ai_usage).
 import { LIMITS, admin, cors, json, userOf } from '../_shared/common.ts';
 
 const MODEL = Deno.env.get('OPENAI_MODEL') || 'chatgpt-6-luna';
-const COST: Record<string, number> = { answers: 1, cv: 2 };
+const TASKS = new Set(['answers', 'cv']);
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -13,13 +15,16 @@ Deno.serve(async req => {
   if (!user) return json({ error: 'Sign in to ApplyKit again.' }, 401);
   const body = await req.json().catch(() => null);
   const task = String(body?.task || '');
-  if (!(task in COST) || typeof body.system !== 'string' || typeof body.user !== 'string' || !body.schema || typeof body.name !== 'string') return json({ error: 'Bad request' }, 400);
+  if (!TASKS.has(task) || typeof body.system !== 'string' || typeof body.user !== 'string' || !body.schema || typeof body.name !== 'string') return json({ error: 'Bad request' }, 400);
   if (body.system.length > 12000 || body.user.length > 60000 || JSON.stringify(body.schema).length > 20000 || !/^[a-z_]{1,40}$/.test(body.name)) return json({ error: 'Request too large' }, 413);
 
-  const { data: ok, error } = await admin.rpc('use_ai', { uid: user.id, cost: COST[task], free_limit: LIMITS.free, pro_limit: LIMITS.pro });
+  // An unknown page counts as an application of its own.
+  const app = /^[0-9a-f]{32}$/.test(String(body.app || '')) ? String(body.app) : crypto.randomUUID().replace(/-/g, '');
+  const { data: verdict, error } = await admin.rpc('use_ai_app', { uid: user.id, task, app, free_apps: LIMITS.free, pro_apps: LIMITS.pro, pass_apps: LIMITS.pass, cv_limit: LIMITS.cv, per_app: LIMITS.perApp });
   if (error) return json({ error: 'Account check failed. Try again.' }, 500);
-  if (!ok) return json({ error: 'limit', message: 'You have used this month\'s AI answers on your plan.' }, 402);
-  const refund = () => admin.rpc('use_ai', { uid: user.id, cost: -COST[task], free_limit: LIMITS.free, pro_limit: LIMITS.pro });
+  if (verdict === 'plan') return json({ error: 'plan', message: 'Reading résumés with ApplyKit AI is part of Pro and the Sprint Pass.' }, 402);
+  if (verdict !== 'ok') return json({ error: 'limit', message: 'You have used the ApplyKit AI applications on your plan.' }, 402);
+  const refund = () => admin.rpc('refund_ai_app', { uid: user.id, task, app });
 
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',

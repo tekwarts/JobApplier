@@ -5,7 +5,7 @@ ApplyKit runs fully local until `extension/config.js` has a Supabase URL and ano
 - Google sign-in,
 - sync of profiles, résumés and answers,
 - ApplyKit AI (a hosted OpenAI model, so users need no key),
-- the Free and Pro plans through Stripe.
+- the Free, Pro (monthly or yearly) and Sprint Pass plans through Stripe.
 
 Total setup time is about 30 minutes.
 
@@ -20,8 +20,10 @@ Total setup time is about 30 minutes.
 3. Set the server secrets:
    ```sh
    supabase secrets set OPENAI_API_KEY=sk-... SITE_URL=https://applykit.app \
-     STRIPE_SECRET_KEY=sk_live_... STRIPE_PRICE_PRO=price_... STRIPE_WEBHOOK_SECRET=whsec_... \
-     FREE_AI_LIMIT=30 PRO_AI_LIMIT=1000          # optional; OPENAI_MODEL defaults to chatgpt-6-luna
+     STRIPE_SECRET_KEY=sk_live_... STRIPE_WEBHOOK_SECRET=whsec_... \
+     STRIPE_PRICE_PRO_MONTH=price_... STRIPE_PRICE_PRO_YEAR=price_... STRIPE_PRICE_PASS=price_... \
+     FREE_AI_APPS=15 PRO_AI_APPS=150 PASS_AI_APPS=200 CV_READS=30 AI_REQUESTS_PER_APP=12 PASS_DAYS=30   # optional; these are the defaults
+     # OPENAI_MODEL defaults to chatgpt-6-luna
    ```
 4. Deploy the functions. `stripe-webhook` has JWT checking off in `supabase/config.toml`, because Stripe signs its own requests.
    ```sh
@@ -46,15 +48,36 @@ Total setup time is about 30 minutes.
 
 ## 3. Stripe
 
-1. Create a product **ApplyKit Pro** with a recurring price of $9 a month. Copy its `price_...` ID into `STRIPE_PRICE_PRO`.
-2. Go to **Developers → Webhooks → Add endpoint**:
+1. Create a product **ApplyKit Pro** with two recurring prices: $12 a month (`STRIPE_PRICE_PRO_MONTH`) and $96 a year
+   (`STRIPE_PRICE_PRO_YEAR`).
+2. Create a product **ApplyKit Sprint Pass** with a one-time price of $24 (`STRIPE_PRICE_PASS`). Each purchase adds 30
+   days (`PASS_DAYS`); buying again while a pass runs extends it.
+3. Go to **Developers → Webhooks → Add endpoint**:
    - URL: `https://<ref>.supabase.co/functions/v1/stripe-webhook`
-   - Events: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
+   - Events: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
+     `checkout.session.completed`, `checkout.session.async_payment_succeeded`
 
    Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-3. Go to **Settings → Billing → Customer portal** and turn on cancellations and payment-method updates.
+4. Go to **Settings → Billing → Customer portal** and turn on cancellations, payment-method updates and switching
+   between the monthly and yearly Pro prices.
 
-If you change the price or limits, also update `plans` in `extension/config.js` and `PLANS` in `website/src/config.js`.
+### What each plan includes
+
+| | Free | Pro | Sprint Pass |
+|---|---|---|---|
+| Autofill, every site | Unlimited | Unlimited | Unlimited |
+| AI with your own API key | Unlimited | Unlimited | Unlimited |
+| ApplyKit AI (counted per application) | 15 a month | 150 a month | 200 in 30 days |
+| Profiles | 3 (more made before stay) | Unlimited | Unlimited |
+| ApplyKit AI reads résumés | No (built-in reader) | Yes, 30 a period | Yes, 30 a period |
+| Fills every Workday step | No | Yes | Yes |
+| Backup, sync, history, export | Yes | Yes | Yes |
+
+One application = one hash of the page address (`ApplyKitPlans.appKey`); every request for it in a period is free
+after the first, up to `AI_REQUESTS_PER_APP`, so an application is never cut off halfway. Failed AI calls are refunded.
+
+If you change prices or limits, change them in three places: the server's environment above, `extension/plans.js`, and
+`PLANS` in `website/src/config.js`. Run `supabase db push` for `supabase/migrations/20261205000000_plans.sql`.
 
 ## 4. The extension
 

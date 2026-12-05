@@ -236,6 +236,6 @@ export function SiteCarousel() {
       </div>
       <button type="button" className="arrow next" aria-label="Next site" onClick={() => go(1)}><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
     </div>
-    <p className="carousel-note">{at === n - 1 ? 'Workday, Greenhouse, Lever and every other site, with the same dock.' : (site.key === 'workday' ? 'All five Workday steps: ApplyKit fills each one, you tap Save and Continue, and Submit is left for you. ' : '') + `Drawn after a real ${site.name} application page. ${site.company} is a made-up employer; Sam Rivera is our practice candidate.`}</p>
+    <p className="carousel-note">{at === n - 1 ? 'Workday, Greenhouse, Lever and every other site, with the same dock.' : (site.key === 'workday' ? 'All five Workday steps, filled. On Free you tap Save and Continue on each; on Pro ApplyKit goes on by itself. Submit is always yours. ' : '') + `Drawn after a real ${site.name} application page. ${site.company} is a made-up employer; Sam Rivera is our practice candidate.`}</p>
   </div>;
 }

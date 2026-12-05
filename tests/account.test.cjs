@@ -11,7 +11,8 @@ function memoryStore(initial = {}) {
     async remove(keys) { for (const k of [].concat(keys)) delete data[k]; },
   } };
 }
-globalThis.ApplyKitConfig = { supabaseUrl: 'https://ref.supabase.co', supabaseAnonKey: 'anon', siteUrl: 'https://applykit.app', plans: { free: 30, pro: 1000 } };
+globalThis.ApplyKitConfig = { supabaseUrl: 'https://ref.supabase.co', supabaseAnonKey: 'anon', siteUrl: 'https://applykit.app', };
+require('../extension/plans.js');
 const store = memoryStore();
 globalThis.chrome = { storage: { local: store.local } };
 const Account = require('../extension/account.js');
@@ -57,8 +58,14 @@ test('ApplyKit AI provider posts the prompt to the server and maps the plan limi
   const body = JSON.parse(calls[0].init.body);
   assert.equal(body.task, 'answers'); assert.equal(body.name, 'application_answers'); assert.ok(body.schema && body.system && body.user.includes('driver licence'));
 
+  assert.equal(body.app, undefined, 'no application key unless the background gives one');
+  await AI.answer({ ...settings, app: 'a'.repeat(32) }, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] });
+  assert.equal(JSON.parse(calls[1].init.body).app, 'a'.repeat(32), 'answers are counted under the application key');
+
+  globalThis.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: 'plan' }) });
+  await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /part of Pro and the Sprint Pass/);
   globalThis.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: 'limit' }) });
-  await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /used this month's ApplyKit AI answers.*Upgrade to Pro/);
+  await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /used the ApplyKit AI applications on your plan.*Upgrade/);
 });
 
 test('first sync unites lists by id (this device wins) and keeps local settings', () => {

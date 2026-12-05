@@ -80,6 +80,7 @@
       learnSave:(on)=>learnSave(on),learnSkip:()=>learnSkip(),
       detent:detent=>send({type:'application:capsule-detent',detent}).catch(()=>{}),
       press:()=>pressPrimary(),goSubmit:()=>goToSubmit(),changed:st=>badge(st),
+      stayHere:()=>stayOnStep(),
     });
     host=ui.host;
     send({type:'application:capsule-detent'}).then(r=>{if(r?.detent)ui.setDetent(r.detent);}).catch(()=>{});
@@ -440,7 +441,31 @@
     const items=fieldItems(),filled=items.filter(i=>i.status==='filled').length;
     const p=primaryAction(),step=stepInfo();
     if(!p&&platformName()==='Standard form'&&!/apply|application|career|job/i.test(location.hostname))c.set({kind:'best-effort',filled});
-    else c.set({kind:'ready',filled,step,primary:p?{label:p.label,final:p.final,verb:p.verb}:null,canGo:!p&&submitCandidates().length>0,summary:p?.final?sendSummary():null});
+    else{const auto=everyStepKey(p,step,filled);
+      c.set({kind:'ready',filled,step,primary:p?{label:p.label,final:p.final,verb:p.verb}:null,canGo:!p&&submitCandidates().length>0,summary:p?.final?sendSummary():null,auto:Boolean(auto)});
+      fillEveryStep(auto);}
+  }
+  // Fill every step (Pro and Sprint Pass, Workday): once a step is filled with nothing left for the user, ApplyKit
+  // presses the step's own Continue after a short pause, so the whole flow fills itself up to Review. It never presses
+  // a final Submit, never presses twice on the same step (a step the site sends back to stays for the user), and
+  // "Stay here" in the dock stops it for that step.
+  let planInfo=null,everyStepTimer=0;const everyStepDone=new Set();
+  send({type:'application:plan'}).then(r=>{planInfo=r;}).catch(()=>{});
+  function everyStepKey(p,step,filled){
+    if(!p||p.final||!planInfo?.everyStep||platformName()!=='Workday'||!step||step.total<2||!filled)return '';
+    const key=`${location.pathname}|${step.index}|${step.name}`;
+    return everyStepDone.has(key)?'':key;
+  }
+  function fillEveryStep(key){
+    clearTimeout(everyStepTimer);if(!key)return;
+    everyStepTimer=setTimeout(()=>{
+      if(ui?.state.kind!=='ready'||!ui.state.auto||!ui.state.primary||ui.state.primary.final||everyStepDone.has(key))return;
+      everyStepDone.add(key);pressPrimary();
+    },1800);
+  }
+  function stayOnStep(){
+    clearTimeout(everyStepTimer);const s=ui?.state.step;if(s)everyStepDone.add(`${location.pathname}|${s.index}|${s.name}`);
+    if(ui?.state.kind==='ready')ui.set({...ui.state,auto:false});
   }
   // Progress ring while the engine fills, and a soft green halo on each field as it is filled.
   function startProgress(){

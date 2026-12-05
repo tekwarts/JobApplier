@@ -56,7 +56,7 @@ export function App() {
         className={cx('mb-3 flex h-12 items-center gap-2.5 rounded-xl px-2.5 text-sm no-underline transition', route.pane === 'account' ? 'bg-white shadow-[0_0_0_1px_#E8E8E5,0_1px_3px_rgba(16,24,40,.05)]' : 'hover:bg-[#EFEFEC]')}>
         {S.account?.avatar ? <img src={S.account.avatar} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full" /> : <Tile icon="user" tone="blue" size={28} round />}
         <span className="min-w-0 flex-1"><b className="block truncate text-[13.5px] font-semibold text-ink">{S.account ? S.account.name || S.account.email : 'Sign in'}</b>
-          <span className="block truncate text-[11.5px] text-ink-3">{S.account ? (S.account.plan === 'pro' ? 'Pro' : 'Free plan') : 'Sync and AI answers'}</span></span></a> : null}
+          <span className="block truncate text-[11.5px] text-ink-3">{S.account ? ({ pro: 'Pro', pass: 'Sprint Pass' }[globalThis.ApplyKitPlans?.planOf(S.account)] || 'Free plan') : 'Sync and AI answers'}</span></span></a> : null}
       {link('profiles', 'Profiles', 'user', S.profiles.length)}
       <div className="flex flex-col gap-px pb-2 pl-3.5 pt-1">
         {S.profiles.map(p => { const on = route.pane === 'profiles' && curProfile?.id === p.id;

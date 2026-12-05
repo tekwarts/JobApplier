@@ -107,15 +107,16 @@ ${JSON.stringify(SCHEMA)}`;
       return choice?.message?.content;
     },
     // The hosted model: same prompt and schema, sent to the ApplyKit server, which adds its key and counts the plan's allowance.
-    async applykit({ apiKey }, job) {
+    async applykit({ apiKey, app }, job) {
       const base = globalThis.ApplyKitConfig?.supabaseUrl;
       if (!base) throw new Error('ApplyKit AI is not set up in this build.');
       let response;
       try { response = await fetch(new URL('/functions/v1/ai', base), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, apikey: globalThis.ApplyKitConfig.supabaseAnonKey },
-        body: JSON.stringify({ task: job.name === 'resume_profile' ? 'cv' : 'answers', system: job.system, user: job.user, schema: job.schema, name: job.name }) }); }
+        body: JSON.stringify({ task: job.name === 'resume_profile' ? 'cv' : 'answers', app: app || undefined, system: job.system, user: job.user, schema: job.schema, name: job.name }) }); }
       catch { throw new Error('Could not reach ApplyKit AI. Check your connection.'); }
       const json = await response.json().catch(() => ({}));
-      if (response.status === 402) throw new Error('You\'ve used this month\'s ApplyKit AI answers. Upgrade to Pro on the Account page, or add your own API key on the LLM API page.');
+      if (response.status === 402) throw new Error(json.error === 'plan' ? 'Reading résumés with ApplyKit AI is part of Pro and the Sprint Pass. ApplyKit\'s built-in reader still read it.'
+        : 'You\'ve used the ApplyKit AI applications on your plan. Upgrade on the Account page, or add your own API key on the LLM API page: it\'s free and unlimited.');
       if (response.status === 401) throw new Error('Sign in to ApplyKit again to use ApplyKit AI.');
       if (!response.ok) throw new Error(json.error || `ApplyKit AI request failed (${response.status}).`);
       lastUsage = usageOf(json);
@@ -268,7 +269,7 @@ ${resume ? `<resume>\n${resume}\n</resume>\n` : ''}<job>${JSON.stringify({ title
 Today is ${new Date().toISOString().slice(0, 10)}.
 <questions>${JSON.stringify(list)}</questions>`;
     lastUsage = null;
-    const raw = parseJSON(await caller({ apiKey, model }, { system: ANSWER_SYSTEM, user: prompt, schema: ANSWERS, name: 'application_answers' }), provider);
+    const raw = parseJSON(await caller({ apiKey, model, app: settings.app }, { system: ANSWER_SYSTEM, user: prompt, schema: ANSWERS, name: 'application_answers' }), provider);
     const byId = new Map(list.map(q => [q.id, q]));
     const answers = [];
     for (const a of Array.isArray(raw?.answers) ? raw.answers : []) {

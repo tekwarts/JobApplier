@@ -184,6 +184,8 @@ export function Dock({ ctl }) {
   } else if (kind === 'ready') {
     const p = st.primary, step = stepOf(st);
     if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || job || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
+    // With "fill every step" (Pro), ApplyKit goes on by itself in a moment; "Stay here" keeps the user on this step.
+    else if (p && st.auto) { glyph = <Glyph kind="ring" spin />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = 'Going on to the next step…'; subTone = 'ok'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Stay here', () => handlers.stayHere?.(), 'tint')]; }
     else if (p) { glyph = <Glyph kind="check" />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = st.step?.name || job; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn(p.label || 'Continue', () => handlers.press?.(), 'primary', <Kbd>⌘↩</Kbd>)]; }
     else { glyph = <Glyph kind="check" />; main = 'All filled'; sub = 'Submit on the page when you’re ready'; chip = <ProfileChip ctl={ctl} enabled />; if (st.canGo) buttons = [btn('Go to Submit', () => handlers.goSubmit?.(), 'tint')]; }
   } else if (kind === 'submitting') { glyph = <Glyph kind="ring" spin />; main = 'Submitting…'; sub = 'Don’t close this tab'; sheet = <SubmittingSheet company={st.company || ji.company} />; menuOk = false; }

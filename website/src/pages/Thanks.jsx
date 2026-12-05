@@ -3,9 +3,11 @@ import { Page } from '../components/Layout.jsx';
 
 // Stripe Checkout's success page (supabase/functions/billing success_url).
 export function Thanks() {
+  const pass = new URLSearchParams(location.search).get('plan') === 'pass';
   return <Page><div className="wrap simple"><div className="card">
-    <img src="/icon.svg" alt="" /><h1>You’re on Pro.</h1>
-    <p>Thanks for upgrading. You now have {PLANS.pro.toLocaleString()} ApplyKit AI requests a month. Go back to ApplyKit; your plan updates there within a few seconds.</p>
+    <img src="/icon.svg" alt="" /><h1>{pass ? 'Your Sprint Pass is on.' : 'You’re on Pro.'}</h1>
+    <p>{pass ? `Thanks. For the next ${PLANS.pass.days} days you have everything in Pro and ${PLANS.pass.aiApps} applications with ApplyKit AI. It never renews.`
+      : `Thanks for upgrading. You now have ${PLANS.pro.aiApps} applications a month with ApplyKit AI, unlimited profiles, and ApplyKit fills every Workday step.`} Go back to ApplyKit; your plan updates there within a few seconds.</p>
     <a className="btn btn-primary" href="/">Back to ApplyKit</a>
   </div></div></Page>;
 }

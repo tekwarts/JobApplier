@@ -125,7 +125,8 @@ $('countries-next').onclick = async () => {
 // ── Ready: optional Google backup, one quiet line ──
 if (OB.accounts) {
   $('privacy').href = `${CFG.siteUrl}/privacy.html`;
-  if (CFG.plans?.free) $('backup-note').firstChild.textContent = `Optional. Sync across computers, plus ${CFG.plans.free} free AI answers a month. `;
+  const FREE = globalThis.ApplyKitPlans?.PLANS.free;
+  if (FREE) $('backup-note').firstChild.textContent = `Optional. Sync across computers, plus ${FREE.aiApps} applications a month with ApplyKit AI, free. `;
   ApplyKitClient.request({ type: 'account:state' }).then(s => { signedIn = Boolean(s?.account); $('backup').hidden = signedIn; }).catch(() => { $('backup').hidden = false; });
   $('google').onclick = async () => {
     $('google').disabled = true; $('google-label').textContent = 'Opening Google…'; $('auth-error').hidden = true;

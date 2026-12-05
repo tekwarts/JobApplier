@@ -5,7 +5,6 @@ globalThis.ApplyKitConfig = {
   supabaseAnonKey: 'preview-only',  // the "anon" / publishable key
   siteUrl: 'https://applykit.app',
   storeUrl: 'https://chromewebstore.google.com/',
-  // Shown in the app and on the site; the server's FREE_AI_LIMIT / PRO_AI_LIMIT decide what is actually allowed.
-  plans: { free: 30, pro: 1000, proPrice: '$9', proPeriod: 'month' },
+  // Plans and what they include: extension/plans.js (the server's FREE_AI_APPS… decide what is actually allowed).
 };
 if (typeof module !== 'undefined') module.exports = globalThis.ApplyKitConfig;

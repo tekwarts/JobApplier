@@ -41,11 +41,12 @@ FEATURES
 • Application history, tracked automatically
 
 PRIVATE BY DEFAULT
-No account needed: everything stays in your browser. Sign in with Google (optional) to back up and sync, and to get free ApplyKit AI requests every month. Job-site passwords and API keys never leave your browser. No ads, no tracking, never sold.
+No account needed: everything stays in your browser. Sign in with Google (optional) to back up and sync, and to get 15 applications a month answered by ApplyKit AI, free. Job-site passwords and API keys never leave your browser. No ads, no tracking, never sold.
 
 PRICING
-Free: unlimited autofill, 30 ApplyKit AI requests a month, or unlimited AI with your own OpenAI / Gemini / Claude key.
-Pro ($9/month): 1,000 ApplyKit AI requests a month.
+Free: unlimited autofill on every site, unlimited AI with your own OpenAI / Gemini / Claude key, 15 applications a month with ApplyKit AI, 3 profiles.
+Pro ($12/month or $96/year): 150 applications a month with ApplyKit AI, unlimited profiles, AI résumé reading, and ApplyKit fills every Workday step up to Review.
+Sprint Pass ($24 once, 30 days): everything in Pro with 200 applications. Never renews.
 ```
 
 ## Images

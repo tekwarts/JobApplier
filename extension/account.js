@@ -29,12 +29,13 @@
   const publicOf = (session, account = {}) => ({
     id: session.user.id, email: session.user.email || '',
     name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || '', avatar: session.user.user_metadata?.avatar_url || '',
-    plan: account.plan || 'free', aiUsed: account.ai_used || 0, renews: account.plan_renews_at || '', checkedAt: Date.now(),
+    plan: account.plan || 'free', aiUsed: account.ai_used || 0, cvUsed: account.cv_used || 0, renews: account.plan_renews_at || '', interval: account.plan_interval || '',
+    passEnds: account.pass_ends_at || '', checkedAt: Date.now(),
   });
   async function saveSession(raw) {
     const session = { access: raw.access_token, refresh: raw.refresh_token, expires: Date.now() + (Number(raw.expires_in) || 3600) * 1000, user: raw.user };
     const { account } = await store().get('account');
-    await store().set({ authSession: session, account: { ...(account || {}), ...publicOf(session, account ? { plan: account.plan, ai_used: account.aiUsed, plan_renews_at: account.renews } : {}) } });
+    await store().set({ authSession: session, account: { ...(account || {}), ...publicOf(session, account ? { plan: account.plan, ai_used: account.aiUsed, cv_used: account.cvUsed, plan_renews_at: account.renews, plan_interval: account.interval, pass_ends_at: account.passEnds } : {}) } });
     return session;
   }
 
@@ -61,9 +62,12 @@
   }
   async function refreshAccount() {
     const access = await token(); if (!access) return null;
-    const [row] = await api('/rest/v1/accounts?select=plan,ai_used,period_start,plan_renews_at', { token: access }) || [];
+    const [row] = await api('/rest/v1/accounts?select=plan,ai_used,cv_used,period_start,plan_renews_at,plan_interval,pass_ends_at', { token: access }) || [];
     const { authSession: s, account } = await store().get(['authSession', 'account']);
-    const fresh = row && new Date(row.period_start) < new Date(new Date().getFullYear(), new Date().getMonth(), 1) ? { ...row, ai_used: 0 } : row;
+    // The server rolls periods over on the next AI request; show the fresh numbers already.
+    const passOver = row?.plan === 'pass' && !(row.pass_ends_at && Date.parse(row.pass_ends_at) > Date.now());
+    const monthOver = row && row.plan !== 'pass' && new Date(row.period_start) < new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const fresh = !row ? row : passOver ? { ...row, plan: 'free', pass_ends_at: null, ai_used: 0, cv_used: 0 } : monthOver ? { ...row, ai_used: 0, cv_used: 0 } : row;
     const next = { ...(account || {}), ...publicOf(s, fresh || {}) };
     await store().set({ account: next });
     return next;
@@ -76,14 +80,15 @@
   }
   async function state() {
     const { account, aiSettings = {} } = await store().get(['account', 'aiSettings']);
-    return { configured: configured(), account: account || null, hostedAI: Boolean(account) && aiSettings.hosted !== false };
+    const plan = globalThis.ApplyKitPlans?.entitlements(account, configured()) || null;
+    return { configured: configured(), account: account || null, hostedAI: Boolean(account) && aiSettings.hosted !== false, plan };
   }
   async function call(fn, body) {
     const access = await token(); if (!access) throw new Error('Sign in to ApplyKit first.');
     return api(`/functions/v1/${fn}`, { method: 'POST', token: access, body });
   }
-  async function billing(action) {
-    const { url } = await call('billing', { action });
+  async function billing(action, { plan = 'pro', interval = 'month' } = {}) {
+    const { url } = await call('billing', { action, plan, interval });
     await chrome.tabs.create({ url });
     return { opened: true };
   }
@@ -92,16 +97,24 @@
     await signOut(true);
     return { deleted: true };
   }
-  // Settings that route ApplyKitAI through the hosted model, or null when the user has their own key or is signed out.
+  // What the plan includes right now (extension/plans.js): Free, Pro or a running Sprint Pass; everything when this
+  // build has no accounts.
+  async function entitlements() {
+    const { account } = await store().get('account');
+    return globalThis.ApplyKitPlans.entitlements(account, configured());
+  }
+  // Settings that route ApplyKitAI through the hosted model, or null when the user has their own key, is signed out,
+  // or (for résumé reads) is on the free plan.
   async function hostedSettings(ai = {}, task = 'answers') {
     const provider = task === 'cv' && ai.cvProvider ? ai.cvProvider : ai.provider;
     if (provider && String(ai.keys?.[provider] || '').trim()) return null;
     if (ai.hosted === false || ai.answerQuestions === false && task === 'answers') return null;
+    if (task === 'cv' && !(await entitlements()).aiResume) return null;
     const access = await token(); if (!access) return null;
     return { provider: 'applykit', cvProvider: '', keys: { applykit: access }, models: {} };
   }
 
-  const api_ = { configured, signIn, signOut, token, refreshAccount, state, call, billing, remove, hostedSettings, api, _: { pkce, authorizeUrl, publicOf } };
+  const api_ = { configured, signIn, signOut, token, refreshAccount, state, entitlements, call, billing, remove, hostedSettings, api, _: { pkce, authorizeUrl, publicOf } };
   globalThis.ApplyKitAccount = api_;
   if (typeof module !== 'undefined') module.exports = api_;
 })();

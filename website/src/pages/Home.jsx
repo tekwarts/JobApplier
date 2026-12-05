@@ -10,12 +10,34 @@ import { SiteCarousel } from '../components/SiteCarousel.jsx';
 import { HistoryVisual, ReadsVisual, SwitchVisual, TrySubmit, WritesVisual } from '../components/Visuals.jsx';
 
 const FAQ = [
+  ['What counts as one application?', 'Every question ApplyKit AI answers on one job application counts once, however many there are, across all of Workday’s steps. An application is never cut off halfway.'],
+  ['What happens when the Sprint Pass ends?', 'You’re back on Free. Nothing renews and nothing is charged again. Your profiles, history and answers all stay.'],
   ['Does ApplyKit submit applications for me?', 'No. ApplyKit fills the form and writes the answers. You look it over and press Submit.'],
-  ['Do I need an account?', `No. Everything works in your browser without one. A free Google sign-in adds backup, sync and ${PLANS.free} ApplyKit AI requests a month.`],
+  ['Do I need an account?', `No. Everything works in your browser without one. A free Google sign-in adds backup, sync and ${PLANS.free.aiApps} applications a month answered by ApplyKit AI.`],
   ['Can I keep more than one profile?', 'Yes. Keep one per kind of job, each with its own résumé. ApplyKit picks the best match for each job, and you can switch from the dock in one tap.'],
   ['What does the AI see?', 'Only the questions your profile can’t answer, a trimmed copy of the job post, and your profile and résumé text. Demographic, signature and consent questions are never sent. ApplyKit’s server keeps token counts, never the text.'],
   ['Does it tick consent boxes?', 'It ticks standard acknowledgements like “I certify this information is true”. Signatures, and consent to interview recording or biometric analysis, always wait for you.'],
 ];
+
+// Three plans in one row. Pro defaults to yearly; the toggle shows monthly.
+function Plans() {
+  const [year, setYear] = useState(true);
+  const plans = [
+    { name: 'Free', price: '$0', per: 'forever', note: 'Everything you need to apply.', items: ['Autofill on every site, unlimited', `${PLANS.free.aiApps} applications a month with ApplyKit AI`, 'Unlimited AI with your own API key', `${PLANS.free.profiles} profiles`, 'Backup, sync and application history'] },
+    { name: 'Pro', price: year ? `$${PLANS.pro.year / 12}` : `$${PLANS.pro.month}`, per: year ? `/month, billed $${PLANS.pro.year} a year` : '/month', note: 'For a steady search.', best: true,
+      items: ['Everything in Free', `${PLANS.pro.aiApps} applications a month with ApplyKit AI`, 'Unlimited profiles', 'ApplyKit AI reads your résumé', 'Fills every Workday step, up to Review'] },
+    { name: 'Sprint Pass', price: `$${PLANS.pass.price}`, per: `once, for ${PLANS.pass.days} days`, note: 'For an all-out month. Never renews.', items: ['Everything in Pro', `${PLANS.pass.aiApps} applications with ApplyKit AI`, 'No subscription to cancel', 'Back to Free when it ends, everything kept'] },
+  ];
+  return <Reveal className="plans3" delay={120}>
+    <div className="period" role="group" aria-label="Billing period">{[['Yearly', true], ['Monthly', false]].map(([l, v]) => <button key={l} type="button" aria-pressed={year === v} onClick={() => setYear(v)}>{l}{v ? <em>save 33%</em> : null}</button>)}</div>
+    <div className="cards">{plans.map(p => <div key={p.name} className={`p3${p.best ? ' best' : ''}`}>
+      {p.best ? <span className="tag3">Most popular</span> : null}
+      <h3>{p.name}</h3><p className="p3-price">{p.price}<small> {p.per}</small></p><p className="p3-note">{p.note}</p>
+      <ul>{p.items.map(x => <li key={x}>{x}</li>)}</ul>
+      <StoreButton variant={p.best ? 'primary' : 'ghost'}>{p.name === 'Free' ? 'Add to Chrome' : 'Start free, upgrade in the app'}</StoreButton></div>)}</div>
+    <p className="p3-foot">Upgrade from the Account page inside ApplyKit. Every plan: you press Submit, your résumé is read on your computer, and your data is never sold.</p>
+  </Reveal>;
+}
 
 function Faq() {
   const [open, setOpen] = useState(-1);
@@ -70,8 +92,8 @@ export function Home() {
     </div></section>
 
     <section id="pricing" className="pricing2"><div className="wrap center">
-      <Reveal><h2>Free. Really.</h2><p className="lede">Autofill is free and unlimited. AI answers are free with your own OpenAI, Gemini or Claude key, or {PLANS.free} a month with a free account.</p></Reveal>
-      <Reveal className="pro" delay={120}><div><b>Pro</b><span>{PLANS.pro.toLocaleString()} ApplyKit AI requests a month, no key needed.</span></div><p className="price">${PLANS.proPrice}<small>/month</small></p></Reveal>
+      <Reveal><h2>Free. Really.</h2><p className="lede">Autofill on every site is free and unlimited, and so is AI with your own OpenAI, Gemini or Claude key. Pay only if you want ApplyKit’s AI to do more.</p></Reveal>
+      <Plans />
     </div></section>
 
     <section id="faq" className="tight"><div className="wrap"><Faq /></div></section>
