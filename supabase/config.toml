@@ -1,3 +1,11 @@
+project_id = "jobfiller"
+
 # Only the settings JobFiller relies on; `supabase init` fills in the rest if you link a local project.
 [functions.stripe-webhook]
 verify_jwt = false
+
+# Sign-in: the extension returns to https://<extension-id>.chromiumapp.org/auth after Google (chrome.identity).
+# khapojhdjleopeoleapdokdocjngncom is the unpacked development build; add the Web Store ID after the first upload.
+[auth]
+site_url = "https://jobfiller.app"
+additional_redirect_urls = ["https://khapojhdjleopeoleapdokdocjngncom.chromiumapp.org/**", "https://jobfiller.app/**"]

@@ -19,17 +19,21 @@ Deno.serve(async req => {
     }
   }
   if (event.type.startsWith('customer.subscription.')) {
-    const sub = event.data.object as Stripe.Subscription;
-    const pro = event.type !== 'customer.subscription.deleted' && ACTIVE.has(sub.status);
+    // Events can arrive out of order ("created · incomplete" after "updated · active"), so read the subscription's
+    // current state from Stripe instead of trusting the event's copy.
+    const sent = event.data.object as Stripe.Subscription;
+    const sub = await stripe.subscriptions.retrieve(sent.id).catch(() => sent);
+    const pro = sub.status !== 'canceled' && ACTIVE.has(sub.status);
     const item = sub.items.data[0];
     const renews = item?.current_period_end ?? (sub as unknown as { current_period_end?: number }).current_period_end;
     const { data: row } = await admin.from('accounts').select('pass_ends_at').eq('stripe_customer_id', String(sub.customer)).maybeSingle();
     const passLeft = row?.pass_ends_at && Date.parse(row.pass_ends_at) > Date.now();
-    await admin.from('accounts').update({
+    const { error } = await admin.from('accounts').update({
       plan: pro ? 'pro' : passLeft ? 'pass' : 'free', stripe_subscription_id: pro ? sub.id : null,
       plan_interval: pro ? (item?.price?.recurring?.interval === 'year' ? 'year' : 'month') : null,
       plan_renews_at: pro && renews ? new Date(renews * 1000).toISOString() : null,
     }).eq('stripe_customer_id', String(sub.customer));
+    if (error) return new Response('Retry', { status: 500 });
   }
   return new Response('ok');
 });
