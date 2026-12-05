@@ -1,13 +1,10 @@
-// First run, one idea per screen with the product as the hero (see welcome.html): Sam, the practice candidate, shows
-// ApplyKit reading, filling, writing the answers and switching profiles; the user presses Submit on Sam's application
-// and sees it land in the history; then "Now, yours." reads the
-// user's own résumé, greets them by name, pre-picks where they can work from it, and they're ready. The illustration
-// (scenes.js) moves into each screen above its button; screens change with a view transition (onboarding.js).
+// Setup after the lesson (learn.html, see welcome.html): "Now, yours." reads the user's résumé on this computer, greets
+// them by name, pre-picks where they can work from it, and they're ready. Screens change with a view transition.
 const $ = id => document.getElementById(id);
 const OB = globalThis.ApplyKitOnboarding, CFG = globalThis.ApplyKitConfig || {};
 const COUNTRIES = [['Canada', '🇨🇦'], ['United States', '🇺🇸'], ['United Kingdom', '🇬🇧'], ['Australia', '🇦🇺'], ['Germany', '🇩🇪'], ['India', '🇮🇳'], ['Ireland', '🇮🇪'], ['Netherlands', '🇳🇱'], ['Singapore', '🇸🇬']];
 const ALIASES = { 'United States': /^(united states|usa?|u\.s\.a?\.?)$/i, 'United Kingdom': /^(united kingdom|uk|u\.k\.|great britain|england|scotland|wales)$/i };
-const SCREENS = ['reads', 'fills', 'writes', 'profiles', 'submit', 'yours', 'found-step', 'where', 'ready'];
+const SCREENS = ['yours', 'found-step', 'where', 'ready'];
 let draft = null, step = '', signedIn = false;
 const picked = new Set();
 
@@ -24,15 +21,7 @@ function show(id) {
   for (const name of SCREENS) $(name).hidden = name !== id;
   const at = SCREENS.indexOf(id);
   [...$('dots').children].forEach((d, i) => { d.classList.toggle('on', i === at); d.classList.toggle('past', i < at); });
-  // The illustration sits inside the screen, between its words and its button.
-  const screen = $(id), wrap = $('scene-wrap'), scene = screen.dataset.scene;
-  if (scene) {
-    screen.insertBefore(wrap, screen.querySelector('.actions')); wrap.hidden = false;
-    // Sam's application is sent, then lands in the history; Continue appears once it's there.
-    if (id === 'submit') { $('submit-next').hidden = true; $('submit-sub').textContent = 'Nothing is ever sent without you. Go ahead, send Sam’s application.';
-      ApplyKitScenes.mount($('scene'), 'submit', { onSubmit: () => setTimeout(() => { $('submit-sub').textContent = 'Sent, and saved to your history.'; $('submit-next').hidden = false; $('submit-next').focus({ preventScroll: true }); }, 1700) }); }
-    else ApplyKitScenes.mount($('scene'), scene);
-  } else { ApplyKitScenes.unmount($('scene')); wrap.hidden = true; }
+  const screen = $(id);
   const target = screen.querySelector('h1'); target.tabIndex = -1; target.focus({ preventScroll: true });
   history.replaceState(null, '', '#' + id);
 }
@@ -146,4 +135,4 @@ if (OB.accounts) {
 }
 
 const start = location.hash.slice(1);
-show(SCREENS.includes(start) ? start : 'reads');
+show(SCREENS.includes(start) ? start : 'yours');

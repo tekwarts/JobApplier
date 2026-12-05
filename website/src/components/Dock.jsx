@@ -34,32 +34,46 @@ export function Picker({ value, onPick }) {
     <p className="kd-note">Switching updates the fields that come from your profile. Anything you typed stays.</p></>;
 }
 
+// The real dock marks an answer ApplyKit's AI wrote with this pill, in its review sheet (never on the page itself).
+export const AiMark = () => <span className="kd-ai" title="Written by AI. Check it before you submit."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>AI</span>;
+
+// "What <company> will receive": the sheet the real dock shows when the form is ready to submit.
+export function Review({ company, rows, profile, button = 'Submit' }) {
+  return <><div className="kd-sheet-h kd-rh"><b>What {company} will receive</b>{profile ? <ProfileChip profile={profile} /> : null}</div>
+    <dl className="kd-review">{rows.map(([k, v, ai]) => <div key={k}><dt>{ai ? <><AiMark /> </> : null}{k}</dt><dd>{v}</dd></div>)}</dl>
+    <p className="kd-note">ApplyKit presses {company}’s own “{button}” button, nothing else.</p></>;
+}
+
 export function Dock({ glyph, main, sub, tone, chip, button, sheet, className = '' }) {
   return <div className={`kd ${className}`} aria-hidden={sheet || chip?.props?.onClick ? undefined : 'true'}>
     {sheet ? <div className="kd-sheet">{sheet}</div> : null}
     <div className="kd-bar">{glyph}<span className="kd-text"><b>{main}</b>{sub ? <small className={tone || ''}>{sub}</small> : null}</span>{chip}
-      {button ? <span className={`kd-btn${button.off ? ' off' : ''}`}><span className="full">{button.label}</span><span className="short">{button.short || button.label}</span>{button.kbd ? <kbd>⌘↩</kbd> : null}</span> : null}
+      {button ? <span className={`kd-btn${button.off ? ' off' : ''}${button.press ? ' press' : ''}`}><span className="full">{button.label}</span><span className="short">{button.short || button.label}</span>{button.kbd ? <kbd>⌘↩</kbd> : null}{button.cursor ? <i className="kd-cursor" aria-hidden="true" /> : null}{button.yours ? <i className="kd-yours">Your turn</i> : null}</span> : null}
       <svg className="kd-icon fold" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       <svg className="kd-icon more" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
     </div></div>;
 }
 
 // A clock in ticks (default 110 ms) that runs from 0 to `end` while `run` is true and starts over each time it turns on.
-// With reduced motion it jumps to the end.
-export function useTicks(run, end, ms = 110) {
+// With `hold`, it waits that many ticks at the end and plays again, like a looping GIF. With reduced motion it jumps
+// to the end and stays.
+export function useTicks(run, end, ms = 110, hold = 0) {
   const [t, setT] = useState(0);
   useEffect(() => {
     setT(0); if (!run) return;
     if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) { setT(end); return; }
-    const id = setInterval(() => setT(x => { if (x >= end) { clearInterval(id); return x; } return x + 1; }), ms);
+    const id = setInterval(() => setT(x => x >= end + hold ? (hold ? 0 : x) : x + 1), ms);
     return () => clearInterval(id);
-  }, [run, end, ms]);
-  return t;
+  }, [run, end, ms, hold]);
+  return Math.min(t, end);
 }
 
-// When a field is typed in: start tick, chars shown at tick t, and whether it's still typing.
-export function typed(value, start, t, speed) {
-  if (t < start) return { text: '', typing: false };
-  const n = Math.min(value.length, Math.ceil((t - start + 1) * speed));
-  return { text: value.slice(0, n), typing: n < value.length };
+// A counter that goes up every `ms` while `run` is true: use it as a React key to replay a CSS animation.
+export function useLoop(run, ms) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!run || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const id = setInterval(() => setN(x => x + 1), ms); return () => clearInterval(id);
+  }, [run, ms]);
+  return n;
 }

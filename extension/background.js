@@ -440,7 +440,7 @@ const panelOnClick=()=>chrome.sidePanel?.setPanelBehavior?.({openPanelOnActionCl
 panelOnClick();
 chrome.runtime.onInstalled?.addListener(details=>{panelOnClick();syncAutomaticScripts().catch(console.error);
   // A new install opens the one-minute welcome: drop a résumé, confirm it, where you can work, privacy.
-  if(details?.reason==='install')chrome.tabs.create({url:chrome.runtime.getURL('welcome.html')}).catch(()=>{});});
+  if(details?.reason==='install')chrome.tabs.create({url:chrome.runtime.getURL('learn.html')}).catch(()=>{});});
 chrome.runtime.onStartup?.addListener(()=>{syncAutomaticScripts().catch(console.error);ApplyKitSync.now().catch(()=>{});});
 chrome.storage.onChanged?.addListener((changes,area)=>ApplyKitSync.onChanged(changes,area));
 chrome.permissions?.onAdded?.addListener(()=>syncAutomaticScripts().catch(console.error));

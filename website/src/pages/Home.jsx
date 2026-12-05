@@ -40,7 +40,7 @@ export function Home() {
     </div></section>
 
     <section className="chapter alt"><div className="wrap split reverse">
-      <Reveal className="words"><p className="num">2</p><h2>It writes the answers.</h2><p>“Why us?” “Tell us about a time…” Every question your profile can’t answer gets an answer written from your résumé and the job post, marked ✦ AI. Edit anything, or don’t.</p></Reveal>
+      <Reveal className="words"><p className="num">2</p><h2>It writes the answers.</h2><p>“Why us?” “Tell us about a time…” Every question your profile can’t answer gets an answer written from your résumé and the job post. The dock marks each one AI, so you know what to read before you submit.</p></Reveal>
       <WritesVisual />
     </div></section>
 

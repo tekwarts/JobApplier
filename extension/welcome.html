@@ -1,45 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welcome · ApplyKit</title>
-<link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="welcome.css"><link rel="stylesheet" href="onboarding.css"><link rel="stylesheet" href="scenes.css"></head>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="welcome.css"><link rel="stylesheet" href="onboarding.css"></head>
 <body>
-<!-- First run. One idea per screen, the product as the hero:
-     reads → fills → writes the answers → many profiles → you press Submit (hands-on, on Sam's practice application;
-     it lands in the history) → "Now, yours." (drop your
-     résumé, or not now) → "Hello, <name>." (what was found) → where you can work (pre-picked from the résumé) →
-     "You're ready." (privacy in one line, optional Google backup). Illustrations: scenes.js; transitions: onboarding.js. -->
+<!-- Setup after the lesson (learn.html): "Now, yours." (drop your résumé, or not now) → "Hello, <name>." (what was
+     found) → where you can work (pre-picked from the résumé) → "You're ready." (privacy in one line, optional Google
+     backup). Screens change with a view transition (onboarding.js). -->
 <header class="top"><img src="icons/icon48.png" alt="ApplyKit" width="28" height="28"><ol class="dots" id="dots" aria-hidden="true"></ol></header>
 
 <main class="stage">
-  <section class="screen" id="reads" data-scene="upload" aria-labelledby="h-reads" hidden>
-    <p class="eyebrow">Meet ApplyKit</p>
-    <h1 id="h-reads">It reads your résumé.</h1>
-    <p class="sub">Once. On your computer.</p>
-    <div class="actions"><button type="button" class="cta" data-go="fills">Continue</button></div>
-  </section>
-
-  <section class="screen" id="fills" data-scene="fill" aria-labelledby="h-fills" hidden>
-    <h1 id="h-fills">It fills the application.</h1>
-    <p class="sub">Every field, every dropdown, your résumé file. On Workday, Greenhouse, Lever and more.</p>
-    <div class="actions"><button type="button" class="cta" data-go="writes">Continue</button></div>
-  </section>
-
-  <section class="screen" id="writes" data-scene="write" aria-labelledby="h-writes" hidden>
-    <h1 id="h-writes">It writes the answers.</h1>
-    <p class="sub">“Why us?” and every other question, from your résumé and the job post.</p>
-    <div class="actions"><button type="button" class="cta" data-go="profiles">Continue</button></div>
-  </section>
-
-  <section class="screen" id="profiles" data-scene="switch" aria-labelledby="h-profiles" hidden>
-    <h1 id="h-profiles">One you. Many profiles.</h1>
-    <p class="sub">A résumé for each kind of job. Switch in one tap.</p>
-    <div class="actions"><button type="button" class="cta" data-go="submit">Continue</button></div>
-  </section>
-
-  <section class="screen" id="submit" data-scene="submit" aria-labelledby="h-submit" hidden>
-    <h1 id="h-submit">You press Submit.</h1>
-    <p class="sub" id="submit-sub">Nothing is ever sent without you. Go ahead, send Sam’s application.</p>
-    <div class="actions"><button type="button" class="cta" id="submit-next" data-go="yours" hidden>Continue</button></div>
-  </section>
-
   <section class="screen" id="yours" aria-labelledby="h-yours" hidden>
     <h1 id="h-yours">Now, yours.</h1>
     <p class="sub">Drop your résumé to try it for real. It’s read on this computer.</p>
@@ -49,7 +16,7 @@
       <input id="file" type="file" accept=".pdf,.doc,.docx,application/pdf" class="sr">
     </label>
     <p class="error" id="error" role="alert" hidden></p>
-    <div class="actions quiet-row"><a class="link" href="app/window.html#profiles">Not now</a></div>
+    <div class="actions quiet-row"><a class="link" href="learn.html">Back to the lesson</a><a class="link" href="app/window.html#profiles">Not now</a></div>
   </section>
 
   <section class="screen" id="found-step" aria-labelledby="h-found" hidden>
@@ -81,7 +48,6 @@
     </div>
   </section>
 
-  <div class="scene-wrap" id="scene-wrap"><p class="scene-cap"><i></i>Sam Rivera · practice candidate</p><div id="scene"></div></div>
 </main>
-<script src="config.js"></script><script src="ai-extract.js"></script><script src="resume-store.js"></script><script src="client.js"></script><script src="application-policy.js"></script><script src="profile-model.js"></script><script src="resume-text.js"></script><script src="pdf-layout.js"></script><script src="resume-parser.js"></script><script src="resume-import.js"></script><script src="onboarding.js"></script><script src="scenes.js"></script><script src="welcome.js"></script>
+<script src="config.js"></script><script src="ai-extract.js"></script><script src="resume-store.js"></script><script src="client.js"></script><script src="application-policy.js"></script><script src="profile-model.js"></script><script src="resume-text.js"></script><script src="pdf-layout.js"></script><script src="resume-parser.js"></script><script src="resume-import.js"></script><script src="onboarding.js"></script><script src="welcome.js"></script>
 </body></html>
