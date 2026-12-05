@@ -27,6 +27,9 @@ export function useData() {
   }, []);
   return { S, files };
 }
+// Applications can't go without these: each is marked required, and a profile can't be saved or confirmed while one is empty.
+export const REQUIRED = { firstName: 'First name', lastName: 'Last name', phone: 'Phone', city: 'City', address: 'Street address', postalCode: 'Postal code' };
+export const missingRequired = p => Object.keys(REQUIRED).filter(k => !String(p?.[k] ?? '').trim());
 export const profileOf = S => S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0] || null;
 export const prefsOf = S => POL().effective(S.applicationPreferences, profileOf(S) || {});
 export const fileFor = (S, files, p) => { const id = S.resumeSelections?.[p.id] ?? p.resumeId; return files.find(r => r.id === id) || null; };

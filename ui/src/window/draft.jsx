@@ -27,10 +27,11 @@ export function useDraft(apply) {
 }
 
 // The Save bar under a form (or one section of it): Save is the only way changes are written.
-export function SaveBar({ draft, only, label = 'Save changes', className = '' }) {
+// blocked: why Save can't run yet (required fields left empty); Save stays off until it's fixed.
+export function SaveBar({ draft, only, label = 'Save changes', className = '', blocked = '' }) {
   const dirty = only ? only.some(k => draft.has(k)) : draft.dirty;
   return <div className={cx('flex flex-wrap items-center justify-end gap-2', className)}>
-    <span role="status" className={cx('mr-auto text-[12.5px]', dirty ? 'font-medium text-warn' : 'text-ink-4')}>{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
+    <span role="status" className={cx('mr-auto text-[12.5px]', dirty || blocked ? 'font-medium text-warn' : 'text-ink-4')}>{blocked || (dirty ? 'Unsaved changes' : 'All changes saved')}</span>
     {dirty ? <Button variant="tint" size="sm" disabled={draft.busy} onClick={() => draft.discard(only)}>Discard</Button> : null}
-    <Button size="sm" icon="check" disabled={!dirty || draft.busy} onClick={() => draft.save(only)}>{draft.busy ? 'Saving…' : label}</Button></div>;
+    <Button size="sm" icon="check" disabled={!dirty || draft.busy || Boolean(blocked)} onClick={() => draft.save(only)}>{draft.busy ? 'Saving…' : label}</Button></div>;
 }

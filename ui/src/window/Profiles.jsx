@@ -7,14 +7,15 @@ import { Avatar, Button, Chip, Flag, Grid, Icon, IconButton, MonthField, Segment
 import { COUNTRIES } from '../lib/flags.js';
 import { TONES } from '../lib/icons.js';
 import { cx } from '../lib/cx.js';
-import { fileFor, put, role } from './data.js';
+import { REQUIRED, fileFor, missingRequired, put, role } from './data.js';
 import { Dialog } from './bits.jsx';
 import { ConfirmProfile } from './Confirm.jsx';
 import { SaveBar, useDraft } from './draft.jsx';
 import { accountsOn, entOf } from './Account.jsx';
 
 // What each section's Save writes.
-const SECTION_KEYS = { contact: ['firstName', 'lastName', 'preferredName', 'email', 'phone', 'country', 'city', 'address', 'address2', 'state', 'postalCode'], summary: ['jobTitle', 'currentCompany', 'summary'],
+const needs = list => list.length ? `Required: ${list.map(k => REQUIRED[k]).join(', ')}` : '';
+const SECTION_KEYS = { contact: ['firstName', 'lastName', 'preferredName', 'email', 'phone', 'country', 'city', 'address', 'state', 'postalCode'], summary: ['jobTitle', 'currentCompany', 'summary'],
   experience: ['workHistory'], education: ['education'], skills: ['technicalSkills'], links: ['linkedin', 'github', 'portfolio'] };
 const TONE = { contact: 'blue', summary: 'pink', experience: 'amber', education: 'violet', skills: 'teal', links: 'green' };
 const EMP = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance', 'Temporary'];
@@ -214,7 +215,10 @@ export function Profiles({ S, files, act, toast, go, route }) {
   };
   saveRef.current = save;
   const stage = (key, v, change) => D.stage(key, v, p[key] ?? '', change);
-  const field = (key, label, icon, n, extra = {}) => <TextField key={key} label={label} icon={icon} value={cur[key] || ''} style={span(n)} onCommit={v => stage(key, v, { type: 'field', key, label, old: p[key] || '', now: v })} {...extra} />;
+  // Required fields carry "*" and can't be emptied.
+  const field = (key, label, icon, n, { validate, ...extra } = {}) => <TextField key={key} {...extra} label={REQUIRED[key] ? `${label} *` : label} icon={icon} value={cur[key] || ''} style={span(n)}
+    validate={REQUIRED[key] ? v => !v ? `${REQUIRED[key]} is required` : validate?.(v) || '' : validate} onCommit={v => stage(key, v, { type: 'field', key, label, old: p[key] || '', now: v })} />;
+  const missing = missingRequired(cur);
   const commitEntry = (list, i, key, v, label) => {
     const arr = [...(list === 'workHistory' ? work : edu)], old = arr[i]?.[key], m = MATCH[list], e = { ...arr[i], [key]: v };
     if (key === 'current' && v) e.endDate = '';
@@ -234,7 +238,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
   const replaceFile = async f => { if (!f) return; try { const stored = await globalThis.ApplyKitResumeImport.store(f); const sel = { ...(S.resumeSelections || {}) }; delete sel[p.id];
     await chrome.storage.local.set({ resumeSelections: sel }); await act.saveProfile(p.id, { resumeId: stored.id }, `Now sending ${stored.name || f.name}`); setLeft('pdf'); } catch (e) { toast(e.message); } };
 
-  const done = { contact: Boolean(p.firstName && p.email && p.phone), summary: Boolean(p.jobTitle && p.summary), experience: work.length > 0 && work.every(e => e.title && e.company && e.startDate),
+  const done = { contact: Boolean(p.email) && !missingRequired(p).length, summary: Boolean(p.jobTitle && p.summary), experience: work.length > 0 && work.every(e => e.title && e.company && e.startDate),
     education: edu.length > 0 && edu.every(e => e.school && (e.degree || e.degreeLevel)), skills: skills.length >= 3, links: Boolean(p.linkedin) };
   const nDone = Object.values(done).filter(Boolean).length;
   const defs = [
@@ -302,9 +306,9 @@ export function Profiles({ S, files, act, toast, go, route }) {
                 {field('email', 'Email', 'mail', 6, { type: 'email', validate: emailOk })}
                 <Select label="Country code" icon="phone" style={span(2)} value={phone.country} options={Object.keys(DIAL).map(n => ({ value: n, label: `+${DIAL[n]}`, desc: n, country: n }))}
                   onChange={c => { const now = `+${DIAL[c]} ${phone.rest}`.trim(); stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
-                <TextField label="Phone" icon="phone" type="tel" style={span(4)} value={phone.rest} onCommit={v => { const now = phone.code ? `+${phone.code} ${v}`.trim() : v; stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
+                <TextField label="Phone *" icon="phone" type="tel" style={span(4)} value={phone.rest} validate={v => !v ? 'Phone is required' : ''} onCommit={v => { const now = phone.code ? `+${phone.code} ${v}`.trim() : v; stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
                 <Select label="Country you live in" icon="globe" style={span(3)} value={cur.country || ''} options={countryOpts(cur.country)} onChange={v => stage('country', v, { type: 'field', key: 'country', label: 'Country', old: p.country || '', now: v })} />
-                {field('city', 'City', 'pin', 3)}{field('address', 'Street address', 'home', 4)}{field('address2', 'Apt or unit', 'home', 2)}{field('state', 'Province / state', 'pin', 3)}{field('postalCode', 'Postal code', 'pin', 3)}</Grid>
+                {field('city', 'City', 'pin', 3)}{field('address', 'Street address', 'home', 6)}{field('state', 'Province / state', 'pin', 3)}{field('postalCode', 'Postal code', 'pin', 3)}</Grid>
               : k === 'summary' ? <Grid cols={6}>{field('jobTitle', 'Headline · current title', 'spark', 3)}{field('currentCompany', 'Current company', 'building', 3)}{field('summary', 'Summary', 'pen', 6, { multiline: true, rows: 4 })}</Grid>
               : k === 'experience' ? entries('workHistory', 'Add a position')
               : k === 'education' ? entries('education', 'Add a school')
@@ -315,7 +319,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
                 <TextField label="Add a skill, then Return" icon="plus" value={newSkill} className="max-w-[360px]" onChange={setNewSkill}
                   onCommit={v => { const s = v.trim(); setNewSkill(''); if (s && !skills.some(x => x.toLowerCase() === s.toLowerCase())) setSkills([...skills, s], { type: 'skill', skill: s, add: true }); }} /></>
               : <Grid cols={6}>{field('linkedin', 'LinkedIn', 'link', 6, { type: 'url', hint: 'linkedin.com/in/…' })}{field('github', 'GitHub', 'code', 3, { type: 'url' })}{field('portfolio', 'Portfolio or website (optional)', 'globe', 3, { type: 'url' })}</Grid>}
-              <SaveBar draft={D} only={SECTION_KEYS[k]} className="border-t border-[#F1F2F4] pt-3" />
+              <SaveBar draft={D} only={SECTION_KEYS[k]} blocked={k === 'contact' ? needs(missing) : ''} className="border-t border-[#F1F2F4] pt-3" />
             </Section>)}
           </div>
         </main>

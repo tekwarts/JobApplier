@@ -8,6 +8,7 @@ import { COUNTRIES } from '../lib/flags.js';
 import { cx } from '../lib/cx.js';
 import { QuestionRow, answersDraft, topics } from './Common.jsx';
 import { useDraft } from './draft.jsx';
+import { REQUIRED } from './data.js';
 import { role } from './data.js';
 import { Dialog } from './bits.jsx';
 
@@ -31,8 +32,10 @@ export function ConfirmProfile({ open, p, S, act, onClose, onEdit }) {
   ];
   const step = steps[Math.min(at, steps.length - 1)], last = at >= steps.length - 1;
   const cur = k => details.val(k, p[k] || ''), save = (key, value) => details.stage(key, value, p[key] || '');
-  const field = (key, label, icon, n, extra = {}) => <TextField key={key} label={label} icon={icon} value={cur(key)} style={span(n)} onCommit={v => save(key, v)} {...extra} />;
-  const missing = ['firstName', 'lastName', 'email', 'phone'].filter(k => !String(cur(k)).trim());
+  const field = (key, label, icon, n, { validate, ...extra } = {}) => <TextField key={key} {...extra} label={REQUIRED[key] ? `${label} *` : label} icon={icon} value={cur(key)} style={span(n)}
+    validate={REQUIRED[key] ? v => !v ? `${REQUIRED[key]} is required` : validate?.(v) || '' : validate} onCommit={v => save(key, v)} />;
+  const savedMissing = Object.keys(REQUIRED).filter(k => !String(p[k] ?? '').trim());
+  const missing = Object.keys(REQUIRED).filter(k => !String(cur(k)).trim()), stuck = step.id === 'details' && missing.length > 0;
   const dirty = details.dirty || answers.dirty, busy = details.busy || answers.busy;
   const next = async () => { await details.save(); await answers.save(); setAt(at + 1); };
   const work = Array.isArray(p.workHistory) ? p.workHistory : [], edu = Array.isArray(p.education) ? p.education : [];
@@ -64,17 +67,18 @@ export function ConfirmProfile({ open, p, S, act, onClose, onEdit }) {
     : <div className="overflow-visible rounded-2xl bg-white shadow-[0_0_0_1px_#ECEDF0]">{step.rows.map(r => <QuestionRow key={r[0]} r={r} S={S} act={act} draft={answers} />)}</div>;
 
   return <Dialog open={open} onClose={close} title={`Confirm what JobFiller fills in · ${role(p)}`} width={760}>
-    <div className="flex flex-wrap gap-1" aria-label={`Step ${at + 1} of ${steps.length}`}>{steps.map((s, i) => <button key={s.id} type="button" aria-label={s.title} title={s.title} onClick={() => setAt(i)}
+    <div className="flex flex-wrap gap-1" aria-label={`Step ${at + 1} of ${steps.length}`}>{steps.map((s, i) => <button key={s.id} type="button" aria-label={s.title} title={s.title} onClick={() => { if (!(stuck && i > at)) setAt(i); }}
       className={cx('h-1.5 flex-1 rounded-full transition', i < at ? 'bg-[#8FD3B0]' : i === at ? 'bg-accent' : 'bg-[#E3E5E9]')} />)}</div>
     <div className="flex items-center gap-3" style={toneVars(step.tone)}><Tile icon={step.icon} tone={step.tone} size={36} />
       <div className="min-w-0 flex-1"><div className="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-4">Step {at + 1} of {steps.length}</div><h3 className="m-0 text-[17px] font-semibold">{step.title}</h3></div></div>
     {step.note ? <p className="-mt-1 m-0 text-[13px] text-ink-3">{step.note}</p> : null}
     <div className="max-h-[min(520px,58vh)] overflow-y-auto overscroll-contain px-0.5 py-0.5">{body}</div>
-    {step.id === 'details' && missing.length ? <p role="status" className="m-0 flex items-center gap-1.5 text-[12.5px] text-warn"><Icon name="help" size={13} />Add your {missing.map(k => ({ firstName: 'first name', lastName: 'last name', email: 'email', phone: 'phone' })[k]).join(', ')}: almost every application asks for {missing.length === 1 ? 'it' : 'them'}.</p> : null}
+    {last && savedMissing.length ? <p role="status" className="m-0 text-[12.5px] font-medium text-warn">Go back to Your details and fill in: {savedMissing.map(k => REQUIRED[k]).join(', ')}.</p> : null}
+    {stuck ? <p role="status" className="m-0 flex items-center gap-1.5 text-[12.5px] font-medium text-warn"><Icon name="help" size={13} />Required before you go on: {missing.map(k => REQUIRED[k]).join(', ')}.</p> : null}
     <div className="flex items-center gap-2">
       {at > 0 ? <Button variant="tint" disabled={busy} onClick={() => setAt(at - 1)}>Back</Button> : <Button variant="tint" onClick={close}>Later</Button>}
       <span className="flex-1" />
       {dirty ? <span role="status" className="text-[12.5px] font-medium text-warn">Unsaved changes</span> : null}
-      {last ? <Button icon="check" onClick={confirm}>Confirm {role(p)}</Button> : <Button disabled={busy} onClick={next}>{busy ? 'Saving…' : dirty ? 'Save & next' : 'Looks right, next'}</Button>}</div>
+      {last ? <Button icon="check" disabled={savedMissing.length > 0} onClick={confirm}>Confirm {role(p)}</Button> : <Button disabled={busy || stuck} onClick={next}>{busy ? 'Saving…' : dirty ? 'Save & next' : 'Looks right, next'}</Button>}</div>
   </Dialog>;
 }

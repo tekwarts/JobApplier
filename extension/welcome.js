@@ -125,7 +125,7 @@ $('countries-next').onclick = async () => {
 if (OB.accounts) {
   $('privacy').href = `${CFG.siteUrl}/privacy.html`;
   const FREE = globalThis.ApplyKitPlans?.PLANS.free;
-  if (FREE) $('backup-note').firstChild.textContent = `Optional. Sync across computers, plus ${FREE.aiResponses} JobFiller AI responses a month, free. `;
+  if (FREE) $('backup-note').firstChild.textContent = 'Optional. Sync across computers, plus JobFiller AI that writes answers your profile doesn’t cover, free. ';
   ApplyKitClient.request({ type: 'account:state' }).then(s => { signedIn = Boolean(s?.account); $('backup').hidden = signedIn; }).catch(() => { $('backup').hidden = false; });
   $('google').onclick = async () => {
     $('google').disabled = true; $('google-label').textContent = 'Opening Google…'; $('auth-error').hidden = true;

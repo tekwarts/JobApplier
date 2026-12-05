@@ -1,4 +1,4 @@
-// Your JobFiller account (optional): Google sign-in, the plan and its JobFiller AI allowance, cloud sync, and deleting
+// Your JobFiller account (optional): Google sign-in, the plan and its benefits, cloud sync, and deleting
 // it all. The background worker holds the session (extension/account.js, extension/sync.js); this page only sends
 // account:* requests and shows chrome.storage.local `account`, `accountPrefs` and `syncMeta`.
 import { useEffect, useState } from 'react';
@@ -10,7 +10,6 @@ import { Dialog, PageTitle } from './bits.jsx';
 const ask = message => globalThis.ApplyKitClient.request(message);
 const CFG = () => globalThis.ApplyKitConfig || {};
 export const accountsOn = () => Boolean(CFG().supabaseUrl && CFG().supabaseAnonKey);
-const ago = t => { if (!t) return 'Not yet'; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'Just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : prettyDay(new Date(t).toISOString()); };
 
 export function GoogleButton({ onClick, busy, className = '' }) {
   return <button type="button" onClick={onClick} disabled={busy} className={cx('inline-flex h-11 items-center justify-center gap-3 rounded-xl border border-[#DADCE0] bg-white px-5 text-[14.5px] font-semibold text-[#1F1F1F] transition hover:bg-[#F8F9FA] active:scale-[.98] disabled:opacity-60', className)}>
@@ -21,8 +20,8 @@ export function GoogleButton({ onClick, busy, className = '' }) {
 function SignedOut({ toast }) {
   const [busy, setBusy] = useState(false);
   const signIn = async () => { setBusy(true); try { await ask({ type: 'account:sign-in' }); toast('Signed in. Your data is syncing.'); } catch (e) { toast(e.message); } finally { setBusy(false); } };
-  const P = globalThis.ApplyKitPlans?.PLANS || {};
-  const perks = [['spark', 'JobFiller AI, built in', `${P.free?.aiResponses} AI responses a month, free. ${P.pro?.aiResponses?.toLocaleString('en-US')} on Premium.`],
+  // Benefits only: what signing in gives, never counts or limits.
+  const perks = [['spark', 'JobFiller AI, built in', 'Writes answers to the questions your profile doesn’t cover, and reads your résumé into a profile.'],
     ['upload', 'Back up and sync', 'Profiles, résumés, answers and history, on every computer you sign in on.'],
     ['lock', 'Still private', 'Job-site passwords never leave this browser.']];
   return <section className="grid max-w-[640px] gap-6 rounded-[26px] bg-white p-8 shadow-card max-sm:p-5">
@@ -35,8 +34,8 @@ function SignedOut({ toast }) {
   </section>;
 }
 
-// The plan card: what this plan includes, its JobFiller AI allowance (AI responses a month), the switch for JobFiller
-// AI, and the way up: Premium. Autofill and submission are free on every plan.
+// The plan card: what this plan gives you (benefits, never usage counts), the switch for JobFiller AI, and the way up:
+// Premium. Autofill and submission are free on every plan.
 const PL = () => globalThis.ApplyKitPlans;
 export const entOf = S => PL()?.entitlements(S.account, accountsOn()) || { id: 'local', profiles: Infinity, aiResume: false };
 const n = v => Number(v).toLocaleString('en-US');
@@ -45,23 +44,21 @@ function Offer({ busy, bill }) {
   return <div className="grid gap-3 rounded-2xl bg-accent-wash p-4">
     <div className="min-w-0"><b className="block text-[15px]">Premium</b>
       <span className="text-[12.5px] text-ink-2">{P.pro.price.month} a month · cancel anytime</span></div>
-    <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px] text-ink-2">{[`${n(P.pro.aiResponses)} AI responses a month`, 'Unlimited profiles'].map(x =>
+    <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px] text-ink-2">{['JobFiller AI on every application you send', 'Unlimited profiles, one for every kind of job'].map(x =>
       <li key={x} className="flex items-center gap-2"><Icon name="check" size={13} className="text-accent" />{x}</li>)}</ul>
     <Button icon="zap" className="justify-self-start" disabled={!!busy} onClick={() => bill('checkout', { plan: 'pro', interval: 'month' })}>{busy === 'pro' ? 'Opening…' : 'Upgrade to Premium'}</Button></div>;
 }
 function Plan({ S, toast }) {
-  const a = S.account, ent = entOf(S), paid = ent.id === 'pro', limit = ent.aiResponses, used = Math.min(a.aiUsed || 0, limit), ai = S.aiSettings || {};
+  const a = S.account, ent = entOf(S), paid = ent.id === 'pro', ai = S.aiSettings || {};
   const [busy, setBusy] = useState('');
   const bill = async (action, opts = {}) => { setBusy(opts.plan || action); try { await ask({ type: 'account:billing', action, ...opts }); } catch (e) { toast(e.message); } finally { setBusy(''); } };
   const hosted = v => chrome.storage.local.set({ aiSettings: { ...ai, hosted: v } }).then(() => toast(v ? 'JobFiller AI is on' : 'JobFiller AI is off'));
   const status = paid ? <Chip tone="good" icon="check">{a.plan === 'pass' && a.passEnds ? `Until ${prettyDay(a.passEnds)}` : a.renews ? `Renews ${prettyDay(a.renews)}` : 'Active'}</Chip> : null;
   return <Card tone={paid ? 'green' : 'blue'} icon="spark" title={paid ? 'JobFiller Premium' : 'Free plan'} action={status}>
     <div className="grid gap-4">
-      <div className="grid gap-2"><div className="flex items-baseline justify-between text-sm"><span className="text-ink-2">AI responses this month</span><b className="tabular-nums">{n(used)} / {n(limit)}</b></div>
-        <div className="h-2 overflow-hidden rounded-full bg-[#ECEDEF]"><div className={cx('h-2 rounded-full transition-all', used >= limit ? 'bg-bad' : used >= limit * .8 ? 'bg-warn-dot' : 'bg-accent')} style={{ width: `${limit ? Math.max(2, used / limit * 100) : 0}%` }} /></div>
-        <span className="text-[12.5px] text-ink-3">Each answer JobFiller AI writes for a page, or each résumé it reads, is one response. Resets on the 1st.</span></div>
       <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px]">
-        {[['Autofill and submission', 'Free and unlimited, on every plan'], ['Profiles', Number.isFinite(ent.profiles) ? `Up to ${ent.profiles} (${S.profiles.length} used)` : 'Unlimited'],
+        {[['JobFiller AI', paid ? 'Writes answers on every application and reads your résumés' : 'Writes answers your profile doesn’t cover and reads your résumé'],
+          ['Autofill and submission', 'Free and unlimited, on every plan'], ['Profiles', Number.isFinite(ent.profiles) ? `Up to ${ent.profiles}` : 'Unlimited, one for every kind of job'],
           ['Continues pages and submits for you', 'Every plan, and you can always stop it'],
           ['Backup, sync and history', 'Every plan']].map(([t, d]) =>
           <li key={t} className="flex items-start gap-2"><Icon name="check" size={13} className="mt-1 text-good" /><span><b className="font-medium">{t}</b> <span className="text-ink-3">· {d}</span></span></li>)}</ul>
@@ -72,26 +69,7 @@ function Plan({ S, toast }) {
     </div></Card>;
 }
 
-function Sync({ S, toast }) {
-  const on = S.accountPrefs?.sync !== false, m = S.syncMeta || {}, [busy, setBusy] = useState(false), [wipe, setWipe] = useState(false);
-  const toggle = async v => { await chrome.storage.local.set({ accountPrefs: { ...S.accountPrefs, sync: v } }); toast(v ? 'Sync is on' : 'Sync is off. Your cloud copy stays until you delete it.'); if (v) ask({ type: 'account:sync' }).catch(e => toast(e.message)); };
-  const now = async () => { setBusy(true); try { await ask({ type: 'account:sync' }); toast('Synced'); } catch (e) { toast(e.message); } finally { setBusy(false); } };
-  const doWipe = async () => { setWipe(false); try { await ask({ type: 'account:wipe-sync' }); toast('Your synced data was deleted from JobFiller’s servers. This computer keeps its copy.'); } catch (e) { toast(e.message); } };
-  return <Card tone="blue" icon="upload" title="Backup & sync" action={<Switch checked={on} label="Sync" onChange={toggle} />}>
-    <div className="grid gap-3 text-sm">
-      <p className="m-0 text-ink-2">Profiles, résumés, Q&A answers, preferences and application history.</p>
-      <p className="m-0 flex items-center gap-2 text-[12.5px] text-ink-3"><Icon name="lock" size={13} />Job-site passwords stay on this computer.</p>
-      {on ? <div className={cx('flex items-center gap-2 rounded-xl px-3 py-2 text-[13px]', m.error ? 'bg-bad-wash text-bad' : 'bg-tint text-ink-2')}>
-        <Icon name={m.error ? 'help' : 'check'} size={14} /><span className="flex-1">{m.error ? `Last sync failed: ${m.error}` : `Last synced: ${ago(m.lastSync)}`}</span>
-        <Button variant="quiet" size="sm" disabled={busy} onClick={now}>{busy ? 'Syncing…' : 'Sync now'}</Button></div> : null}
-      <Button variant="quiet" size="sm" className="justify-self-start" onClick={() => setWipe(true)}>Delete synced data…</Button>
-    </div>
-    <Dialog open={wipe} onClose={() => setWipe(false)} title="Delete synced data?">
-      <p className="m-0 text-sm text-ink-2">Removes your profiles, résumés and answers from JobFiller’s servers and turns sync off. This computer keeps its copy.</p>
-      <div className="flex justify-end gap-2"><Button variant="tint" onClick={() => setWipe(false)}>Cancel</Button><Button variant="danger" onClick={doWipe}>Delete</Button></div></Dialog>
-  </Card>;
-}
-
+// Backup & sync runs by itself while signed in (sync.js); there are no controls for it on this page.
 export function Account({ S, toast }) {
   const a = S.account, [del, setDel] = useState(false);
   // Fresh plan usage and a sync round whenever this page opens.
@@ -107,7 +85,7 @@ export function Account({ S, toast }) {
           {a.avatar ? <img src={a.avatar} alt="" referrerPolicy="no-referrer" className="h-12 w-12 rounded-full" /> : <Tile icon="user" tone="blue" size={48} round />}
           <div className="min-w-0 flex-1"><b className="block truncate text-[16px] font-semibold">{a.name || a.email}</b><span className="block truncate text-[13px] text-ink-3">{a.email} · Google</span></div>
           <Button variant="tint" onClick={out}>Sign out</Button></section>
-        <div className="grid items-start gap-[18px] lg:grid-cols-2"><Plan S={S} toast={toast} /><Sync S={S} toast={toast} /></div>
+        <div className="grid max-w-[720px] items-start gap-[18px]"><Plan S={S} toast={toast} /></div>
         <button type="button" onClick={() => setDel(true)} className="justify-self-start text-[13px] text-bad hover:underline">Delete my JobFiller account…</button>
         <Dialog open={del} onClose={() => setDel(false)} title="Delete your JobFiller account?">
           <p className="m-0 text-sm text-ink-2">Cancels any subscription and permanently deletes your account and everything synced to it. Profiles on this computer stay.</p>
