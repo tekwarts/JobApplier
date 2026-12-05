@@ -42,7 +42,7 @@ export function Accounts({ S, toast }) {
             {toggle('autoCreate', 'Create accounts for me', 'When a site asks you to register before applying', 'plus', 'blue', val('autoCreate'))}
             {toggle('enabled', 'Sign me in automatically', 'On sites where you already have an account', 'send', 'green', val('enabled'))}</div>
           <SaveBar draft={draft} className="border-t border-[#F1F2F4] pt-3" />
-          <p className="m-0 text-xs text-ink-3">Kept only in this browser and not encrypted. It is sent only to Workday and SuccessFactors pages, never with your profile. JobFiller tries each site once, so a wrong password never locks you out.</p>
+          <p className="m-0 text-xs text-ink-3">Kept only in this browser and not encrypted. It is sent only to Workday, SuccessFactors and iCIMS pages, never with your profile. JobFiller tries each site once, so a wrong password never locks you out.</p>
           {acct.password ? <Button variant="danger" size="sm" icon="trash" className="justify-self-start" onClick={async () => { const before = acct; await chrome.storage.local.set({ workdayAccount: null }); setPw(null); draft.discard(); toast('Login removed', () => chrome.storage.local.set({ workdayAccount: before })); }}>Remove login</Button> : null}
         </div></Card></div>
   </div>;

@@ -374,7 +374,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     // The job-site login goes only to a Workday or SuccessFactors host's own content script, never with profile data.
     // The same saved job-site login serves SuccessFactors career sites (career*.sapsf.com/.eu).
     if(message.type==='application:workday-credentials'||message.type==='application:site-credentials'){
-      if(!['Workday','SuccessFactors'].includes(ApplyKitAdapters.detect(new URL(sender.url).hostname)))throw Error('The saved job-site login is only available on Workday and SuccessFactors sites.');
+      // iCIMS creates the candidate account inside the application form (Password + Re-enter), so it gets the same login.
+      if(!['Workday','SuccessFactors','iCIMS'].includes(ApplyKitAdapters.detect(new URL(sender.url).hostname)))throw Error('The saved job-site login is only available on Workday, SuccessFactors and iCIMS sites.');
       const {workdayAccount:account}=await chrome.storage.local.get('workdayAccount');
       if(!account?.password||account.enabled===false)return null;
       return {email:account.email||current.profile.email||'',password:account.password,autoCreate:account.autoCreate!==false};

@@ -189,10 +189,31 @@
     else recordLearn(el,value);
     schedule();
   }
+  // ── New-account passwords inside an application (iCIMS): "new-password" boxes, or a password box with its re-enter box.
+  // A sign-in box (one current-password field) is never one of them. Filled with the saved job-site password when
+  // "Create accounts for me" is on; otherwise the dock asks, and the answer is never saved or learned.
+  function accountPasswords(){
+    const all=fields().filter(el=>el.type==='password'&&E.visible(el)&&!el.disabled&&!el.readOnly&&!el.closest('[data-applykit-ui]'));
+    return all.length>=2||all.some(el=>el.autocomplete==='new-password')?all:[];
+  }
+  let passwordTried=false;
+  async function fillPasswords(){
+    const boxes=accountPasswords().filter(el=>!el.value);if(!boxes.length||passwordTried)return false;
+    passwordTried=true;
+    const login=await send({type:'application:site-credentials'}).catch(()=>null);
+    if(!login?.password||login.autoCreate===false)return false;
+    for(const el of boxes){setValue(el,login.password);el.dispatchEvent(new KeyboardEvent('keyup',{key:'a',bubbles:true}));counts.add(E.identity(el));}
+    ui?.flash?.(boxes);return true;
+  }
+  function typePassword(item,value){
+    for(const el of accountPasswords()){setValue(el,value);el.dispatchEvent(new KeyboardEvent('keyup',{key:'a',bubbles:true}));state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);}
+    schedule();return {ok:true};
+  }
   // Any other question is typed in the dock too: a dropdown is searched with the text and its match picked (iCIMS address
   // lookups, type-to-search lists); anything else gets the text. Only file uploads are left to the page.
   async function typeAnswer(item,value,remember){
     const el=item.el;if(!el?.isConnected)return {error:'This question is no longer on the page.'};
+    if(el.type==='password')return typePassword(item,value);
     if(!(customCombo(el)||el.tagName==='SELECT')){answerInline(item,value,remember);return {ok:true};}
     const key=E.identity(el);state.manual.add(el);state.manualKeys.add(key);state.touched.add(el);state.machineParsed.delete(el);
     let ok=false;try{ok=await E.selectCombo(el,value,'answer',selection?.profile||{},state);}catch{}
@@ -224,10 +245,21 @@
     const peers=box?[...box.querySelectorAll('button[aria-pressed]')].filter(b=>E.visible(b)):[];
     return peers.length>1&&peers.length<=12?peers:null;
   }
+  // A group of tick boxes ("check all that apply": As an employee / … / Not Applicable): the boxes of one question,
+  // found the same way the form's questions are grouped, or by a shared name. A lone "I agree" box is not a group.
+  function boxPeers(el){
+    if(el?.type!=='checkbox'||isAck(el))return null;
+    const box=el.closest('fieldset,[role="group"],[data-automation-id^="formField"],.ashby-application-form-field-entry,[data-field-path],.field,.application-question');
+    let peers=box?[...box.querySelectorAll('input[type=checkbox]')]:[];
+    if(peers.length<2&&el.name)peers=[...document.getElementsByName(el.name)].filter(b=>b.type==='checkbox');
+    peers=peers.filter(b=>E.visible(b)||b.labels?.[0]&&E.visible(b.labels[0]));
+    return peers.length>1&&peers.length<=40?peers:null;
+  }
   function choicesFor(el){
     if(!el?.isConnected)return null;
     if(el.type==='checkbox'&&isAck(el))return [{label:'Tick the box',on:el.checked}];
     const toggles=toggleButtons(el);if(toggles)return toggles.map(b=>({label:clean(b.textContent).slice(0,60),on:b.getAttribute('aria-pressed')==='true'}));
+    const boxes=boxPeers(el);if(boxes){const list=boxes.map(b=>({label:clean(E.label(b)).slice(0,80)||b.value,on:b.checked}));list.multi=true;return list;}
     if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.length)return null;const now=clean(E.displayValue(el)||''),picked=new Set(c.multi?c.chosen:[now]);
       const list=c.labels.map(label=>({label:label.slice(0,80),on:picked.has(label)}));list.multi=c.multi;return list;}
     if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!placeholderOption(o.textContent));return opts.length&&opts.length<=200?opts.map(o=>({label:o.textContent.trim().slice(0,80),on:o.selected&&el.value!==''})):null;}
@@ -255,6 +287,17 @@
       else recordLearn(el,label);
       return;
     }
+    const boxes=boxPeers(el);
+    if(boxes){
+      // Tick exactly the chosen boxes, untick the rest; the question stays open while the user is ticking.
+      const want=new Set([].concat(index));multiOpen.add(E.identity(el));
+      boxes.forEach((b,i)=>{if(b.checked!==want.has(i))b.click();state.manual.add(b);state.manualKeys.add(E.identity(b));state.touched.add(b);state.machineParsed.delete(b);});
+      label=boxes.filter((b,i)=>want.has(i)).map(b=>clean(E.label(b))).join(', ');
+      const question=clean(E.questionFor(el)||item.question);
+      if(remember&&question&&label){remembered.add(question);send({type:'application:save-answer',question,answer:label,country:context?.country||null}).catch(()=>{});}
+      else if(label)recordLearn(el,label);
+      schedule();return;
+    }
     if(el.type==='checkbox'&&isAck(el)){if(!el.checked)el.click();state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);schedule();return;}
     const toggles=toggleButtons(el);
     if(toggles){const b=toggles[index];if(!b)return;label=clean(b.textContent);b.click();for(const m of toggles){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);}}
@@ -278,13 +321,15 @@
       // A "check all that apply" question being ticked in the dock stays open until the user moves on.
       if(i.status!=='missing'&&i.status!=='invalid'&&!multiOpen.has(E.identity(i.el)))continue;
       const id='n:'+E.identity(i.el);if(seen.has(id))continue;seen.add(id);
+      // One password answer fills the box and its re-enter box, so only the first is asked.
+      if(i.secret&&items.some(x=>x.secret))continue;
       const inline=inlineable(i.el)&&!isEssay(i.el),choices=choicesFor(i.el);
       items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,multi:Boolean(choices?.multi),loading:comboChoices.get(E.identity(i.el))==='loading',
         provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
         remember:(inline||choices||customCombo(i.el))&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))&&ApplyKitQuestions.classify?.(i.label)!=='LEGAL_CONSENT'?{label:scopeLabel(),on:true}:null,
         suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined,
         // Typed in the dock: a search box for dropdowns, pre-filled with what the profile says when the page didn't take it.
-        search:!inline&&!isEssay(i.el)&&(customCombo(i.el)||i.el.tagName==='SELECT'),prefill:prefillFor(i.el)});
+        search:!inline&&!isEssay(i.el)&&(customCombo(i.el)||i.el.tagName==='SELECT'),prefill:i.secret?'':prefillFor(i.el),secret:Boolean(i.secret)});
     }
     const all=fields();
     for(const r of allResolutions()){
@@ -340,12 +385,13 @@
     for(const a of reply.answers){
       const x=list.find(l=>l.key===a.id),el=x?.item.el;
       // A radio's value is its option's fixed value, so a radio question is answered only when one in the group is checked.
-      const tg=toggleButtons(el),answered=tg?tg.some(b=>b.getAttribute('aria-pressed')==='true'):el?.type==='radio'?(el.name?[...document.getElementsByName(el.name)]:[el]).some(r=>r.checked):Boolean(E.displayValue(el));
+      const tg=toggleButtons(el),bx=boxPeers(el),answered=tg?tg.some(b=>b.getAttribute('aria-pressed')==='true'):bx?bx.some(b=>b.checked):el?.type==='radio'?(el.name?[...document.getElementsByName(el.name)]:[el]).some(r=>r.checked):Boolean(E.displayValue(el));
       if(!el?.isConnected||state.manual.has(el)||state.manualKeys.has(x.key)||answered)continue;
       if(x.q.kind==='choice'){
         const index=x.q.options.indexOf(a.answer);if(index<0)continue;
         const toggles=toggleButtons(el);
         if(toggles){if(!toggles[index])continue;toggles[index].click();for(const b of toggles)counts.add(E.identity(b));}
+        else if(bx){if(!bx[index])continue;bx[index].click();for(const b of bx)counts.add(E.identity(b));}
         else if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));if(!opts[index])continue;setValue(el,opts[index].value);}
         else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];if(!peers[index])continue;peers[index].click();for(const r of peers)counts.add(E.identity(r));}
       }else{setValue(el,a.answer);state.expected.set(el,E.displayValue(el));}
@@ -398,7 +444,8 @@
     return out.sort((a,b)=>b.score-a.score).slice(0,2).map(({question,answer})=>({question,answer}));
   }
   // ── The page's own primary button: Continue on a step, Submit on the last one. Pressed only from the Capsule. ──
-  const PRIMARY=/^(?:submit(?: (?:my |your )?application)?|apply(?: now| for this (?:job|position|role))?|send(?: (?:my )?application)?|finish|continue|next|save (?:and|&) continue|review(?: (?:my |your )?application)?)$/i;
+  // iCIMS's candidate step says "Submit Profile": it saves the profile and goes on to the next step (not the final submit).
+  const PRIMARY=/^(?:submit(?: (?:my |your )?(?:application|profile)| (?:and|&) continue)?|apply(?: now| for this (?:job|position|role))?|send(?: (?:my )?application)?|finish|continue|next(?: step)?|proceed|save (?:and|&) (?:continue|next)|review(?: (?:my |your )?application)?)$/i;
   const buttonText=b=>clean(b.tagName==='INPUT'?b.value:(b.getAttribute('aria-label')&&!b.textContent.trim()?b.getAttribute('aria-label'):b.textContent));
   function formRoot(){
     const wd=document.querySelector('[data-automation-id="applyFlowPage"]');if(wd)return wd;
@@ -422,7 +469,7 @@
       if(list.length!==1)return null;el=list[0];
     }
     const label=buttonText(el).slice(0,40)||'Continue';
-    const final=/\b(?:submit|apply|send|finish)\b/i.test(label)&&!/\b(?:continue|next|review|save)\b/i.test(label);
+    const final=/\b(?:submit|apply|send|finish)\b/i.test(label)&&!/\b(?:continue|next|review|save|profile)\b/i.test(label);
     return {el,label,final,verb:/apply/i.test(label)?'Apply':/send/i.test(label)?'Send':/finish/i.test(label)?'Finish':'Submit'};
   }
   let pressTimer=0;
@@ -655,6 +702,12 @@
       const label=String(E.questionFor(el)||E.label(el)||'Resume').replace(/\s*\*\s*$/,'').replace(/\s+/g,' ').trim()||'Resume';
       out.push({el,label:label.length>60?'Resume':label,required,status:done?'filled':required?'missing':'empty',value:done?(selection?.resume?.name||el.files?.[0]?.name||'Attached'):selection?.resume?'Attaching…':'No resume chosen for this profile'});
     }
+    // A new account's password (iCIMS asks for one inside the application): a required field like any other, shown masked.
+    for(const el of accountPasswords()){
+      if(seen.has(el))continue;seen.add(el);
+      const label=String(E.questionFor(el)||E.label(el)||'Password').replace(/\s*\*\s*$/,'').replace(/\s+/g,' ').trim()||'Password';
+      out.push({el,label,required:true,status:el.value?'filled':'missing',value:el.value?'••••••••':'',secret:true});
+    }
     for(const el of fields()){
       // Toggle buttons (Ashby Yes/No) are type=submit by default; aria-pressed marks them as answers, not form submits.
       if(!E.visible(el)||['file','hidden','password','submit','reset','image','search'].includes(el.type)&&!el.hasAttribute('aria-pressed')||el.closest('[data-applykit-ui],header,nav,[data-automation-id="utilityMenu"],[data-automation-id="globalNavigation"]'))continue;
@@ -675,7 +728,7 @@
       const invalid=members.some(m=>m.getAttribute('aria-invalid')==='true');
       const ours=members.some(m=>state.expected.has(m)||counts.has(E.identity(m)))&&!members.some(m=>state.manual.has(m));
       const status=invalid?'invalid':value?(ours?'filled':'yours'):required?'missing':'empty';
-      out.push({el,label:question.replace(/\s*\*\s*$/,'').slice(0,160),value:value.length>90?value.slice(0,87)+'…':value,required,status});
+      out.push({el,label:question.replace(/\s*\*\s*$/,'').slice(0,400),value:value.length>90?value.slice(0,87)+'…':value,required,status});
     }
     return out;
   }
@@ -856,7 +909,9 @@
       if(overwrite)state.lastOverwrite={filled:report.filled,preserved:report.preserved,unmatched:report.unmatched,cancelled:state.cancelled};
       if(!state.cancelled&&currentGeneration===generation)state.overwriteNext=false;
       if(state.cancelled)return;
-      status('VALIDATING');validate(report);
+      status('VALIDATING');
+      await fillPasswords();
+      validate(report);
       if(await aiAnswer(currentGeneration))validate(report);
       if(state.cancelled||currentGeneration!==generation)return;
       status('READY_FOR_REVIEW',report);
@@ -963,6 +1018,7 @@
     return fieldItems().filter(i=>i.status==='filled'||i.status==='yours').map(i=>{const r=byId.get(E.identity(i.el));
       const source=i.status==='yours'?'Typed by you':r?(SOURCES[r.source]||'From your preferences'):i.el.type==='file'||/resume/i.test(i.label)?'Your resume':'From your profile';
       const ai=aiBy(i.el,i.status==='yours'?i.value:null);
+      if(i.secret)return {el:i.el,label:i.label,value:'••••••••',source:'Your job-site password',ai:'',rememberable:false,question:i.label};
       return {el:i.el,label:String(i.label).replace(/^[\s*✱]+|[\s*✱]+$/g,''),value:i.value,source:ai?`Written by ${ai}`:source,ai,rememberable:Boolean(r&&r.source!=='confirmed-question-answer'&&!/Private|Auto-consent/.test(source))||i.status==='yours',question:r?.originalQuestion||E.questionFor(i.el)};});
   }
   function statusReport(){
@@ -1020,7 +1076,7 @@
   observer=new MutationObserver(mutations=>{
     if(!enabled)return;
     watchRoots();
-    if(location.href!==route){route=location.href;trackedKey='';state.seen=new Set();state.corrected=new Set();state.touched=new WeakSet();state.expected=new Map();state.manualKeys=new Set();state.manual=new WeakSet();state.uploadedResumeId=null;upload=null;selection=null;counts.clear();lastReport=null;resolutionsById.clear();confirmed.clear();aiAsked.clear();aiFilled.clear();aiDrafts.clear();generation++;stopProgress();progressTotal=0;
+    if(location.href!==route){route=location.href;trackedKey='';state.seen=new Set();state.corrected=new Set();state.touched=new WeakSet();state.expected=new Map();state.manualKeys=new Set();state.manual=new WeakSet();state.uploadedResumeId=null;upload=null;selection=null;counts.clear();lastReport=null;resolutionsById.clear();confirmed.clear();aiAsked.clear();aiFilled.clear();aiDrafts.clear();passwordTried=false;generation++;stopProgress();progressTotal=0;
       // The next step of a multi-step application fills again: show it.
       if(ui&&!['offer','paused','hidden','learn','submitted','saved'].includes(ui.state.kind))ui.set({kind:'filling',text:'Filling…',done:0,total:0});}
     if(mutations.some(m=>!m.target.closest?.('[data-applykit-ui]')&&!m.target.getRootNode?.().host?.closest?.('[data-applykit-ui]')&&(m.type==='childList'||['hidden','aria-hidden','disabled','class','style'].includes(m.attributeName))))schedule();
