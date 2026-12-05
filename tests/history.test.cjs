@@ -38,3 +38,15 @@ test('"Current or most recent employer" text box is the company, not the current
   assert.equal(H.classify('I currently work here', 'work', ''), 'current');
   assert.equal(H.classify('Still working here?', 'work', ''), 'current');
 });
+
+test('non-tech job titles ("Operations Supervisor") are read as titles, so a second job keeps its employer', () => {
+  const P = require('../extension/resume-parser.js');
+  const text = 'Sam Rivera\nsam@example.com | +1 416-555-0187\nEXPERIENCE\nOperations Manager | Harbor Fresh Distribution | Toronto, ON | Mar 2021 - Present\n- Lead a 45-person team.\nOperations Supervisor | Maple Leaf Logistics | Mississauga, ON | Jun 2017 - Feb 2021\n- Supervised 20 associates.\nEDUCATION\nYork University | Toronto, ON | Sep 2013 - May 2017\nBachelor of Commerce, Supply Chain Management';
+  const work = P.parse(text, 'r.pdf').profile.workHistory.map(w => [w.company, w.title]);
+  assert.deepEqual(work, [['Harbor Fresh Distribution', 'Operations Manager'], ['Maple Leaf Logistics', 'Operations Supervisor']]);
+});
+test('dates in brackets leave no empty "()" behind', () => {
+  const P = require('../extension/resume-parser.js');
+  const p = P.parse('Sam Rivera\nsam@example.com\nEDUCATION\nYork University, Toronto (2013 - 2017)\nBachelor of Commerce', 'r.pdf').profile;
+  assert.ok(!/\(\s*\)/.test(JSON.stringify(p.education)));
+});

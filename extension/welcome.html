@@ -1,111 +1,79 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welcome · ApplyKit</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="welcome.css"><link rel="stylesheet" href="onboarding.css"><link rel="stylesheet" href="scenes.css"></head>
 <body>
-<!-- First run: how ApplyKit works, one step per screen with its illustration beside it (the user presses Submit on
-     the last one), then "want to try it with your résumé?", then the user's résumé,
-     what was found, where they can work, privacy, an optional account, and ready. Every screen has a looping
-     illustration (scenes.js) of that step with the practice candidate, Sam Rivera. One stage bar and view transitions
-     carry the user from screen to screen. -->
-<nav class="stages" aria-label="Setup progress"><ol>
-  <li data-stage="how">How it works</li><li data-stage="resume">Your résumé</li><li data-stage="prefs">Preferences</li><li data-stage="account">Account</li><li data-stage="ready">Ready</li>
-</ol></nav>
-<div class="flow"><main class="col">
-  <section class="pane" id="how1" data-stage="how" data-scene="upload" aria-labelledby="h-how1" hidden>
-    <p class="kicker">How it works · 1 of 4 <span class="pips" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span></p>
-    <h1 id="h-how1">Add your résumé.</h1>
-    <p class="body">Welcome to ApplyKit. First, it reads your résumé into a profile, on your computer. Here’s Sam, a practice candidate.</p>
-    <div class="btn-row"><button type="button" class="cta" data-go="how2">Next</button></div>
+<!-- First run. One idea per screen, the product as the hero:
+     reads → fills → asks → you press Submit (hands-on, on Sam's practice application) → "Now, yours." (drop your
+     résumé, or not now) → "Hello, <name>." (what was found) → where you can work (pre-picked from the résumé) →
+     "You're ready." (privacy in one line, optional Google backup). Illustrations: scenes.js; transitions: onboarding.js. -->
+<header class="top"><img src="icons/icon48.png" alt="ApplyKit" width="28" height="28"><ol class="dots" id="dots" aria-hidden="true"></ol></header>
+
+<main class="stage">
+  <section class="screen" id="reads" data-scene="upload" aria-labelledby="h-reads" hidden>
+    <p class="eyebrow">Meet ApplyKit</p>
+    <h1 id="h-reads">It reads your résumé.</h1>
+    <p class="sub">Once. On your computer.</p>
+    <div class="actions"><button type="button" class="cta" data-go="fills">Continue</button></div>
   </section>
 
-  <section class="pane" id="how2" data-stage="how" data-scene="fill" aria-labelledby="h-how2" hidden>
-    <p class="kicker">How it works · 2 of 4 <span class="pips" aria-hidden="true"><i></i><i class="on"></i><i></i><i></i></span></p>
-    <h1 id="h-how2">Open any job application.</h1>
-    <p class="body">The ApplyKit dock appears at the bottom of the page and fills the form for you: every field, dropdowns and the résumé file. Custom questions get an AI draft, marked ✦ AI.</p>
-    <div class="btn-row"><button type="button" class="cta" data-go="how3">Next</button><button type="button" class="link" data-go="how1">Back</button></div>
+  <section class="screen" id="fills" data-scene="fill" aria-labelledby="h-fills" hidden>
+    <h1 id="h-fills">It fills the application.</h1>
+    <p class="sub">Every field, every dropdown, your résumé file. On Workday, Greenhouse, Lever and more.</p>
+    <div class="actions"><button type="button" class="cta" data-go="asks">Continue</button></div>
   </section>
 
-  <section class="pane" id="how3" data-stage="how" data-scene="answer" aria-labelledby="h-how3" hidden>
-    <p class="kicker">How it works · 3 of 4 <span class="pips" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i></span></p>
-    <h1 id="h-how3">Answer what’s left.</h1>
-    <p class="body">Anything ApplyKit isn’t sure about waits for you in the dock. One tap answers it, straight into the form.</p>
-    <div class="btn-row"><button type="button" class="cta" data-go="how4">Next</button><button type="button" class="link" data-go="how2">Back</button></div>
+  <section class="screen" id="asks" data-scene="answer" aria-labelledby="h-asks" hidden>
+    <h1 id="h-asks">It asks only what it must.</h1>
+    <p class="sub">One question, one tap.</p>
+    <div class="actions"><button type="button" class="cta" data-go="submit">Continue</button></div>
   </section>
 
-  <section class="pane" id="how4" data-stage="how" data-scene="submit" aria-labelledby="h-how4" hidden>
-    <p class="kicker">How it works · 4 of 4 <span class="pips" aria-hidden="true"><i></i><i></i><i></i><i class="on"></i></span></p>
-    <h1 id="h-how4">Review, then submit.</h1>
-    <p class="body">You see exactly what the employer will receive, and nothing is sent until you press Submit. Your turn: press <b>Submit</b> on Sam’s application.</p>
-    <p class="hint" id="submit-hint"><span aria-hidden="true">👉</span> Press Submit in the example</p>
-    <div class="btn-row"><button type="button" class="link" data-go="how3">Back</button></div>
+  <section class="screen" id="submit" data-scene="submit" aria-labelledby="h-submit" hidden>
+    <h1 id="h-submit">You press Submit.</h1>
+    <p class="sub">Nothing is ever sent without you. Go ahead, send Sam’s application.</p>
   </section>
 
-  <section class="pane" id="ask" data-stage="how" data-scene="sent" aria-labelledby="h-ask" hidden>
-    <div class="big-check" aria-hidden="true">✓</div>
-    <h1 id="h-ask">That’s ApplyKit.</h1>
-    <p class="body">You just sent Sam’s application. Every application works like that: it fills, you answer what’s left, you press Submit.</p>
-    <div class="ask">
-      <b>Want to try it with your own résumé?</b>
-      <div class="ask-row"><button type="button" class="cta" id="try-yes">Yes, add my résumé</button><a class="cta ghost" href="app/window.html#profiles" id="try-no">Not now</a></div>
-    </div>
-    <button type="button" class="link" data-go="how1">Watch again</button>
-  </section>
-
-  <section class="pane" id="resume" data-stage="resume" data-scene="upload" aria-labelledby="h-resume" hidden>
-    <h1 id="h-resume">Your turn. Add your résumé.</h1>
-    <p class="body">ApplyKit reads it into your profile, like Sam’s here, then fills applications with it.</p>
+  <section class="screen" id="yours" aria-labelledby="h-yours" hidden>
+    <h1 id="h-yours">Now, yours.</h1>
+    <p class="sub">Drop your résumé to try it for real. It’s read on this computer.</p>
     <label class="drop" id="drop" for="file">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M12 17v-6M9 14l3-3 3 3"/></svg>
-      <b id="drop-title">Drop a PDF</b><span id="drop-sub">or click to choose one. It stays on this computer.</span>
+      <b id="drop-title">Drop your résumé</b><span id="drop-sub">PDF or Word · or click to choose</span>
       <input id="file" type="file" accept=".pdf,.doc,.docx,application/pdf" class="sr">
     </label>
     <p class="error" id="error" role="alert" hidden></p>
-    <p class="fine"><a href="app/window.html#profiles/new" id="manual">Start without a résumé</a></p>
+    <div class="actions quiet-row"><a class="link" href="app/window.html#profiles">Not now</a></div>
   </section>
 
-  <section class="pane" id="found-step" data-stage="resume" data-scene="found" aria-labelledby="h-found" hidden>
-    <h1 id="h-found">Here's what we found.</h1>
+  <section class="screen" id="found-step" aria-labelledby="h-found" hidden>
+    <h1 id="h-found">Hello.</h1>
+    <p class="sub">Here’s what ApplyKit learned from your résumé. Amber means “check me”.</p>
     <div class="found" id="found"></div>
-    <p class="fine">Amber rows are ones we're not sure about. Fix them now, or later in ApplyKit.</p>
-    <button type="button" class="cta" id="looks-right">Looks right</button>
+    <div class="actions"><button type="button" class="cta" id="looks-right">Looks right</button></div>
   </section>
 
-  <section class="pane" id="where" data-stage="prefs" data-scene="where" aria-labelledby="h-where" hidden>
-    <h1 id="h-where">Where can you work without sponsorship?</h1>
+  <section class="screen" id="where" aria-labelledby="h-where" hidden>
+    <h1 id="h-where">Where can you work?</h1>
+    <p class="sub">Without needing sponsorship. ApplyKit answers work-permit questions only for these.</p>
     <div class="cc" id="countries" role="group" aria-labelledby="h-where"></div>
-    <p class="fine">We'll only answer work-authorization questions for countries you choose here. Everything else waits for you.</p>
-    <button type="button" class="cta" id="countries-next">Continue</button>
+    <div class="actions"><button type="button" class="cta" id="countries-next">Continue</button></div>
   </section>
 
-  <section class="pane" id="private" data-stage="prefs" data-scene="private" aria-labelledby="h-private" hidden>
-    <h1 id="h-private">Your identity stays private.</h1>
-    <span class="lock">🔒 Private by default</span>
-    <p class="body">Questions about gender, race, sexual orientation, veteran status and disability are answered "Prefer not to say". You can change this later.</p>
-    <p class="body">Nothing is sent until you press Submit, in the dock or on the site. ApplyKit fills, you review.</p>
-    <button type="button" class="cta" id="private-next">Continue</button>
+  <section class="screen" id="ready" aria-labelledby="h-ready" hidden>
+    <div class="big-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h1 id="h-ready">You’re ready.</h1>
+    <p class="sub">Open any job application. ApplyKit takes it from there.</p>
+    <ul class="promises"><li>🔒 Questions about gender, race, disability or veterans: “Prefer not to say”.</li><li>✋ Nothing is sent until you press Submit.</li></ul>
+    <div class="actions">
+      <a class="cta" href="app/window.html#profiles">Start applying</a>
+      <div class="backup" id="backup" hidden>
+        <button type="button" class="google" id="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg><span id="google-label">Back up with Google</span></button>
+        <small id="backup-note">Optional. Sync across computers, plus free AI answers. <a id="privacy" target="_blank" rel="noopener">Privacy</a></small>
+        <p class="error" id="auth-error" role="alert" hidden></p>
+      </div>
+    </div>
   </section>
 
-  <section class="pane" id="account" data-stage="account" data-scene="account" aria-labelledby="h-account" hidden>
-    <h1 id="h-account">Keep it safe. Optional.</h1>
-    <ul class="perks">
-      <li><b>AI answers, no API key</b><span id="perk-ai">Free ApplyKit AI requests every month.</span></li>
-      <li><b>Back up and sync</b><span>Your profile and answers on every computer.</span></li>
-    </ul>
-    <button type="button" class="google" id="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg><span id="google-label">Continue with Google</span></button>
-    <p class="error" id="auth-error" role="alert" hidden></p>
-    <button type="button" class="cta ghost" id="skip-account">Not now</button>
-    <p class="fine">By continuing you agree to the <a id="terms" target="_blank" rel="noopener">Terms</a> and <a id="privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
-  </section>
-
-  <section class="pane" id="ready" data-stage="ready" data-scene="fill" aria-labelledby="h-ready" hidden>
-    <div class="big-check" aria-hidden="true">✓</div>
-    <h1 id="h-ready">You're set.</h1>
-    <p class="body" id="welcome-back" hidden>Your profile came back from your ApplyKit account.</p>
-    <p class="body">Open any job application. The dock appears at the bottom of the page and fills it. Press <kbd>⌥⇧F</kbd> to fill again.</p>
-    <a class="cta" href="app/window.html#profiles">Open ApplyKit</a>
-    <a class="link" href="practice.html">Try a practice application first</a>
-  </section>
+  <div class="scene-wrap" id="scene-wrap"><p class="scene-cap"><i></i>Sam Rivera · practice candidate</p><div id="scene"></div></div>
 </main>
-<aside class="scene-card" aria-label="Example with a practice candidate"><p class="scene-cap"><i></i>Example · Sam Rivera, practice candidate</p><div id="scene"></div></aside>
-</div>
 <script src="config.js"></script><script src="ai-extract.js"></script><script src="resume-store.js"></script><script src="client.js"></script><script src="application-policy.js"></script><script src="profile-model.js"></script><script src="resume-text.js"></script><script src="pdf-layout.js"></script><script src="resume-parser.js"></script><script src="resume-import.js"></script><script src="onboarding.js"></script><script src="scenes.js"></script><script src="welcome.js"></script>
 </body></html>

@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 
 const FIELDS = [
-  { label: 'Full name', value: 'Jordan Rivers' },
-  { label: 'Email', value: 'jordan.rivers@example.com' },
-  { label: 'Most recent employer', value: 'Acme Corp · Software Engineer' },
-  { label: 'Résumé', value: 'Jordan-Rivers-Resume.pdf', file: true },
-  { label: 'Why do you want to join us?', value: 'Your billing platform is the kind of system I’ve spent four years building in Go: I led the move to event-driven invoicing at Acme.', ai: true, big: true },
+  { label: 'Full name', value: 'Sam Rivera' },
+  { label: 'Email', value: 'sam.rivera@example.com' },
+  { label: 'Most recent employer', value: 'Harbor Fresh Distribution · Operations Manager' },
+  { label: 'Résumé', value: 'Sam-Rivera-Resume.pdf', file: true },
+  { label: 'Tell us about an improvement you led', value: 'At Harbor Fresh I redesigned pick paths and rolled out a new WMS, cutting order cycle time 32% for 300+ stores.', ai: true, big: true },
 ];
 const ASK = { label: 'Are you legally authorized to work in Canada?', options: ['Yes', 'No'], answer: 'Yes' };
 // Timeline (in ticks of 120 ms): fill each field, ask, answer, ready, pause, restart.
@@ -29,7 +29,7 @@ export function HeroDemo() {
   return <div className="demo" role="img" aria-label="ApplyKit filling a job application and asking one question in its dock">
     <div className="demo-bar"><i /><i /><i /><span>careers.example.com/apply</span></div>
     <p className="demo-co">Northwind Labs</p>
-    <h3>Senior Software Engineer</h3>
+    <h3>Operations Manager, Fulfillment</h3>
     {shown.map(f => <div key={f.label} className="demo-field"><label>{f.label}</label>
       <div className={`demo-in${f.big ? ' big' : ''}${f.active ? ' typing' : ''}${f.text ? ' on' : ''}`}>
         <span>{f.file && f.text ? '📄 ' : ''}{f.text}</span>{f.ai && f.text ? <em className="ai">✦ AI</em> : null}</div></div>)}

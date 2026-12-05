@@ -9,7 +9,7 @@ export function Nav({ sections = false }) {
   return <header className="nav"><div className="wrap">
     <a className="brand" href="/"><img src="/icon.svg" alt="" />ApplyKit</a>
     <nav aria-label="Sections">{sections ? <>
-      <a href="#how">How it works</a><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></> : null}</nav>
+      <a href="#story">How it works</a><a href="#privacy">Privacy</a><a href="#pricing">Pricing</a></> : null}</nav>
     <StoreButton className="btn-sm" />
   </div></header>;
 }

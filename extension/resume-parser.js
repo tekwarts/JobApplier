@@ -4,7 +4,8 @@
   const monthWord = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
   const dateToken = `(?:${monthWord}[.,]?\\s+\\d{4}|(?:0?[1-9]|1[0-2])[/]\\d{4}|\\d{4}-(?:0[1-9]|1[0-2])|(?:19|20)\\d{2})`;
   const rangePattern = new RegExp(`(${dateToken})\\s*(?:[-–—]|to|through)\\s*(${dateToken}|present|current|now|ongoing)`, 'i');
-  const role = /\b(engineer|developer|manager|analyst|designer|intern|consultant|director|specialist|scientist|associate|assistant|lead|president|architect|researcher|officer|coordinator|professor|founder|accountant|technician|representative)\b/i;
+  // Job-title words, tech and non-tech alike ("Operations Supervisor", "Registered Nurse", "Store Clerk").
+  const role = /\b(engineer|developer|manager|analyst|designer|intern|consultant|director|specialist|scientist|associate|assistant|lead|president|architect|researcher|officer|coordinator|professor|founder|accountant|technician|representative|supervisor|administrator|executive|planner|buyer|recruiter|nurse|teacher|instructor|tutor|operator|clerk|cashier|advisor|adviser|auditor|controller|bookkeeper|paralegal|attorney|lawyer|pharmacist|therapist|counsel(?:l?or)?|editor|writer|producer|strategist|programmer|foreman|superintendent|dispatcher|estimator|inspector|mechanic|electrician|chef|barista|receptionist|secretary|banker|underwriter|actuary|economist|statistician|librarian|curator)\b/i;
   const institution = /\b(university|college|institute|school|polytechnic|academy)\b/i;
   const degree = /\b(bachelor|master|doctor|ph\.?d|b\.?s\.?c?|m\.?s\.?c?|b\.?a|m\.?a|mba|beng|meng|diploma|certificate|associate of)\b/i;
   const bullet = text => /^[•●▪◦*\-]\s|^\d+[.)]\s/.test(text);
@@ -97,9 +98,11 @@
     }
     // A section opening with "Title | Dates" (nothing above it) keeps each employer on the line below,
     // so lines above later date lines belong to the previous entry.
-    const firstInline = lines[anchors[0].index].replace(anchors[0].dates.text, '');
+    // "Title, Company (Jan 2020 - Present)": the brackets that held the dates go with them.
+    const undated = anchor => lines[anchor.index].replace(anchor.dates.text, '').replace(/\s*[(\[]\s*[)\]]/g, '');
+    const firstInline = undated(anchors[0]);
     const employerBelow = kind === 'work' && anchors[0].index === 0 && role.test(firstInline);
-    const inlineOf = anchor => lines[anchor.index].replace(anchor.dates.text, '').replace(/^[|,;\s–—-]+|[|,;\s–—-]+$/g, '').trim();
+    const inlineOf = anchor => undated(anchor).replace(/^[|,;\s–—-]+|[|,;\s–—-]+$/g, '').trim();
     // One employer with several roles: "Employer | overall dates", an optional tagline/location line,
     // then "Title | dates" rows nested inside the overall range. Each role inherits the employer.
     const within = (inner, outer) => inner.startDate >= outer.startDate && (outer.current || (!inner.current && (inner.endDate || inner.startDate) <= (outer.endDate || '9999')));

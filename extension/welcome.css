@@ -1,71 +1,80 @@
+/* First run: one idea per screen, centered, big type, the product (scenes.css) as the hero. Light only. */
 :root{
-  --bg:#f5f5f7;--surface:#fff;--fg:#1d1d1f;--fg-2:#6e6e73;--fg-3:#86868b;--hair:rgba(0,0,0,.14);--fill:rgba(118,118,128,.12);--fill-2:rgba(118,118,128,.08);
-  --accent:#0071e3;--accent-fg:#fff;--accent-wash:rgba(0,113,227,.08);--amber:#a14a00;--amber-wash:rgba(255,159,10,.16);--red:#d70015;
+  --bg:#fbfbfd;--surface:#fff;--fg:#1d1d1f;--fg-2:#6e6e73;--fg-3:#86868b;--hair:rgba(0,0,0,.1);--fill:rgba(118,118,128,.12);--fill-2:rgba(118,118,128,.07);
+  --accent:#0071e3;--accent-fg:#fff;--accent-wash:rgba(0,113,227,.08);--amber:#a14a00;--amber-wash:rgba(255,159,10,.14);--red:#d70015;
   --spring:linear(0,.06 3%,.22 7%,.5 13%,.75 20%,.9 27%,.98 35%,1.01 43%,1.012 50%,1.004 62%,1);color-scheme:light}
-@media not all /* light only: dark mode is off by design */{:root{--bg:#000;--surface:#1c1c1e;--fg:#f5f5f7;--fg-2:#a1a1a6;--fg-3:#8e8e93;--hair:rgba(255,255,255,.18);--fill:rgba(118,118,128,.26);--fill-2:rgba(118,118,128,.16);
-  --accent:#0a84ff;--accent-wash:rgba(10,132,255,.12);--amber:#ffb340;--amber-wash:rgba(255,159,10,.18);--red:#ff453a;color-scheme:dark}}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:15px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:17px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:10px}
-.col{max-width:560px;margin:0 auto;padding:12vh max(16px,env(safe-area-inset-left,0px)) 48px;display:grid;gap:18px}
-.step{margin:0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
-.pane{display:grid;gap:16px}
-h1{margin:0;font:700 34px/1.12 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.025em;text-wrap:balance}
-.drop{display:grid;place-items:center;align-content:center;gap:6px;min-height:300px;border:1.5px dashed var(--hair);border-radius:20px;background:var(--fill-2);color:var(--fg-2);text-align:center;cursor:pointer;padding:24px;transition:background .2s,border-color .2s,transform .3s var(--spring)}
-.drop svg{width:44px;height:44px;fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.drop b{color:var(--fg);font-size:17px}
-.drop.over{background:var(--accent-wash);border-color:var(--accent);transform:scale(1.01)}
+h1:focus{outline:none}
+
+/* Top: the mark and quiet progress dots */
+.top{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;max-width:1080px;margin:0 auto;padding:18px 24px;background:linear-gradient(var(--bg) 70%,transparent);view-transition-name:top}
+.top img{border-radius:8px}
+.dots{list-style:none;margin:0;padding:0;display:flex;gap:7px}
+.dots li{width:7px;height:7px;border-radius:4px;background:var(--fill);transition:width .5s var(--spring),background .3s}
+.dots li.past{background:rgba(0,113,227,.35)}
+.dots li.on{width:22px;background:var(--accent)}
+
+/* The stage: one screen at a time */
+.stage{max-width:680px;margin:0 auto;padding:4vh 24px 72px}
+.screen{display:grid;justify-items:center;text-align:center;gap:14px;view-transition-name:pane}
+.eyebrow{margin:0;font-size:15px;font-weight:600;color:var(--accent)}
+h1{margin:0;font:700 clamp(36px,6vw,56px)/1.05 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.035em;text-wrap:balance}
+.sub{margin:0;max-width:520px;font-size:19px;line-height:1.42;color:var(--fg-2);text-wrap:balance}
+.actions{display:grid;justify-items:center;gap:14px;margin-top:10px;width:100%}
+.quiet-row{margin-top:0}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-width:220px;border:0;border-radius:980px;padding:14px 28px;background:var(--accent);color:var(--accent-fg);font:inherit;font-weight:600;font-size:17px;cursor:pointer;text-decoration:none;transition:transform .3s var(--spring),filter .15s}
+.cta:hover{filter:brightness(1.08)}.cta:active{transform:scale(.97)}
+.link{border:0;background:none;color:var(--accent);font:inherit;font-size:16px;cursor:pointer;text-decoration:none;padding:6px}
+.link:hover{text-decoration:underline}
+.error{margin:0;color:var(--red);font-size:15px}
+
+/* The illustration, big and centered between the words and the button */
+.scene-wrap{width:100%;max-width:560px;margin-top:18px;text-align:left;background:var(--surface);border-radius:28px;padding:22px 24px 24px;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 30px 60px -20px rgba(16,24,40,.18);view-transition-name:scene}
+.scene-wrap .scene-cap{margin:0 0 14px;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-3)}
+.scene-wrap .scene-cap i{width:7px;height:7px;border-radius:50%;background:#ff3b30;animation:rec 1.4s ease-in-out infinite}
+@keyframes rec{50%{opacity:.25}}
+
+/* Now, yours: the drop zone is the question */
+.drop{width:100%;max-width:560px;margin-top:18px;display:grid;place-items:center;align-content:center;gap:6px;min-height:300px;border:1.5px dashed rgba(0,0,0,.18);border-radius:28px;background:var(--surface);color:var(--fg-2);cursor:pointer;padding:24px;transition:background .2s,border-color .2s,transform .4s var(--spring),box-shadow .3s;box-shadow:0 30px 60px -30px rgba(16,24,40,.2)}
+.drop svg{width:52px;height:52px;fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}
+.drop b{color:var(--fg);font-size:21px;font-weight:600}
+.drop span{font-size:15px}
+.drop:hover{border-color:var(--accent)}
+.drop.over{background:var(--accent-wash);border-color:var(--accent);transform:scale(1.02)}
 .drop.busy{cursor:progress}.drop.busy svg{animation:breathe 1.2s ease-in-out infinite}
-.error{margin:0;color:var(--red);font-size:14px}
-.fine{margin:0;font-size:13px;color:var(--fg-2)}
-.fine a{color:var(--accent);text-decoration:none}
-.body{margin:0;font-size:15px;color:var(--fg-2)}
-.found{display:grid;gap:6px}
-.found .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--surface);border-radius:12px;padding:11px 14px;box-shadow:0 0 0 .5px var(--hair)}
-.found .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.found .r small{color:var(--fg-3);font-size:12px}
+@keyframes breathe{50%{transform:scale(.9);opacity:.6}}
+
+/* Hello, <name>: what was found */
+.found{width:100%;max-width:560px;margin-top:12px;display:grid;gap:6px;text-align:left}
+.found .r{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--surface);border-radius:14px;padding:12px 16px;box-shadow:0 0 0 .5px var(--hair);animation:rise .5s var(--spring) both;animation-delay:calc(var(--i,0) * 70ms)}
+.found .r small{color:var(--fg-3);font-size:13px}
+.found .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
 .found .r.unsure{background:var(--amber-wash);box-shadow:none}
-.found .r.unsure button{border:0;background:none;color:var(--amber);font-weight:600;cursor:pointer;padding:0;font-size:13px}
-.found .r input{border:0;background:var(--surface);border-radius:8px;padding:7px 9px;font:inherit;color:inherit;width:100%;min-width:0}
-.cc{display:flex;flex-wrap:wrap;gap:8px}
-.cc button{border:0;border-radius:18px;padding:9px 15px;background:var(--fill);font:inherit;font-size:14px;color:inherit;cursor:pointer;transition:transform .3s var(--spring)}
+.found .r button{border:0;background:none;color:var(--amber);font:inherit;font-weight:600;cursor:pointer;padding:0;font-size:14px}
+.found .r input{grid-column:2 / -1;border:0;background:var(--surface);border-radius:8px;padding:7px 9px;font:inherit;color:inherit;width:100%;min-width:0;box-shadow:inset 0 0 0 1px var(--hair)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+
+/* Where you can work */
+.cc{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;max-width:560px;margin-top:12px}
+.cc button{border:0;border-radius:980px;padding:11px 18px;background:var(--fill);font:inherit;font-size:16px;color:inherit;cursor:pointer;transition:transform .3s var(--spring),background .2s}
 .cc button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
 .cc button:active{transform:scale(.95)}
-.lock{justify-self:start;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--fg-2);background:var(--fill-2);border-radius:9px;padding:6px 11px}
-.cta{justify-self:stretch;border:0;border-radius:14px;padding:13px;background:var(--accent);color:var(--accent-fg);font:inherit;font-weight:600;font-size:16px;cursor:pointer;text-align:center;text-decoration:none;transition:transform .3s var(--spring),filter .15s}
-.cta:hover{filter:brightness(1.06)}.cta:active{transform:scale(.98)}.cta[disabled]{opacity:.5;cursor:default}
-.cta.ghost{background:var(--fill);color:var(--fg)}
-kbd{font:inherit;font-size:13px;border:.5px solid var(--hair);border-radius:6px;padding:1px 6px}
-.dots{display:flex;gap:6px;justify-content:center;margin-top:8px}
-.dots i{width:7px;height:7px;border-radius:50%;background:var(--fill)}.dots i.on{background:var(--fg)}
-.mark{width:56px;height:56px;border-radius:14px}
-.perks{margin:0;padding:0;list-style:none;display:grid;gap:10px}
-.perks li{display:grid;gap:2px;background:var(--surface);border-radius:14px;padding:12px 14px;box-shadow:0 0 0 .5px var(--hair)}
-.perks b{font-size:15px}.perks span{font-size:13.5px;color:var(--fg-2)}
-.google{display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #dadce0;border-radius:14px;padding:12px;background:#fff;color:#1f1f1f;font:inherit;font-weight:600;font-size:16px;cursor:pointer;transition:transform .3s var(--spring),background .15s}
-.google:hover{background:#f8f9fa}.google:active{transform:scale(.98)}.google[disabled]{opacity:.6;cursor:progress}
-.google svg{width:20px;height:20px}
-@keyframes in{from{opacity:0;transform:translateY(10px)}}
-@keyframes breathe{50%{transform:scale(.9);opacity:.6}}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
-/* Two columns: the step on the left, its illustration (scenes.css) on the right; stacked on narrow windows. */
-.flow{display:grid;grid-template-columns:minmax(0,520px) minmax(0,460px);justify-content:center;gap:56px;align-items:start;padding:0 24px 64px}
-.flow .col{max-width:none;margin:0;padding:7vh 0 0}
-.flow .scene-card{position:sticky;top:90px;margin-top:7vh}
-@media (max-width:980px){.flow{grid-template-columns:minmax(0,560px);gap:24px}.flow .scene-card{position:relative;top:0;margin-top:0;order:-1;min-height:0}.flow .col{padding-top:16px}}
-/* How it works: one step per screen, a counter with pips, Next / Back. */
-.kicker{margin:0;display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
-.pips{display:inline-flex;gap:5px}.pips i{width:6px;height:6px;border-radius:3px;background:var(--fill);transition:width .4s var(--spring),background .3s}
-.pips i.on{width:18px;background:var(--accent)}
-.btn-row{display:grid;gap:4px;margin-top:6px}
-.hint{margin:4px 0 0;display:flex;align-items:center;gap:10px;font-weight:600;color:var(--fg);background:var(--accent-wash);border-radius:14px;padding:14px 16px;animation:nudge 1.6s ease-in-out infinite}
-.hint.done{animation:none;opacity:.4}
-@keyframes nudge{50%{transform:translateX(5px)}}
-@media (max-width:980px){.hint span{transform:rotate(-90deg)}}
-.ask{display:grid;gap:12px;margin-top:10px;padding:18px;border-radius:18px;background:var(--accent-wash)}
-.ask b{font-size:18px}
-.ask-row{display:grid;grid-template-columns:2fr 1fr;gap:10px}
-@media (prefers-reduced-motion:reduce){.hint{animation:none}}
+/* Ready */
+.promises{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px;font-size:15px;color:var(--fg-2)}
+.backup{display:grid;justify-items:center;gap:8px;margin-top:14px;padding-top:18px;border-top:.5px solid var(--hair);width:100%;max-width:440px}
+.backup small{font-size:13px;color:var(--fg-3)}.backup small a{color:var(--accent)}
+.google{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid #dadce0;border-radius:980px;padding:10px 20px;background:#fff;color:#1f1f1f;font:inherit;font-weight:600;font-size:15px;cursor:pointer;transition:background .15s}
+.google:hover{background:#f8f9fa}.google[disabled]{opacity:.7;cursor:default}
+.google svg{width:18px;height:18px}
+kbd{font:inherit;font-size:14px;border:.5px solid var(--hair);border-radius:6px;padding:1px 6px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.big-check{width:84px;height:84px;border-radius:50%;background:#34c759;display:grid;place-items:center;margin-bottom:8px;animation:pop .6s var(--spring) both;box-shadow:0 18px 40px -12px rgba(52,199,89,.6)}
+.big-check svg{width:44px;height:44px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:draw .5s .35s ease-out forwards}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+@keyframes draw{to{stroke-dashoffset:0}}
+#ready .promises{margin:14px 0 6px}

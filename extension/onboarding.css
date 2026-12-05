@@ -27,3 +27,4 @@ html[data-dir=back]::view-transition-new(pane){animation-name:pane-in-back}
 @keyframes pane-out-back{to{opacity:0;transform:translateX(48px)}}
 @keyframes pane-in-back{from{opacity:0;transform:translateX(-64px)}}
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+::view-transition-old(top),::view-transition-new(top){animation:none}
