@@ -7,7 +7,7 @@ import css from '../styles.css?inline';
 import { Dock } from './Dock.jsx';
 
 function createStore() {
-  const s = { state: { kind: 'hidden' }, ui: { qOpen: true, qCur: '', picker: false, menu: false, callout: null, leaving: false, hidden: true, lift: 18, enter: 0, folded: (() => { try { return sessionStorage.getItem('applykit:dock-folded') === '1'; } catch { return false; } })() }, done: new Map(), drafts: new Map(), v: 0, listeners: new Set() };
+  const s = { state: { kind: 'hidden' }, ui: { qOpen: true, qCur: '', picker: false, menu: false, callout: null, leaving: false, hidden: true, lift: 18, enter: 0, folded: false }, done: new Map(), drafts: new Map(), v: 0, listeners: new Set() };
   s.emit = () => { s.v++; for (const l of s.listeners) l(); };
   s.subscribe = l => { s.listeners.add(l); return () => s.listeners.delete(l); };
   s.ui$ = patch => { Object.assign(s.ui, patch); s.emit(); };
@@ -78,11 +78,8 @@ function create(handlers = {}) {
     if (state.kind === 'hidden') { store.ui.hidden = true; marksFor([]); store.emit(); return; }
     if (store.ui.hidden || prevKind === 'hidden') store.ui.enter++;
     store.ui.hidden = false;
-    // "Autofill anyway" offers wait folded in the corner; the next real state returns to the user's own fold choice.
-    if (state.dormant) store.ui.folded = true;
-    else if (prevKind && store.ui.dormantFold) store.ui.folded = (() => { try { return sessionStorage.getItem('applykit:dock-folded') === '1'; } catch { return false; } })();
-    store.ui.dormantFold = Boolean(state.dormant);
-    // Folded stays folded while filling and reviewing; a problem or a question only JobFiller can ask opens it again.
+    // The dock starts open on every page; it folds only when the user presses Minimize. Folded stays folded while filling
+    // and reviewing; a problem or a question only JobFiller can ask opens it again.
     if (['error', 'trust'].includes(state.kind)) store.ui.folded = false;
     if (state.kind !== 'review') { store.done.clear(); store.drafts.clear(); store.ui.qCur = ''; }
     if (state.kind === 'review') {

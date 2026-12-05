@@ -17,15 +17,14 @@ test('automatic broker returns only selected profile and its selected original f
  const h=harness(),r=await h.request({type:'application:auto-profile',profileId:'python',resumeId:'python-pdf'});
  assert.equal(r.ok,true);assert.equal(r.result.profile.id,'java');assert.equal(r.result.resume.id,'alternate-pdf');assert.equal(r.result.resume.data,'YWJj');assert.equal(r.result.profile.city,'');assert.equal(r.result.profile.country,'United States');
 });
-test('automatic broker: global off asks first, a paused site is paused, and trust is earned per platform',async()=>{
+test('automatic broker: fills by itself on every site; only global off asks first; a paused site is paused',async()=>{
  const h=harness({enabled:false});const off=(await h.request({type:'application:auto-profile',key:'Ashby'})).result;assert.equal(off.enabled,true);assert.equal(off.auto,false,'automatic filling off means the Capsule asks first');
  h.state.applicationPreferences={automatic:{enabled:true,disabledSites:['jobs.ashbyhq.com']}};const paused=(await h.request({type:'application:auto-profile'})).result;assert.equal(paused.enabled,false);assert.equal(paused.reason,'site');
  assert.equal((await h.request({type:'application:enable-site'})).result.enabled,true);assert.deepEqual(h.state.applicationPreferences.automatic.disabledSites,[]);
- assert.equal((await h.request({type:'application:auto-profile',key:'Ashby'})).result.auto,false,'a new platform asks first');
- for(let i=1;i<=3;i++)assert.equal((await h.request({type:'application:fill-accepted',key:'Ashby'})).result.accepts,i);
- assert.equal((await h.request({type:'application:fill-trust',key:'Ashby',auto:true})).result.auto,true);
- assert.equal((await h.request({type:'application:auto-profile',key:'Ashby'})).result.auto,true,'a trusted platform fills automatically');
- h.state.applicationPreferences={automatic:{enabled:true,mode:'always'}};assert.equal((await h.request({type:'application:auto-profile',key:'Lever'})).result.auto,true,'"every site" skips asking');
+ assert.equal((await h.request({type:'application:auto-profile',key:'Ashby'})).result.auto,true,'a new platform fills by itself');
+ assert.equal((await h.request({type:'application:fill-trust',key:'Ashby',auto:false})).result.auto,false);
+ assert.equal((await h.request({type:'application:auto-profile',key:'Ashby'})).result.auto,true,'an old "Not now" on a platform no longer stops it');
+ h.state.applicationPreferences={automatic:{enabled:true,mode:'ask'}};assert.equal((await h.request({type:'application:auto-profile',key:'Lever'})).result.auto,true,'an old "ask first" mode is ignored');
 });
 test('automatic data access rejects ungranted origins and foreign senders',async()=>{
  const h=harness({granted:false});assert.equal((await h.request({type:'application:auto-profile'})).ok,false);

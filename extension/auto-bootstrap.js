@@ -729,7 +729,7 @@
   }
   let applying=false,applyPressedThisLoad=false;
   // A page JobFiller doesn't recognise but that looks like it could be an application (a job-ish address or title, or a
-  // file upload, plus at least three fields): the dock waits folded in the corner with "Autofill anyway". Never on
+  // file upload, plus at least three fields): the dock offers "Autofill anyway". Never on
   // ordinary sites, never in frames, once per page.
   function anywayCandidate(){
     if(window.top!==window||forced||anywayShown||paused)return false;
@@ -739,7 +739,7 @@
   }
   function offerAnyway(){
     anywayShown=true;
-    capsule().set({kind:'notice',tone:'blue',dormant:true,text:'Autofill this page?',sub:'JobFiller doesn’t recognise this form',action:{label:'Autofill anyway',run:()=>{
+    capsule().set({kind:'notice',tone:'blue',text:'Autofill this page?',sub:'JobFiller doesn’t recognise this form',action:{label:'Autofill anyway',run:()=>{
       forced=true;try{sessionStorage.setItem(FORCED,location.hostname);sessionStorage.setItem(ACCEPTED,trustKey());}catch{}
       enabled=true;state.cancelled=false;capsule().set({kind:'filling',text:'Filling…',done:0,total:0});schedule();}}});
   }
@@ -775,6 +775,7 @@
     // Workday / SuccessFactors sign-in and create-account pages are handled before (and instead of) form filling.
     // SuccessFactors career sites have the same kind of sign-in / create-account step.
     const auth=[globalThis.ApplyKitWorkdayAuth,globalThis.ApplyKitSuccessFactorsAuth].find(a=>a?.active());
+    if(!auth)globalThis.ApplyKitWorkdayAuth?.settle?.();
     if(auth){
       running=true;
       try{const message=await auth.run(send,phase=>status(phase));if(message)status(message);}

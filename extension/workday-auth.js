@@ -97,7 +97,7 @@
     if (current.mode === 'signin') {
       // After Create Account, Workday sends the new candidate to Sign In: that gets its own one attempt.
       const afterCreate = state.create && !state.signinAfterCreate;
-      if (state.signin && !retry && !afterCreate) return state.verify ? VERIFY : '';
+      if (state.signin && !retry && !afterCreate) return state.verify ? VERIFY : 'JobFiller already tried signing in on this page. Sign in yourself; JobFiller fills the application after that.';
       if (counts().signin >= MAX_SIGNINS) { state.stopped = createdHere() ? CREATED_VERIFY : 'Workday sign-in didn\'t go through after several tries. Finish signing in yourself. JobFiller won\'t try again on this site in this tab.'; save(state); return state.stopped; }
       retriedThisLoad = true;
       state.signin = true; if (afterCreate) state.signinAfterCreate = true; save(state); onStatus('WORKDAY_SIGNING_IN');
@@ -146,9 +146,19 @@
     state.stopped = `Workday account creation failed: ${result.error} Fix it on the page (for example, a password that meets the site's rules). JobFiller won't try again on this site in this tab.`; save(state); return state.stopped;
   }
   function reset() { try { sessionStorage.removeItem(KEY); } catch {} }
+  // Workday loads the next page right after a successful Sign In, so the attempt can't be confirmed on its own page and
+  // its mark would stay for the tab: a later sign-in page (signed out, session expired) would then be skipped silently.
+  // A Workday page with no sign-in form after an attempt that did not fail means it worked: forget the attempt. Failures
+  // (stopped, verification needed) and the account-creation mark stay. Hard limits (counts) are untouched.
+  function settle() {
+    if (!workdayHost.test(location.hostname)) return;
+    const state = load(); if (!state.signin || state.stopped || state.verify) return;
+    if (form() || emailEntry()) return;
+    save(state.create ? { create: true } : {});
+  }
   // The user asked to create the account again: forget this site's creation and this tab's attempts (still capped).
   function forget() { try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(COUNT); localStorage.removeItem(CREATED); } catch {} retriedThisLoad = false; }
-  const api = { active, run, reset, forget, form };
+  const api = { active, run, reset, forget, form, settle };
   globalThis.ApplyKitWorkdayAuth = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

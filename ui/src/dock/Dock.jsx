@@ -248,9 +248,9 @@ export function Dock({ ctl }) {
   else if (kind === 'error') { glyph = <Glyph kind="red" />; main = 'Something went wrong'; sub = st.text || ''; if (st.action) buttons = [btn(st.action.label, st.action.run, 'tint')]; }
   if (ui.picker && ['offer', 'review', 'ready', 'best-effort'].includes(kind)) sheet = <PickerSheet ctl={ctl} />;
   const hasBar = Boolean(glyph);
-  // Fold: the dock shrinks to the JobFiller icon at the bottom centre (remembered for this tab) and keeps working; a tap
-  // opens it again.
-  const fold = v => { try { sessionStorage.setItem('applykit:dock-folded', v ? '1' : '0'); } catch {} setMenu(false); store.ui$({ folded: v }); };
+  // Fold (only when the user presses Minimize): the dock shrinks to the JobFiller icon at the bottom centre and keeps
+  // working; a tap opens it again. Every new page starts with the dock open.
+  const fold = v => { setMenu(false); store.ui$({ folded: v }); };
   if (ui.folded && hasBar) {
     const count = kind === 'review' ? ctl.unresolved().length : 0;
     return <div data-dock-root="1" className={cx('fixed left-1/2 -translate-x-1/2 font-sans text-ink antialiased transition-[bottom,opacity] duration-300', ui.off && 'pointer-events-none opacity-0')} style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>

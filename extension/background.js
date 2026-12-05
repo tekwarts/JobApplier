@@ -262,12 +262,13 @@ async function automaticContext(sender,key,message={}) {
   const policy=practice?{key:'practice',auto:true,accepts:1,asked:true}:await fillPolicy(trustKeyFor(sender,key),preferences);
   return {enabled:true,auto:policy.auto,policy,profile:selected,resume,preferences:effective,choice:{reason:choice.reason,detail:choice.detail,defaultId:saved.selectedProfile||''}};
 }
-// Tap to fill: each ATS platform (or, for company sites, each host) asks first. After three accepted fills the Capsule
-// offers to fill that platform automatically from then on. "Fill automatically on every site" skips the asking.
+// Each ATS platform (or, for company sites, each host) keeps a count of fills; filling itself is automatic everywhere.
 function trustKeyFor(sender,key){const k=String(key||'').trim().slice(0,120);return k||new URL(sender.url).hostname;}
 async function fillPolicy(key,preferences){
   const {fillTrust={}}=await chrome.storage.local.get('fillTrust');const t=fillTrust[key]||{};
-  const auto=preferences.automatic.enabled!==false&&(preferences.automatic.mode==='always'||t.auto===true);
+  // Filling starts by itself as soon as the user lands on any job site. The only ways out are turning automatic filling
+  // off, or pausing a site (handled before this). Older builds' "ask first" mode and per-platform trust are ignored.
+  const auto=preferences.automatic.enabled!==false;
   return {key,auto,accepts:Number(t.accepts)||0,asked:Boolean(t.asked)};
 }
 async function updateTrust(key,change){

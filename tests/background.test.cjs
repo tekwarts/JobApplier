@@ -169,6 +169,32 @@ test('Workday: after Create Account sends the candidate to Sign In, JobFiller si
   assert.equal(message, ''); assert.equal(email.value, 'a@example.com'); assert.equal(present, false);
 });
 
+test('Workday: after a sign-in that worked (Workday moved on), a later sign-in page in the same tab signs in again', async () => {
+  const store = new Map();
+  globalThis.sessionStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  globalThis.location = { hostname: 'citi.wd5.myworkdayjobs.com' };
+  let present = false, presses = 0;
+  const input = id => ({ id, value: '', disabled: false, getClientRects: () => [1], closest: () => null, focus() {}, blur() {}, dispatchEvent() {} });
+  const email = input('email'), password = input('password');
+  const button = { disabled: false, getClientRects: () => [1], closest: () => null, parentElement: { querySelectorAll: () => [] }, dispatchEvent() {}, click() { presses++; present = false; }, textContent: 'Sign In' };
+  const scope = { querySelectorAll: sel => !present ? [] : /verifyPassword|createAccountCheckbox/.test(sel) ? [] : /email|username/.test(sel) ? [email] : /signInSubmitButton/.test(sel) ? [button] : [] };
+  password.closest = sel => /role="dialog"/.test(sel) ? scope : null;
+  globalThis.document = { querySelectorAll: sel => !present ? [] : /password/.test(sel) ? [password] : [], body: { innerText: '' } };
+  globalThis.HTMLInputElement = class {}; globalThis.Event = class { constructor(t) { this.type = t; } }; globalThis.FocusEvent = globalThis.Event; globalThis.MouseEvent = globalThis.Event;
+  delete require.cache[require.resolve('../extension/workday-auth.js')];
+  const auth = require('../extension/workday-auth.js');
+  // The page that signed in was replaced by Workday's next page before the attempt could be confirmed.
+  store.set('applykit:workday-auth', JSON.stringify({ signin: true }));
+  auth.settle(); // on the signed-in page (no sign-in form)
+  assert.equal(store.get('applykit:workday-auth'), '{}', 'the attempt that worked is forgotten');
+  present = true; email.value = '';
+  const message = await auth.run(async () => ({ email: 'a@example.com', password: 'pw', autoCreate: true }));
+  assert.equal(message, ''); assert.equal(presses, 1); assert.equal(email.value, 'a@example.com');
+  // A failed attempt is not forgotten.
+  store.set('applykit:workday-auth', JSON.stringify({ signin: true, stopped: 'Workday sign-in failed' })); present = false;
+  auth.settle(); assert.match(store.get('applykit:workday-auth'), /stopped/);
+});
+
 test('Workday: a site that hides existing accounts and wants verification never loops sign in → create', async () => {
   const session = new Map(), local = new Map();
   globalThis.sessionStorage = { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: k => session.delete(k) };
