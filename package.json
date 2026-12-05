@@ -8,7 +8,9 @@
     "dev": "node tests/server.cjs",
     "check": "node tests/check.cjs",
     "build": "vite build --config ui/vite.config.mjs && vite build --config ui/vite.dock.config.mjs",
-    "build:watch": "vite build --config ui/vite.config.mjs --watch"
+    "build:watch": "vite build --config ui/vite.config.mjs --watch",
+    "package": "node scripts/package-extension.mjs",
+    "package:prod": "node scripts/package-extension.mjs --env prod"
   },
   "dependencies": {
     "react": "^19.2.0",

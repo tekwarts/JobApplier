@@ -46,7 +46,7 @@ export function Privacy() {
 </ul>
 
 <h2>Payments</h2>
-<p>Pro subscriptions are processed by Stripe. We never see or store your card details. We store your Stripe customer ID, your plan and its renewal date.</p>
+<p>Pro subscriptions and Sprint Pass payments are processed by Stripe. We never see or store your card details. We store your Stripe customer ID, your plan, and its renewal or end date.</p>
 
 <h2>Service providers</h2>
 <div className="table"><table>

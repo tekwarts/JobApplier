@@ -2,16 +2,8 @@
 
 ## Before uploading
 
-- [ ] Finish `docs/accounts-setup.md`, or leave `extension/config.js` empty to ship local-only.
-- [ ] Deploy the website (`website/`, see `docs/accounts-setup.md`) to its domain. The privacy policy URL must load.
-- [ ] Run `npm test`, then `npm run build`.
-- [ ] Bump `version` in `extension/manifest.json`.
-- [ ] Zip the extension folder's contents (not the folder itself):
-  ```sh
-  cd extension && zip -r ../applykit-$(node -p "require('./manifest.json').version").zip . -x '*.DS_Store'
-  ```
-- [ ] Pay the $5 developer registration fee once at https://chrome.google.com/webstore/devconsole and verify the contact email.
-- [ ] After the first upload, add `https://<new-id>.chromiumapp.org/auth` to Supabase's Redirect URLs. Then set `storeUrl` in `extension/config.js` and `STORE_URL` in `website/src/config.js`.
+Follow `docs/launch-checklist.md`: it sets up the production backend, then builds the upload with
+`npm run package:prod` (tests, build, secret scan, zip in `dist/`).
 
 ## Store listing
 
@@ -51,12 +43,17 @@ Sprint Pass ($24 once, 30 days): everything in Pro with 200 applications. Never 
 
 ## Images
 
-| Asset | Size | Suggestion |
+All in `docs/store/`, made from the website and the extension with Sam Rivera, the practice candidate (no real data).
+
+| Asset | Size | File |
 |---|---|---|
-| Store icon | 128×128 PNG | `extension/icons/icon128.png` |
-| Screenshots (1–5) | 1280×800 | 1. The dock filling a Workday form. 2. The review sheet with AI marks. 3. Profiles. 4. Application history. 5. Onboarding. Use the mock profile, never real data. |
-| Small promo tile | 440×280 | Logo with "Apply in minutes, not hours." |
-| Marquee (optional) | 1400×560 | Hero from the website's home page |
+| Store icon | 128×128 | `extension/icons/icon128.png` |
+| Screenshot 1 | 1280×800 | `1-fills-every-page.png`: a Workday application, page done, going on to the next |
+| Screenshot 2 | 1280×800 | `2-review-then-submit.png`: what the employer will receive, AI answer marked, countdown with Stop |
+| Screenshot 3 | 1280×800 | `3-profiles.png`: switching profile from the dock |
+| Screenshot 4 | 1280×800 | `4-history.png`: application history, runway to offer |
+| Screenshot 5 | 1280×800 | `5-learn.png`: the first-run lesson |
+| Small promo tile | 440×280 | `promo-tile-440x280.png` |
 
 ## Privacy tab
 
@@ -94,10 +91,10 @@ Then tick all three certifications:
 - not used for purposes unrelated to the single purpose;
 - not used for creditworthiness or lending.
 
-**Privacy policy URL:** `https://jobfiller.app/privacy.html`
+**Privacy policy URL:** `https://jobfiller.app/privacy`
 
 ## Review risks to avoid
 
 - **Broad host permissions mean slower review.** The justification above explains why they are needed.
-- **The listing must not claim more than the extension does.** Never say "auto-submit" or "apply to 100 jobs automatically"; JobFiller fills and the user submits.
+- **The listing must describe Submit exactly as it works.** JobFiller submits only an application the user opened and filled, after showing everything and counting down; one click stops it, and it can be turned off. Never say "apply to 100 jobs automatically" or suggest it applies on its own.
 - **Screenshots must not show real personal data.** Use the mock profile.

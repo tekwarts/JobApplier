@@ -3,3 +3,5 @@ node_modules/
 *.log
 tests/live/live-audit.json
 supabase/.temp/
+dist/
+deploy/prod.json
