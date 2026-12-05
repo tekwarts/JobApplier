@@ -40,10 +40,31 @@ const shown = v => typeof v === 'boolean' ? (v ? 'Yes' : 'No') : /^\d{4}(-\d{2})
 const splitPhone = (phone, country) => { const m = /^\+(\d{1,3})[\s-]*(.*)$/.exec(String(phone || '').trim()); if (!m) return { code: '', rest: phone || '', country: country || '' };
   const c = DIAL[country] === m[1] ? country : Object.keys(DIAL).find(n => DIAL[n] === m[1]) || ''; return { code: m[1], rest: m[2], country: c }; };
 
+// Languages are matched across profiles by name; a saved edit becomes one op per language added, removed or re-levelled.
+const langsOf = o => Array.isArray(o?.languages) && o.languages.length ? o.languages : LANG()?.forProfile(o || {}) || [];
+const langKey = l => String(l?.language || '').trim().toLowerCase();
+const langLevel = l => l ? JSON.stringify(['overall', 'reading', 'speaking', 'writing', 'listening'].map(k => String(l[k] || ''))) : '';
+function langChange(before, after) {
+  const find = (list, k) => list.find(l => langKey(l) === k) || null, ops = [];
+  for (const k of new Set([...before, ...after].map(langKey).filter(Boolean))) {
+    const old = find(before, k), now = find(after, k);
+    if (langLevel(old) !== langLevel(now)) ops.push({ key: k, old, now });
+  }
+  return ops.length ? { type: 'languages', label: 'Languages', ops } : null;
+}
+const langOpText = ({ old, now }) => !old ? `Added ${LANG()?.summary(now) || now.language}` : !now ? `Removed ${old.language}` : `${now.language}: ${old.overall || '—'} → ${now.overall || '—'}`;
+// 'done': already has every change; 'match': still has the old levels; 'own': has its own levels for one of them.
+function langState(o, ch) {
+  const list = langsOf(o), at = k => list.find(l => langKey(l) === k) || null;
+  if (ch.ops.every(op => langLevel(at(op.key)) === langLevel(op.now))) return 'done';
+  return ch.ops.every(op => [langLevel(op.old), langLevel(op.now)].includes(langLevel(at(op.key)))) ? 'match' : 'own';
+}
+
 // ── The change waiting for "apply to other profiles?" ─────────────────────────────────────────────────────────────────
 function target(o, ch) {
   if (ch.type === 'field') return { ok: true, cur: o[ch.key] };
   if (ch.type === 'skill') return { ok: true, cur: skillsOf(o).includes(ch.skill) };
+  if (ch.type === 'languages') return { ok: true, cur: langState(o, ch) };
   const i = (o[ch.list] || []).findIndex(e => e[MATCH[ch.list]] && e[MATCH[ch.list]] === ch.match);
   return i < 0 ? { ok: false } : { ok: true, i, cur: o[ch.list][i][ch.field] };
 }
@@ -51,22 +72,29 @@ function applyTo(o, ch) {
   const t = target(o, ch); if (!t.ok) return;
   if (ch.type === 'field') o[ch.key] = ch.now;
   else if (ch.type === 'skill') { const s = skillsOf(o).filter(x => x !== ch.skill), next = ch.add ? [...s, ch.skill] : s; o.technicalSkills = Array.isArray(o.technicalSkills) ? next : next.join(', '); }
-  else { const e = o[ch.list][t.i]; e[ch.field] = ch.now; if (ch.field === 'current' && ch.now) e.endDate = ''; }
+  else if (ch.type === 'languages') {
+    let list = langsOf(o).map(l => ({ ...l }));
+    for (const op of ch.ops) { const i = list.findIndex(l => langKey(l) === op.key);
+      if (!op.now) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) list[i] = { ...op.now }; else list.push({ ...op.now }); }
+    list = list.slice(0, 20); o.languages = list; o.spokenLanguages = list.map(l => LANG()?.summary(l) || l.language);
+  } else { const e = o[ch.list][t.i]; e[ch.field] = ch.now; if (ch.field === 'current' && ch.now) e.endDate = ''; }
   o.updatedAt = Date.now();
 }
-const preset = (o, ch) => { const t = target(o, ch); if (!t.ok) return false; if (ch.type === 'skill') return ch.add ? !t.cur : t.cur; return String(t.cur ?? '') === String(ch.old ?? ''); };
+const preset = (o, ch) => { const t = target(o, ch); if (!t.ok) return false; if (ch.type === 'skill') return ch.add ? !t.cur : t.cur; if (ch.type === 'languages') return t.cur === 'match'; return String(t.cur ?? '') === String(ch.old ?? ''); };
+const noteFor = (t, ch) => !t.ok ? 'no matching entry' : ch.type === 'skill' ? (ch.add ? t.cur : !t.cur) ? 'already done' : ''
+  : ch.type === 'languages' ? t.cur === 'done' ? 'already done' : t.cur === 'own' ? 'has its own levels' : '' : String(t.cur ?? '') !== String(ch.old ?? '') ? 'has its own value' : '';
 
 function ApplyBar({ pending, me, others, act, toast, close }) {
   const { change: ch, before } = pending, [sel, setSel] = useState(() => Object.fromEntries(others.map(o => [o.id, preset(o, ch)])));
   const n = others.filter(o => sel[o.id]).length;
   const title = ch.type === 'skill' ? `You ${ch.add ? 'added' : 'removed'} ${ch.skill} ${ch.add ? 'to' : 'from'} ${role(me)}` : `You changed ${ch.label} in ${role(me)}`;
-  const detail = ch.type === 'skill' ? 'Skills appear on the résumé and answer screening questions.' : `“${shown(ch.old)}” → “${shown(ch.now)}”`;
+  const detail = ch.type === 'skill' ? 'Skills appear on the résumé and answer screening questions.' : ch.type === 'languages' ? ch.ops.map(langOpText).join(' · ') : `“${shown(ch.old)}” → “${shown(ch.now)}”`;
   const undo = () => put({ profiles: before });
   return <div role="dialog" aria-label="Apply this change to other profiles" className="absolute inset-x-6 bottom-5 z-40 mx-auto grid max-w-[780px] animate-up gap-3 rounded-[18px] bg-white px-4 py-3.5 shadow-pop">
     <div className="flex items-start gap-3"><Tile icon="check" tone="green" size={34} /><div className="min-w-0 flex-1"><b className="block text-sm">{title}</b><span className="block truncate text-[12.5px] text-ink-3">{detail}</span></div>
       <IconButton icon="x" label="Close" size={30} onClick={() => { close(); toast(`Saved in ${role(me)}`, undo); }} /></div>
     <div className="flex flex-wrap items-center gap-2"><span className="text-[12.5px] font-medium text-ink-2">Also apply to</span>
-      {others.map(o => { const t = target(o, ch), on = Boolean(sel[o.id]), note = !t.ok ? 'no matching entry' : ch.type === 'skill' ? (ch.add ? t.cur : !t.cur) ? 'already done' : '' : String(t.cur ?? '') !== String(ch.old ?? '') ? 'has its own value' : '';
+      {others.map(o => { const t = target(o, ch), on = Boolean(sel[o.id]), note = noteFor(t, ch);
         return <button key={o.id} type="button" role="checkbox" aria-checked={on} disabled={!t.ok} onClick={() => setSel(s => ({ ...s, [o.id]: !on }))}
           className={cx('inline-flex h-[34px] items-center gap-2 rounded-full pl-2 pr-3 text-[13px] transition disabled:opacity-50', on ? 'bg-accent-wash font-semibold text-accent-deep shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white shadow-[inset_0_0_0_1px_#DADCE1] hover:shadow-[inset_0_0_0_1px_#B9BEC8]')}>
           <span className={cx('grid h-4 w-4 place-items-center rounded-[5px]', on ? 'bg-accent text-white' : 'shadow-[inset_0_0_0_1.5px_#C3C6CE]')}>{on ? <Icon name="check" size={10} strokeWidth={2.6} /> : null}</span>
@@ -206,7 +234,9 @@ export function Profiles({ S, files, act, toast, go, route }) {
   const D = useDraft(async (patch, changes) => {
     // Languages: blank rows are dropped, and the "French (Fluent)" text copy other parts of JobFiller read is kept in step.
     if (patch.languages) { patch.languages = patch.languages.filter(l => String(l.language || '').trim()).map(l => ({ ...l, language: l.language.trim(), fluent: ['Native', 'Fluent'].includes(l.overall) }));
-      patch.spokenLanguages = patch.languages.map(l => LANG()?.summary(l) || l.language); }
+      patch.spokenLanguages = patch.languages.map(l => LANG()?.summary(l) || l.language);
+      // Saving languages offers to apply the same additions, removals and levels to the other profiles.
+      if (!changes.length) changes = [langChange(langsOf(p), patch.languages)].filter(Boolean); }
     return saveRef.current?.(patch, changes.length === 1 ? changes[0] : null);
   }), saveRef = useRef(null);
   useEffect(() => { if (!D.dirty) return; const stay = e => { e.preventDefault(); e.returnValue = ''; }; addEventListener('beforeunload', stay); return () => removeEventListener('beforeunload', stay); }, [D.dirty]);
