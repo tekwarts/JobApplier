@@ -33,7 +33,7 @@ export function ConfirmProfile({ open, p, S, act, onClose, onEdit }) {
   const step = steps[Math.min(at, steps.length - 1)], last = at >= steps.length - 1;
   const cur = k => details.val(k, p[k] || ''), save = (key, value) => details.stage(key, value, p[key] || '');
   const field = (key, label, icon, n, { validate, ...extra } = {}) => <TextField key={key} {...extra} label={REQUIRED[key] ? `${label} *` : label} icon={icon} value={cur(key)} style={span(n)}
-    validate={REQUIRED[key] ? v => !v ? `${REQUIRED[key]} is required` : validate?.(v) || '' : validate} onCommit={v => save(key, v)} />;
+    validate={REQUIRED[key] ? v => !v ? `${REQUIRED[key]} is required` : validate?.(v) || '' : validate} onCommit={v => save(key, v)} onChange={v => save(key, v.trim())} />;
   const savedMissing = Object.keys(REQUIRED).filter(k => !String(p[k] ?? '').trim());
   const missing = Object.keys(REQUIRED).filter(k => !String(cur(k)).trim()), stuck = step.id === 'details' && missing.length > 0;
   const dirty = details.dirty || answers.dirty, busy = details.busy || answers.busy;

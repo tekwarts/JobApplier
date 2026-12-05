@@ -119,11 +119,13 @@ function Section({ id, title, icon, note, folded, onFold, missing, children }) {
       {missing ? <Chip tone="warn">Needs details</Chip> : null}<Chevron folded={folded} /></button></h2>
     {folded ? null : children}</section>;
 }
-function Entry({ kind, e, i, folded, onFold, commit, remove, draft }) {
+function Entry({ kind, e, i, folded, onFold, commit, remove, draft, dirty, onSave, onDiscard }) {
   const work = kind === 'work', id = `${kind}-${i}`;
   const heading = work ? [e.title || 'New position', e.company].filter(Boolean).join(' · ') : e.school || 'New school';
   const sub = work ? [dates(e) || 'Add dates', e.location].filter(Boolean).join(' · ') : [[levelOf(e), e.fieldOfStudy].filter(Boolean).join(', '), dates(e), e.gpa && `GPA ${e.gpa}`].filter(Boolean).join(' · ') || 'Add the degree and dates';
-  const t = (key, label, icon, n, extra = {}) => <TextField key={key} label={label} icon={icon} value={e[key] || ''} style={span(n)} onCommit={v => commit(key, v, label)} {...extra} />;
+  // Typing counts as a change at once (Save lights up); a new entry only records when a field is left, since it becomes a
+  // real entry as soon as it has a title or company.
+  const t = (key, label, icon, n, extra = {}) => <TextField key={key} label={label} icon={icon} value={e[key] || ''} style={span(n)} onCommit={v => commit(key, v, label)} onChange={draft ? undefined : v => commit(key, v, label, true)} {...extra} />;
   const sel = (key, label, icon, n, options) => <Select key={key} label={label} icon={icon} value={e[key] || ''} options={options} style={span(n)} onChange={v => commit(key, v, label)} />;
   return <div id={`sec-${id}`} data-sec={draft ? undefined : id} className="scroll-mt-4 rounded-2xl bg-white py-3 pl-[18px] pr-3.5 shadow-[inset_4px_0_0_var(--ac),0_0_0_1px_#ECEEF1]">
     <button type="button" aria-expanded={!folded} onClick={onFold} className="group/h flex w-full items-center gap-2.5 text-left">
@@ -147,7 +149,12 @@ function Entry({ kind, e, i, folded, onFold, commit, remove, draft }) {
         <MonthField label="Start" value={e.startDate || ''} style={span(3)} onChange={v => commit('startDate', v, 'Start date')} />
         <MonthField label="End (or expected)" value={e.endDate || ''} style={span(3)} onChange={v => commit('endDate', v, 'End date')} />
       </>}</Grid>
-      {remove ? <div className="mt-3 flex justify-end"><Button variant="danger" size="sm" icon="trash" onClick={remove}>{work ? 'Remove position' : 'Remove school'}</Button></div> : null}</div>}</div>;
+      {/* Each position and school saves on its own. */}
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[#F1F2F4] pt-3">
+        {onSave ? <span role="status" className={cx('mr-auto text-[12.5px]', dirty ? 'font-medium text-warn' : 'text-ink-4')}>{dirty ? 'Unsaved changes' : 'Saved'}</span> : <span className="mr-auto" />}
+        {remove ? <Button variant="danger" size="sm" icon="trash" onClick={remove}>{work ? 'Remove position' : 'Remove school'}</Button> : null}
+        {dirty ? <Button variant="tint" size="sm" onClick={onDiscard}>Discard</Button> : null}
+        {onSave ? <Button size="sm" icon="check" disabled={!dirty} onClick={onSave}>Save</Button> : null}</div></div>}</div>;
 }
 
 // ── Adding a profile ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -225,17 +232,18 @@ export function Profiles({ S, files, act, toast, go, route }) {
   const stage = (key, v, change) => D.stage(key, v, p[key] ?? '', change);
   // Required fields carry "*" and can't be emptied.
   const field = (key, label, icon, n, { validate, ...extra } = {}) => <TextField key={key} {...extra} label={REQUIRED[key] ? `${label} *` : label} icon={icon} value={cur[key] || ''} style={span(n)}
-    validate={REQUIRED[key] ? v => !v ? `${REQUIRED[key]} is required` : validate?.(v) || '' : validate} onCommit={v => stage(key, v, { type: 'field', key, label, old: p[key] || '', now: v })} />;
+    validate={REQUIRED[key] ? v => !v ? `${REQUIRED[key]} is required` : validate?.(v) || '' : validate} onCommit={v => stage(key, v, { type: 'field', key, label, old: p[key] || '', now: v })}
+    onChange={v => { const now = v.trim(); stage(key, now, { type: 'field', key, label, old: p[key] || '', now }); }} />;
   const missing = missingRequired(cur);
   const savedLangs = Array.isArray(p.languages) && p.languages.length ? p.languages : LANG()?.forProfile(p) || [];
   const langs = D.val('languages', savedLangs);
   const setLangs = list => D.stage('languages', list, savedLangs, null);
   const langIssue = langs.map(l => !String(l.language || '').trim() && l.overall ? 'Enter the language name' : String(l.language || '').trim() && !l.overall ? `Choose how well you speak ${l.language.trim()}` : '').find(Boolean) || '';
-  const commitEntry = (list, i, key, v, label) => {
+  const commitEntry = (list, i, key, v, label, typing) => {
     const arr = [...(list === 'workHistory' ? work : edu)], old = arr[i]?.[key], m = MATCH[list], e = { ...arr[i], [key]: v };
     if (key === 'current' && v) e.endDate = '';
     arr[i] = e;
-    let checked; try { checked = globalThis.ApplyKitProfileModel.validateHistory(KIND[list], arr); } catch (x) { toast(x.message.replace(/^(Work|Education) entry \d+: /, '')); return; }
+    let checked; try { checked = globalThis.ApplyKitProfileModel.validateHistory(KIND[list], arr); } catch (x) { if (typing) { stage(list, arr, null); return; } toast(x.message.replace(/^(Work|Education) entry \d+: /, '')); return; }
     stage(list, checked, { type: 'entry', list, field: key, label, old: old ?? '', now: v, match: key === m ? old : arr[i][m] });
   };
   const commitDraft = (list, key, v) => {
@@ -245,6 +253,22 @@ export function Profiles({ S, files, act, toast, go, route }) {
     let checked; try { checked = globalThis.ApplyKitProfileModel.validateHistory(KIND[list], [d, ...(list === 'workHistory' ? work : edu)]); } catch (x) { setDrafts(s => ({ ...s, [list]: d })); toast(x.message.replace(/^(Work|Education) entry \d+: /, '')); return; }
     setDrafts(s => ({ ...s, [list]: null })); stage(list, checked, null);
   };
+  // One entry's Save writes that entry alone (the others keep their unsaved edits). When entries were added or removed,
+  // the list as a whole is saved.
+  const eq = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  // The saved list as edits see it: an edit re-checks the whole list (validateHistory tidies every entry), so entries are
+  // compared with the saved ones tidied the same way.
+  const savedList = list => { const raw = Array.isArray(p[list]) ? p[list] : []; try { return globalThis.ApplyKitProfileModel.validateHistory(KIND[list], raw); } catch { return raw; } };
+  const stagedList = list => list === 'workHistory' ? work : edu;
+  const entryDirty = (list, e) => D.has(list) && !savedList(list).some(x => eq(x, e));
+  const reshaped = list => D.has(list) && stagedList(list).length !== savedList(list).length;
+  const saveEntry = async (list, i) => {
+    if (reshaped(list)) return D.save([list]);
+    const staged = stagedList(list), next = savedList(list).map((x, j) => j === i ? staged[i] : x);
+    await save({ [list]: next }, null);
+    D.stage(list, staged, next);
+  };
+  const discardEntry = (list, i) => { if (reshaped(list)) return D.discard([list]); const saved = savedList(list); D.stage(list, stagedList(list).map((x, j) => j === i ? saved[i] : x), saved); };
   const removeEntry = (list, i) => stage(list, (list === 'workHistory' ? work : edu).filter((_, j) => j !== i), null);
   const setSkills = (next, change) => stage('technicalSkills', Array.isArray(p.technicalSkills) ? next : next.join(', '), change);
   const replaceFile = async f => { if (!f) return; try { const stored = await globalThis.ApplyKitResumeImport.store(f); const sel = { ...(S.resumeSelections || {}) }; delete sel[p.id];
@@ -275,7 +299,8 @@ export function Profiles({ S, files, act, toast, go, route }) {
     if (m.scrollTop + m.clientHeight >= m.scrollHeight - 4) cur = 'links'; if (cur !== active) setActive(cur); };
   const entries = (list, label) => { const arr = list === 'workHistory' ? work : edu, kind = KIND[list], draft = drafts[list];
     return <>{draft ? <Entry kind={kind} e={draft} i="new" draft commit={(k, v) => commitDraft(list, k, v)} remove={() => setDrafts(s => ({ ...s, [list]: null }))} onFold={() => {}} /> : null}
-      {arr.map((e, i) => <Entry key={i} kind={kind} e={e} i={i} folded={fold[`${kind}-${i}`]} onFold={() => toggle(`${kind}-${i}`)} commit={(k, v, l) => commitEntry(list, i, k, v, l)} remove={() => removeEntry(list, i)} />)}
+      {arr.map((e, i) => <Entry key={i} kind={kind} e={e} i={i} folded={fold[`${kind}-${i}`]} onFold={() => toggle(`${kind}-${i}`)} commit={(k, v, l, typing) => commitEntry(list, i, k, v, l, typing)} remove={() => removeEntry(list, i)}
+        dirty={entryDirty(list, e)} onSave={() => saveEntry(list, i)} onDiscard={() => discardEntry(list, i)} />)}
       {!draft ? <button type="button" onClick={() => setDrafts(s => ({ ...s, [list]: list === 'workHistory' ? { country: p.country || '' } : { country: p.country || '' } }))}
         className="flex h-11 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-[color:var(--ac)] text-[13.5px] font-semibold text-[color:var(--ac)] opacity-90 transition hover:bg-[color:var(--acs)] hover:opacity-100"><Icon name="plus" size={14} strokeWidth={2} />{label}</button> : null}</>; };
 
@@ -319,7 +344,8 @@ export function Profiles({ S, files, act, toast, go, route }) {
                 {field('email', 'Email', 'mail', 6, { type: 'email', validate: emailOk })}
                 <Select label="Country code" icon="phone" style={span(2)} value={phone.country} options={Object.keys(DIAL).map(n => ({ value: n, label: `+${DIAL[n]}`, desc: n, country: n }))}
                   onChange={c => { const now = `+${DIAL[c]} ${phone.rest}`.trim(); stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
-                <TextField label="Phone *" icon="phone" type="tel" style={span(4)} value={phone.rest} validate={v => !v ? 'Phone is required' : ''} onCommit={v => { const now = phone.code ? `+${phone.code} ${v}`.trim() : v; stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
+                <TextField label="Phone *" icon="phone" type="tel" style={span(4)} value={phone.rest} validate={v => !v ? 'Phone is required' : ''} onCommit={v => { const now = phone.code ? `+${phone.code} ${v}`.trim() : v; stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }}
+                  onChange={v => { const now = phone.code ? `+${phone.code} ${v.trim()}`.trim() : v.trim(); stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
                 <Select label="Country you live in" icon="globe" style={span(3)} value={cur.country || ''} options={countryOpts(cur.country)} onChange={v => stage('country', v, { type: 'field', key: 'country', label: 'Country', old: p.country || '', now: v })} />
                 {field('city', 'City', 'pin', 3)}{field('address', 'Street address', 'home', 6)}{field('state', 'Province / state', 'pin', 3)}{field('postalCode', 'Postal code', 'pin', 3)}</Grid>
               : k === 'summary' ? <Grid cols={6}>{field('jobTitle', 'Headline · current title', 'spark', 3)}{field('currentCompany', 'Current company', 'building', 3)}{field('summary', 'Summary', 'pen', 6, { multiline: true, rows: 4 })}</Grid>
@@ -327,7 +353,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
               : k === 'education' ? entries('education', 'Add a school')
               : k === 'languages' ? <div className="grid gap-2.5">
                 {langs.map((l, i) => <div key={i} className="flex flex-wrap items-center gap-2.5">
-                  <TextField label="Language" icon="globe" className="min-w-[200px] flex-1" value={l.language || ''} onCommit={v => setLangs(langs.map((x, j) => j === i ? { ...x, language: v } : x))} />
+                  <TextField label="Language" icon="globe" className="min-w-[200px] flex-1" value={l.language || ''} onCommit={v => setLangs(langs.map((x, j) => j === i ? { ...x, language: v } : x))} onChange={v => setLangs(langs.map((x, j) => j === i ? { ...x, language: v.trim() } : x))} />
                   <Select label="How well" icon="star" className="w-[220px] max-sm:w-[calc(100%-46px)]" value={l.overall || ''} options={PROFICIENCY.map(v => ({ value: v, label: v }))}
                     onChange={v => setLangs(langs.map((x, j) => j === i ? { ...x, overall: v } : x))} />
                   <IconButton icon="trash" tone="bad" label={`Remove ${l.language || 'this language'}`} onClick={() => setLangs(langs.filter((_, j) => j !== i))} /></div>)}
@@ -341,7 +367,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
                 <TextField label="Add a skill, then Return" icon="plus" value={newSkill} className="max-w-[360px]" onChange={setNewSkill}
                   onCommit={v => { const s = v.trim(); setNewSkill(''); if (s && !skills.some(x => x.toLowerCase() === s.toLowerCase())) setSkills([...skills, s], { type: 'skill', skill: s, add: true }); }} /></>
               : <Grid cols={6}>{field('linkedin', 'LinkedIn', 'link', 6, { type: 'url', hint: 'linkedin.com/in/…' })}{field('github', 'GitHub', 'code', 3, { type: 'url' })}{field('portfolio', 'Portfolio or website (optional)', 'globe', 3, { type: 'url' })}</Grid>}
-              <SaveBar draft={D} only={SECTION_KEYS[k]} blocked={k === 'contact' ? needs(missing) : k === 'languages' ? langIssue : ''} className="border-t border-[#F1F2F4] pt-3" />
+              {(k === 'experience' || k === 'education') && !reshaped(SECTION_KEYS[k][0]) ? null : <SaveBar draft={D} only={SECTION_KEYS[k]} blocked={k === 'contact' ? needs(missing) : k === 'languages' ? langIssue : ''} className="border-t border-[#F1F2F4] pt-3" />}
             </Section>)}
           </div>
         </main>

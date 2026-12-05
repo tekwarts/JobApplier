@@ -73,9 +73,14 @@ export function QuestionRow({ r, S, act, draft }) {
   const control = type === 'boolean' || type === 'pbool'
     ? <Segmented size="sm" label={label} value={toYn(v ?? d)} options={YN} onChange={x => set(r, x === 'yes', x === 'yes' ? 'Yes' : 'No')} />
     : type === 'currency' ? <Select variant="pill" label={label} value={v || 'USD'} options={CURRENCIES.map(([value, desc, c]) => ({ value, label: value, desc, country: c }))} onChange={x => set(r, x, x)} />
-    : type === 'demo' ? <TextField label="Answer" icon="pen" className="w-[260px] flex-none max-sm:w-full" value={v && v !== 'non-disclosure' ? v : ''} hint="Empty: Prefer not to say" onCommit={t => set(r, t || 'non-disclosure', t || 'Prefer not to say')} />
-    : <TextField label="Answer" icon="pen" className="w-[260px] flex-none max-sm:w-full" value={v ?? ''} hint={type === 'salary' ? 'Empty: matched to the role' : hint || (d !== undefined ? `Empty: ${d}` : '')}
-      onCommit={t => set(r, t === '' ? d : t, t || (type === 'salary' ? 'Matched to the role' : String(d ?? '')))} />;
+    // The default shows as the answer itself ("Prefer not to say"), so nobody thinks a question has none. Clearing it, or
+    // typing the default, goes back to the default.
+    : type === 'demo' ? <TextField label="Answer" icon="pen" className="w-[260px] flex-none max-sm:w-full" value={v && v !== 'non-disclosure' ? v : 'Prefer not to say'}
+      onCommit={t => { const keep = !t || /^prefer not to (?:say|answer|disclose)$/i.test(t); set(r, keep ? 'non-disclosure' : t, keep ? 'Prefer not to say' : t); }}
+      onChange={draft ? x => { const t = x.trim(), keep = !t || /^prefer not to (?:say|answer|disclose)$/i.test(t); set(r, keep ? 'non-disclosure' : t, keep ? 'Prefer not to say' : t); } : undefined} />
+    : <TextField label="Answer" icon="pen" className="w-[260px] flex-none max-sm:w-full" value={v ?? (type !== 'salary' && d != null ? String(d) : '')} hint={type === 'salary' ? 'Empty: matched to the role' : hint || (d !== undefined ? `Empty: ${d}` : '')}
+      onCommit={t => set(r, t === '' ? d : t, t || (type === 'salary' ? 'Matched to the role' : String(d ?? '')))}
+      onChange={draft ? x => { const t = x.trim(); set(r, t === '' ? d : t, t || (type === 'salary' ? 'Matched to the role' : String(d ?? ''))); } : undefined} />;
   const defWord = type === 'demo' ? 'Prefer not to say' : type === 'salary' ? 'Matched to the role' : d === true ? 'Yes' : d === false ? 'No' : String(d ?? '');
   const reset = type === 'demo' ? () => set(r, 'non-disclosure', 'Prefer not to say') : () => set(r, d, defWord);
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">

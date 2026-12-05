@@ -30,8 +30,8 @@ export function Accounts({ S, toast }) {
     <div className="max-w-[640px]">
       <Card tone="blue" icon="key" title="Your sign-in for job sites" action={<Chip tone="good" icon="lock">Stays in this browser</Chip>}>
         <div className="grid gap-3">
-          <TextField label="Email" icon="mail" type="email" value={val('email')} hint={me.email ? `Empty: ${me.email}` : ''} validate={v => v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? 'Enter a valid email, or leave it empty' : ''} onCommit={v => stage('email', v)} />
-          <div className="relative"><TextField label={acct.password && !draft.has('password') && pw === null ? 'Password (saved)' : 'Password'} icon="lock" type={show ? 'text' : 'password'} value={password} onChange={setPw}
+          <TextField label="Email" icon="mail" type="email" value={val('email')} hint={me.email ? `Empty: ${me.email}` : ''} validate={v => v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? 'Enter a valid email, or leave it empty' : ''} onCommit={v => stage('email', v)} onChange={v => stage('email', v.trim())} />
+          <div className="relative"><TextField label={acct.password && !draft.has('password') && pw === null ? 'Password (saved)' : 'Password'} icon="lock" type={show ? 'text' : 'password'} value={password} onChange={v => { setPw(v); if (v) stage('password', v); }}
               onCommit={v => { setPw(null); if (v) stage('password', v); }} />
             <span className="absolute right-2.5 top-[14px] flex gap-1">
               {!password ? <Button variant="quiet" size="sm" icon="spark" onClick={() => { setShow(true); stage('password', suggest()); }}>Suggest</Button> : null}
