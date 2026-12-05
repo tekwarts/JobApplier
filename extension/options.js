@@ -460,7 +460,7 @@ function renderAIProvider() {
   if (info) { $('aiKey').placeholder = info.keyHint; $('aiModel').placeholder = `Default: ${info.model}`; $('aiKeyLabel').textContent = `${info.label} API key`; }
 }
 function renderAI() {
-  $('aiProvider').value = ai.provider || 'groq'; $('aiAuto').checked = !!ai.auto; renderAIProvider();
+  $('aiProvider').value = 'openai'; $('aiAuto').checked = !!ai.auto; renderAIProvider();
   const ready = ai.provider && ai.keys?.[ai.provider];
   $('ai-state').textContent = !ready ? 'Off' : `${ApplyKitAI.label(ai.provider)}${ai.auto ? ' · every import' : ''}`;
   $('ai-state').className = 'tag' + (ready ? ' accent' : '');

@@ -23,7 +23,7 @@ Total setup time is about 30 minutes.
      STRIPE_SECRET_KEY=sk_live_... STRIPE_WEBHOOK_SECRET=whsec_... \
      STRIPE_PRICE_PREMIUM_MONTH=price_... \
      FREE_AI_RESPONSES=50 PREMIUM_AI_RESPONSES=2000   # optional; these are the defaults
-     # OPENAI_MODEL defaults to chatgpt-6-luna
+     # OPENAI_MODEL defaults to gpt-6-luna
    ```
 4. Deploy the functions. `stripe-webhook` has JWT checking off in `supabase/config.toml`, because Stripe signs its own requests.
    ```sh

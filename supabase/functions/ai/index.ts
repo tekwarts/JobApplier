@@ -4,7 +4,7 @@
 // Prompts and answers are passed through and never stored; only token counts are kept (ai_usage).
 import { LIMITS, admin, cors, json, userOf } from '../_shared/common.ts';
 
-const MODEL = Deno.env.get('OPENAI_MODEL') || 'chatgpt-6-luna';
+const MODEL = Deno.env.get('OPENAI_MODEL') || 'gpt-6-luna';
 const TASKS = new Set(['answers', 'cv']);
 
 Deno.serve(async req => {
@@ -32,7 +32,8 @@ Deno.serve(async req => {
     }),
   }).catch(() => null);
   const out = await response?.json().catch(() => ({})) ?? {};
-  if (!response?.ok) { await refund(); return json({ error: 'AI request failed. Try again in a moment.' }, 502); }
+  // OpenAI's own reason goes to the function log (never to the user), so a bad key, quota or model shows up there.
+  if (!response?.ok) { console.error('OpenAI', response?.status ?? 'unreachable', MODEL, out?.error?.code || '', out?.error?.message || ''); await refund(); return json({ error: 'AI request failed. Try again in a moment.' }, 502); }
   const choice = out.choices?.[0], u = out.usage || {};
   await admin.from('ai_usage').insert({ user_id: user.id, task, model: MODEL, input_tokens: u.prompt_tokens || 0, cached_tokens: u.prompt_tokens_details?.cached_tokens || 0, output_tokens: u.completion_tokens || 0 });
   if (choice?.message?.refusal) return json({ error: 'The AI declined the request.' }, 422);

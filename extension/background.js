@@ -444,7 +444,14 @@ function refreshAutomaticTabs() {
 // Clicking the toolbar icon opens the side panel (profile card with copy buttons, live application status).
 const panelOnClick=()=>chrome.sidePanel?.setPanelBehavior?.({openPanelOnActionClick:true}).catch(console.error);
 panelOnClick();
-chrome.runtime.onInstalled?.addListener(details=>{panelOnClick();syncAutomaticScripts().catch(console.error);
+// ChatGPT (OpenAI) is the only AI: keys and model choices saved for other providers (Groq, Gemini, Claude, NVIDIA) are dropped.
+async function onlyOpenAI(){
+  const {aiSettings:ai}=await chrome.storage.local.get('aiSettings');if(!ai)return;
+  const keep=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>k==='openai'));
+  const next={...ai,keys:keep(ai.keys),models:keep(ai.models),provider:'openai',cvProvider:'openai'};
+  if(JSON.stringify(next)!==JSON.stringify(ai))await chrome.storage.local.set({aiSettings:next});
+}
+chrome.runtime.onInstalled?.addListener(details=>{panelOnClick();syncAutomaticScripts().catch(console.error);onlyOpenAI().catch(console.error);
   // A new install opens the one-minute welcome: drop a résumé, confirm it, where you can work, privacy.
   if(details?.reason==='install')chrome.tabs.create({url:chrome.runtime.getURL('learn.html')}).catch(()=>{});});
 chrome.runtime.onStartup?.addListener(()=>{syncAutomaticScripts().catch(console.error);ApplyKitSync.now().catch(()=>{});});

@@ -68,7 +68,8 @@
       menu:menuItems,
       jump:(item,reveal)=>reveal?revealField(item.el):focusField(item.el),
       reveal:item=>{revealField(item.el);loadComboChoices(item);},
-      answer:(item,value,remember)=>answerInline(item,value,remember),
+      answer:(item,value,remember,ai)=>answerInline(item,value,remember,ai),
+      draft:item=>draftAnswer(item),
       choose:(item,index,remember)=>answerChoice(item,index,remember),
       profiles:()=>dockProfiles(),
       pickProfile:id=>pickProfile(id),
@@ -176,10 +177,12 @@
   }
   // An answer typed in the Review sheet goes into the real field, counts as the user's own, and is remembered only
   // when the user left "Remember for …" on.
-  function answerInline(item,value,remember){
+  // ai: the AI that wrote the draft the user kept unchanged, so the review still marks it as AI-written.
+  function answerInline(item,value,remember,ai){
     const el=item.el;if(!el?.isConnected)return;
     state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);
     setValue(el,value);
+    if(ai)aiFilled.set(E.identity(el),{el,question:item.question,value,by:ai});else aiFilled.delete(E.identity(el));
     const question=clean(E.questionFor(el)||item.question);
     if(remember&&question){remembered.add(question);send({type:'application:save-answer',question,answer:value,country:context?.country||null}).catch(()=>{});}
     else recordLearn(el,value);
@@ -313,7 +316,7 @@
       reply=await send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:jobText},questions:list.map(x=>x.q)});
     }catch(error){console.warn('JobFiller AI answers:',error.message);if(!quiet&&!/^(?:review|ready)$/.test(capsule().state.kind))c.set({kind:'filling',text:'Filling…',done:0,total:0});return false;}
     if(gen!==generation||state.cancelled||!reply?.answers?.length)return false;
-    const by=({nvidia:'NVIDIA',openai:'ChatGPT',gemini:'Gemini',claude:'Claude',groq:'Groq'})[reply.provider]||'AI';
+    const by=aiName(reply.provider);
     let filled=0;
     for(const a of reply.answers){
       const x=list.find(l=>l.key===a.id),el=x?.item.el;
@@ -331,6 +334,21 @@
       ui?.flash?.([el]);
     }
     return filled>0;
+  }
+  const aiName=provider=>provider==='openai'||provider==='applykit'?'ChatGPT':'AI';
+  // A draft for one question the user is answering in the dock, written on request (even where the automatic pass left it
+  // empty). It only goes into the dock's text box; the user edits it and presses Use.
+  async function draftAnswer(item){
+    const el=item?.el;if(!el?.isConnected)return {error:'This question is no longer on the page.'};
+    const question=clean(E.questionFor(el)||item.question),kind=ApplyKitQuestions.classify?.(question);
+    if(PRIVATE.has(kind)||kind==='LEGAL_CONSENT'||/\b(?:signature|sign your name|i certify|i agree|i consent|i acknowledge)\b/i.test(question))return {error:'JobFiller never sends this question to AI.'};
+    const q={id:'draft',question,kind:item.essay?'essay':'text',draft:true,...(el.maxLength>0?{maxLength:el.maxLength}:{})};
+    let reply;
+    try{reply=await send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:ApplyKitPageContext.jobText(document,location)},questions:[q]});}
+    catch(error){return {error:error.message||'AI could not write an answer just now.'};}
+    if(reply?.off)return {error:'AI answers are off. Sign in to JobFiller and turn on AI answers to use them.'};
+    const answer=String(reply?.answers?.[0]?.answer||'').trim();
+    return answer?{answer,by:aiName(reply.provider)}:{error:'AI could not write an answer from your profile. Write it yourself here.'};
   }
   // Essay questions: your two closest saved answers (by shared words), offered as starting points. Never filled silently.
   function pastAnswers(question){
@@ -893,15 +911,16 @@
     'level-salary-default':'Default salary for this level','confirmed-employment-history':'From your work history','confirmed-complete-history':'From your work history','confirmed-or-observed-source':'From your preferences',
     'technology-experience-preference':'From your skills','profile-evidence':'From your resume','completed-education':'From your education','confirmed-experience-duration':'From your experience','confirmed-history-union':'From your work history','company-preference':'From your company notes'};
   // Which AI wrote this field's answer ('' when none). A radio group counts as answered by AI through any of its buttons.
-  function aiBy(el){
-    for(const a of aiFilled.values())if(a.el===el||(el.type==='radio'&&a.el?.type==='radio'&&el.name&&a.el.name===el.name&&a.el.form===el.form))return a.by;
+  // value: for a field the user answered, only an AI draft they kept word for word counts.
+  function aiBy(el,value){
+    for(const a of aiFilled.values())if(value!=null?a.el===el&&String(a.value).trim()===String(value).trim():a.el===el||(el.type==='radio'&&a.el?.type==='radio'&&el.name&&a.el.name===el.name&&a.el.form===el.form))return a.by;
     return '';
   }
   function answeredItems(){
     const byId=new Map();for(const r of allResolutions())if(r.fillResult==='populated'||r.resolvedAnswer!=null)byId.set(r.fieldIdentity,r);
     return fieldItems().filter(i=>i.status==='filled'||i.status==='yours').map(i=>{const r=byId.get(E.identity(i.el));
       const source=i.status==='yours'?'Typed by you':r?(SOURCES[r.source]||'From your preferences'):i.el.type==='file'||/resume/i.test(i.label)?'Your resume':'From your profile';
-      const ai=i.status==='yours'?'':aiBy(i.el);
+      const ai=aiBy(i.el,i.status==='yours'?i.value:null);
       return {el:i.el,label:String(i.label).replace(/^[\s*✱]+|[\s*✱]+$/g,''),value:i.value,source:ai?`Written by ${ai}`:source,ai,rememberable:Boolean(r&&r.source!=='confirmed-question-answer'&&!/Private|Auto-consent/.test(source))||i.status==='yours',question:r?.originalQuestion||E.questionFor(i.el)};});
   }
   function statusReport(){

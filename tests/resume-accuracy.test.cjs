@@ -74,14 +74,13 @@ test('AI profile merges over the local draft and keeps local values it omits', (
   assert.equal(profile.workHistory[0].endDate, ''); assert.deepEqual(profile.workHistory[0].bullets, ['• Built APIs in Java.']); assert.deepEqual(profile.workHistory[0].technologies, ['Java']);
   assert.deepEqual(profile.spokenLanguages, ['French (C1)']); assert.ok(changed.includes('work history'));
 });
-test('AI extraction calls each provider directly with the user key and validates the JSON it returns', async () => {
+test('AI extraction calls ChatGPT directly with the user key and validates the JSON it returns', async () => {
   const ai = require('../extension/ai-extract.js');
   const reply = JSON.stringify({ firstName: 'Avery', lastName: 'Chen', linkedin: 'linkedin.com/in/avery/', extra: 'ignored',
     workHistory: [{ title: 'Engineer', company: 'Acme', startDate: 'Jul 2021', endDate: '2023-01', current: true, bullets: ['• Built APIs.', ''] }, { title: '', company: '' }],
     technicalSkills: ['Java', 'Java', 3] });
-  const bodies = { claude: { stop_reason: 'end_turn', content: [{ type: 'text', text: reply }] }, openai: { choices: [{ message: { content: reply } }] },
-    groq: { choices: [{ message: { content: '```json\n' + reply + '\n```' } }] }, gemini: { candidates: [{ content: { parts: [{ text: reply }] } }] } };
-  const hosts = { claude: 'https://api.anthropic.com/v1/messages', openai: 'https://api.openai.com/v1/chat/completions', groq: 'https://api.groq.com/openai/v1/chat/completions', gemini: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent' };
+  const bodies = { openai: { choices: [{ message: { content: reply } }] } };
+  const hosts = { openai: 'https://api.openai.com/v1/chat/completions' };
   for (const provider of Object.keys(bodies)) {
     let call; globalThis.fetch = async (url, init) => { call = { url, init, body: JSON.parse(init.body) }; return { ok: true, json: async () => bodies[provider] }; };
     const result = await ai.extract({ provider, keys: { [provider]: 'key-123' } }, 'Avery Chen resume');
@@ -96,8 +95,8 @@ test('AI extraction calls each provider directly with the user key and validates
   globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: { message: 'bad key' } }) });
   await assert.rejects(() => ai.extract({ provider: 'openai', keys: { openai: 'x' } }, 't'), /rejected the API key/);
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'not json' } }] }) });
-  await assert.rejects(() => ai.extract({ provider: 'groq', keys: { groq: 'x' } }, 't'), /not valid JSON/);
-  await assert.rejects(() => ai.extract({ provider: 'gemini', keys: {} }, 't'), /Sign in to JobFiller/);
+  await assert.rejects(() => ai.extract({ provider: 'openai', keys: { openai: 'x' } }, 't'), /not valid JSON/);
+  await assert.rejects(() => ai.extract({ provider: 'openai', keys: {} }, 't'), /Sign in to JobFiller/);
   delete globalThis.fetch;
 });
 test('AI-inferred projects and years of experience reach the draft and are not overwritten by import defaults', async () => {

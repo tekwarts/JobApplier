@@ -26,7 +26,7 @@ chat: paste them in the Supabase / Google dashboards. The database password live
 
 - [ ] **OPENAI_API_KEY** — Supabase → `jobfiller-dev` → Edge Functions → Secrets → add `OPENAI_API_KEY`
       (https://supabase.com/dashboard/project/xxzqoidasnotqfcvyxrr/functions/secrets). Optional: `OPENAI_MODEL` to use a
-      model other than `chatgpt-6-luna`. Then test: in the extension, signed in, read a résumé with JobFiller AI.
+      model other than `gpt-6-luna`. Then test: in the extension, signed in, read a résumé with JobFiller AI.
 - [ ] Run `node scripts/setup-stripe.mjs --project xxzqoidasnotqfcvyxrr` (creates the $5.99 Premium price, sets
       `STRIPE_PRICE_PREMIUM_MONTH`), `supabase db push` and `supabase functions deploy ai billing stripe-webhook`.
 - [ ] Test buying and cancelling Premium in the sandbox.

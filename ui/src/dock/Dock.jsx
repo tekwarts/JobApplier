@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Avatar, Button, Chip, Flag, Icon, IconButton, Switch, Tile, Kbd } from '../components/index.js';
 import { cx } from '../lib/cx.js';
+import appIcon from '../../../extension/icons/icon.svg?raw';
 
 // Marks an answer the user's AI wrote, beside its question, wherever answers are reviewed.
 function AiMark({ by, size = 14 }) {
@@ -68,10 +69,28 @@ function QuestionSheet({ ctl }) {
   const advance = useRef(0), [moving, setMoving] = useState(false);
   useEffect(() => () => clearTimeout(advance.current), [item?.id]);
   useEffect(() => setMoving(false), [item?.id]);
+  // Essays are written right here. AI drafts one as soon as the question opens (once per question, unless the user has
+  // started typing); the draft stays in the box until the user edits it and presses Use. Results that arrive after the
+  // user moved on are kept for when they come back.
+  const live = useRef(''); live.current = item?.id || '';
+  const [, bump] = useState(0), aiOf = id => store.drafts.get(id + ':ai') || {};
+  const writeAI = (it, replace) => {
+    if (!handlers.draft || aiOf(it.id).busy) return;
+    store.drafts.set(it.id + ':ai', { busy: true }); bump(x => x + 1);
+    Promise.resolve(handlers.draft(it)).catch(e => ({ error: e?.message })).then(r => {
+      const fresh = r?.answer && (replace || !(store.drafts.get(it.id) || '').trim());
+      store.drafts.set(it.id + ':ai', r?.answer ? { by: r.by, text: r.answer } : { error: r?.error || 'AI could not write an answer just now.' });
+      if (fresh) { store.drafts.set(it.id, r.answer); if (live.current === it.id) setText(r.answer); }
+      bump(x => x + 1);
+    });
+  };
+  useEffect(() => { if (item?.essay && handlers.draft && !store.drafts.has(item.id + ':ai') && !(store.drafts.get(item.id) ?? item.value ?? '').trim()) writeAI(item); }, [item?.id]); // eslint-disable-line
   if (!item) return null;
+  const draft = aiOf(item.id), keptAI = draft.text && text.trim() === draft.text.trim() ? draft.by : '';
   // Answered questions come first, so "Question 2 of 4" counts what's done and the progress pills fill from the left.
   const all = [...ctl.allItems()].sort((a, b) => Number(store.done.has(b.id)) - Number(store.done.has(a.id))), needs = all.filter(i => i.level === 'needs'), qi = needs.indexOf(item), left = ctl.unresolved().length;
-  const use = () => { const v = text.trim(); if (!v) return; handlers.answer?.(item, v, remember && Boolean(item.remember)); ctl.resolveItem(item); };
+  const use = () => { const v = text.trim(); if (!v) return; handlers.answer?.(item, v, remember && Boolean(item.remember), keptAI); ctl.resolveItem(item); };
+  const typed = v => { setText(v); store.drafts.set(item.id, v); };
   // "Check all that apply": each tick applies at once; after a short pause with something ticked, move on by itself
   // (another tick restarts the wait), so the user never has to reach for a button.
   const tickAndWait = next => { clearTimeout(advance.current); setMoving(next.length > 0); if (next.length) advance.current = setTimeout(() => ctl.resolveItem(item), 800); };
@@ -110,10 +129,21 @@ function QuestionSheet({ ctl }) {
             aria-label={item.question} placeholder={item.placeholder || 'Your answer'} autoFocus
             className="h-[42px] min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-sm shadow-field outline-none transition focus:border-accent focus:shadow-ring" />
           <Button size="sm" className="h-[42px]" onClick={use}>Use</Button></div>
-        : item.essay ? <>{(item.suggestions || []).map((sg, i) => <button key={i} type="button" title={sg.answer} onClick={() => { handlers.answer?.(item, sg.answer, false); ctl.resolveItem(item); }}
+        : item.essay ? <>{text.trim() ? null : (item.suggestions || []).map((sg, i) => <button key={i} type="button" title={sg.answer} onClick={() => typed(sg.answer)}
             className="flex w-full flex-col gap-0.5 rounded-xl bg-[#F5F8FF] px-3 py-2.5 text-left hover:bg-[#EDF2FF]"><small className="text-[11.5px] font-semibold text-accent">Start from a past answer</small>
             <span className="text-[12.5px] leading-snug text-[#2A2E36]">{sg.answer.length > 150 ? sg.answer.slice(0, 148) + '…' : sg.answer}</span></button>)}
-          <div className="flex flex-wrap gap-2"><Choice onClick={onPage}>Write it on the page</Choice></div></>
+          <div className="relative">
+            <textarea value={text} onChange={e => typed(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); use(); } }}
+              aria-label={item.question} aria-busy={draft.busy ? 'true' : undefined} readOnly={draft.busy} maxLength={item.el?.maxLength > 0 ? item.el.maxLength : undefined}
+              placeholder={draft.busy ? '' : 'Write your answer here'} rows={6}
+              className={cx('block max-h-[min(260px,34vh)] min-h-[120px] w-full resize-y rounded-xl border border-line bg-white px-3 py-2.5 text-[13.5px] leading-relaxed shadow-field outline-none transition focus:border-accent focus:shadow-ring', draft.busy && 'text-ink-3')} />
+            {draft.busy ? <span role="status" className="pointer-events-none absolute left-3 top-2.5 flex items-center gap-2 text-[13px] text-accent"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor" style={{ animation: 'spin 1.6s linear infinite' }}><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>AI is writing a draft…</span> : null}</div>
+          {draft.error ? <p role="alert" className="-mt-1 m-0 text-[12.5px] text-warn">{draft.error}</p>
+            : keptAI ? <p className="-mt-1 m-0 flex items-center gap-1.5 text-[12.5px] text-ink-3"><AiMark by={keptAI} />Draft from your profile, résumé and the job. Edit it to make it yours.</p> : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {handlers.draft ? <Button variant="tint" size="sm" disabled={draft.busy} onClick={() => writeAI(item, true)}>{draft.busy ? 'Writing…' : text.trim() ? 'Rewrite with AI' : 'Write with AI'}</Button> : null}
+            <span className="flex-1" />
+            <Button size="sm" disabled={!text.trim() || draft.busy} onClick={use}>Use this answer</Button></div></>
         : item.loading ? <p role="status" className="m-0 flex items-center gap-2 text-[13px] text-ink-3"><Icon name="clock" size={13} />Reading the choices…</p>
         : <div className="flex flex-wrap gap-2"><Choice onClick={onPage}>{item.el?.type === 'file' ? 'Attach it on the page' : 'Answer it on the page'}</Choice></div>}
     </>}
@@ -216,14 +246,15 @@ export function Dock({ ctl }) {
   else if (kind === 'error') { glyph = <Glyph kind="red" />; main = 'Something went wrong'; sub = st.text || ''; if (st.action) buttons = [btn(st.action.label, st.action.run, 'tint')]; }
   if (ui.picker && ['offer', 'review', 'ready', 'best-effort'].includes(kind)) sheet = <PickerSheet ctl={ctl} />;
   const hasBar = Boolean(glyph);
-  // Fold: the dock shrinks to a bubble in the corner (remembered for this tab) and keeps working; a tap opens it again.
+  // Fold: the dock shrinks to the JobFiller icon at the bottom centre (remembered for this tab) and keeps working; a tap
+  // opens it again.
   const fold = v => { try { sessionStorage.setItem('applykit:dock-folded', v ? '1' : '0'); } catch {} setMenu(false); store.ui$({ folded: v }); };
   if (ui.folded && hasBar) {
     const count = kind === 'review' ? ctl.unresolved().length : 0;
-    return <div data-dock-root="1" className={cx('fixed right-4 font-sans text-ink antialiased transition-[bottom,opacity] duration-300', ui.off && 'pointer-events-none opacity-0')} style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>
+    return <div data-dock-root="1" className={cx('fixed left-1/2 -translate-x-1/2 font-sans text-ink antialiased transition-[bottom,opacity] duration-300', ui.off && 'pointer-events-none opacity-0')} style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>
       <button type="button" onClick={() => fold(false)} aria-label={`Open JobFiller: ${main}${sub ? ', ' + sub : ''}`} title={`${main}${sub ? ' · ' + sub : ''}`}
-        className="relative grid h-[52px] w-[52px] animate-cardIn place-items-center rounded-full bg-white shadow-dock transition-transform hover:scale-105">
-        {glyph}
+        className="relative grid h-[52px] w-[52px] animate-cardIn place-items-center rounded-[16px] bg-white shadow-dock transition-transform hover:scale-105">
+        <span aria-hidden="true" className="block h-[46px] w-[46px] [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: appIcon }} />
         {count ? <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-warn-dot px-1 text-[11px] font-bold text-white">{count}</span> : null}
       </button>
       <span className="sr-only" role="status" aria-live="polite">{say || main}</span></div>;
@@ -240,11 +271,14 @@ export function Dock({ ctl }) {
       className={cx('w-[min(560px,calc(100vw-24px))] overflow-hidden rounded-[20px] bg-white shadow-dock', ui.leaving ? 'animate-leave' : 'animate-cardIn')}>
       {sheet ? <section key={sheetKey} className={cx('flex max-h-[min(460px,62vh)] animate-up flex-col gap-3 overflow-auto overscroll-contain px-4 pb-3.5 pt-4', hasBar && 'border-b border-line-2')}
         onKeyDown={e => { if (e.key === 'Escape') store.ui$(ui.picker ? { picker: false } : { qOpen: false }); }}>{sheet}</section> : null}
-      {hasBar ? <div role="group" aria-label="JobFiller" className="flex min-h-[62px] items-center gap-2.5 py-2.5 pl-3.5 pr-2.5">
+      {hasBar ? <div role="group" aria-label="JobFiller" className="flex min-h-[58px] items-center gap-2.5 pb-1 pl-3.5 pr-2.5 pt-2.5">
         {glyph}<Text main={main} sub={sub} tone={subTone} />{chip}{buttons}
-          <IconButton icon="chevron" label="Fold the dock" onClick={e => { e.stopPropagation(); fold(true); }} />
           {menuOk ? <IconButton icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}
       </div> : null}
+      {/* Minimize: a small handle at the bottom centre of the dock. */}
+      {hasBar ? <button type="button" aria-label="Minimize the dock" title="Minimize" onClick={e => { e.stopPropagation(); fold(true); }}
+        className="mx-auto mb-1 grid h-[18px] w-12 place-items-center rounded-full text-ink-4 transition hover:bg-tint hover:text-ink-2 focus-visible:bg-tint focus-visible:text-ink-2 focus-visible:outline-none">
+        <Icon name="chevron" size={13} strokeWidth={2.2} /></button> : null}
     </div>
     <span className="sr-only" role="status" aria-live="polite">{say || main}</span>
   </div>;
