@@ -1,17 +1,18 @@
-// applykit.app. One sentence, one product, one button. The story: it reads your résumé, it fills the application,
-// it asks only what it must, and — one more thing — you press Submit (the visitor does, on Sam's practice
-// application). Then three statements, privacy, pricing, a short FAQ. Claims here must match the extension.
+// applykit.app. One sentence, one product, one button. The hero is ApplyKit on real-looking job sites (a carousel).
+// The story: it reads your résumé, it writes the answers, one of you with many profiles, every application remembered,
+// and — one more thing — you press Submit (the visitor does, on Sam's practice application). Then three statements,
+// privacy, pricing, a short FAQ. Claims here must match the extension.
 import { useState } from 'react';
 import { PLANS } from '../config.js';
-import { HeroDemo } from '../components/HeroDemo.jsx';
 import { Page, StoreButton } from '../components/Layout.jsx';
 import { Reveal } from '../components/Reveal.jsx';
-import { AsksVisual, ReadsVisual, TrySubmit } from '../components/Visuals.jsx';
+import { SiteCarousel } from '../components/SiteCarousel.jsx';
+import { HistoryVisual, ReadsVisual, SwitchVisual, TrySubmit, WritesVisual } from '../components/Visuals.jsx';
 
-const PLATFORMS = ['Workday', 'Greenhouse', 'Lever', 'Ashby', 'iCIMS', 'SmartRecruiters', 'BambooHR', 'Workable', 'SuccessFactors', 'Taleo'];
 const FAQ = [
-  ['Does ApplyKit submit applications for me?', 'No. ApplyKit fills the form and asks you about anything it isn’t sure of. You press Submit.'],
+  ['Does ApplyKit submit applications for me?', 'No. ApplyKit fills the form and writes the answers. You look it over and press Submit.'],
   ['Do I need an account?', `No. Everything works in your browser without one. A free Google sign-in adds backup, sync and ${PLANS.free} ApplyKit AI requests a month.`],
+  ['Can I keep more than one profile?', 'Yes. Keep one per kind of job, each with its own résumé. ApplyKit picks the best match for each job, and you can switch from the dock in one tap.'],
   ['What does the AI see?', 'Only the questions your profile can’t answer, a trimmed copy of the job post, and your profile and résumé text. Demographic, signature and consent questions are never sent. ApplyKit’s server keeps token counts, never the text.'],
   ['Does it tick consent boxes?', 'It ticks standard acknowledgements like “I certify this information is true”. Signatures, and consent to interview recording or biometric analysis, always wait for you.'],
 ];
@@ -28,9 +29,9 @@ export function Home() {
     <section className="hero2"><div className="wrap">
       <p className="kick">ApplyKit for Chrome</p>
       <h1>Fill any job application.<br /><span>In seconds.</span></h1>
-      <p className="lede">ApplyKit reads your résumé once, then fills Workday, Greenhouse, Lever and every other application for you. You just press Submit.</p>
+      <p className="lede">ApplyKit reads your résumé once, then fills Workday, Greenhouse, Lever and every other application, answers included. You just press Submit.</p>
       <div className="cta"><StoreButton className="btn-lg">Add to Chrome — it’s free</StoreButton><a className="more" href="#story">Watch it work ↓</a></div>
-      <div className="stage-demo"><HeroDemo /></div>
+      <div className="stage-demo"><SiteCarousel /></div>
     </div></section>
 
     <section id="story" className="chapter"><div className="wrap split">
@@ -38,14 +39,19 @@ export function Home() {
       <ReadsVisual />
     </div></section>
 
-    <section className="chapter alt"><div className="wrap center">
-      <Reveal className="words"><p className="num">2</p><h2>It fills the application.</h2><p>Work history into repeating sections. Dropdowns. Your original PDF. Even the Workday account, created and signed in. Custom questions get a draft written from your résumé, marked ✦ AI.</p></Reveal>
-      <Reveal className="sites" delay={150}>{PLATFORMS.map(p => <span key={p}>{p}</span>)}<span>+ any form</span></Reveal>
+    <section className="chapter alt"><div className="wrap split reverse">
+      <Reveal className="words"><p className="num">2</p><h2>It writes the answers.</h2><p>“Why us?” “Tell us about a time…” Every question your profile can’t answer gets an answer written from your résumé and the job post, marked ✦ AI. Edit anything, or don’t.</p></Reveal>
+      <WritesVisual />
     </div></section>
 
-    <section className="chapter"><div className="wrap split reverse">
-      <Reveal className="words"><p className="num">3</p><h2>It asks only what it must.</h2><p>If it isn’t sure, it doesn’t guess. The question waits for you in the dock: one tap, straight into the form.</p></Reveal>
-      <AsksVisual />
+    <section className="chapter"><div className="wrap split">
+      <Reveal className="words"><p className="num">3</p><h2>One you.<br />Many profiles.</h2><p>Operations for one job, supply chain for the next, each with its own résumé. ApplyKit picks the best match. Switch in one tap from the dock.</p></Reveal>
+      <SwitchVisual />
+    </div></section>
+
+    <section className="chapter alt"><div className="wrap split reverse">
+      <Reveal className="words"><p className="num">4</p><h2>Every application, remembered.</h2><p>Each one you send lands in your history: where, when, what you sent. Move it to Interviewing or Offer, and see your week at a glance.</p></Reveal>
+      <HistoryVisual />
     </div></section>
 
     <section className="omt"><div className="wrap center">
@@ -54,7 +60,7 @@ export function Home() {
     </div></section>
 
     <section className="trio"><div className="wrap">
-      {[['Every field.', 'Contact details, history, dropdowns, uploads, screening questions.'], ['Every site.', 'Workday to Greenhouse to a company’s own careers page.'], ['Only you submit.', 'You see what the employer receives. You press the button.']].map(([t, d], i) =>
+      {[['Every field.', 'Contact details, work history, dropdowns, uploads, and the essays.'], ['Every site.', 'Workday to Greenhouse to a company’s own careers page.'], ['Only you submit.', 'You see what the employer receives. You press the button.']].map(([t, d], i) =>
         <Reveal key={t} delay={i * 120}><h3>{t}</h3><p>{d}</p></Reveal>)}
     </div></section>
 

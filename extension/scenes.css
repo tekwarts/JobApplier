@@ -127,3 +127,42 @@ button.sc-go{border:0;font:inherit;font-size:12.5px;font-weight:650;cursor:point
 .sc-sent em{font-style:normal;font-size:13px;color:#6e6e73;margin-top:6px}
 .sc-sent{pointer-events:none}
 .scene-card::before{z-index:2}.sc-sent.still{background:transparent}
+
+/* The dock, drawn like the real one: status · "Filling as" chip · button · fold; a sheet opens above the bar. */
+.sc-dock{display:block;padding:0;border-radius:18px}
+.sc-dock .sc-dockrow{padding:9px 8px 9px 12px;gap:8px}
+.sc-dot{width:26px;height:26px}
+.sc-chip{display:flex;align-items:center;gap:6px;height:36px;flex:none;border-radius:999px;border:1px solid #e6e8ec;background:#fff;padding:0 8px 0 4px;transition:box-shadow .2s,transform .15s}
+.sc-ava{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:linear-gradient(135deg,#e6edff,#f1e9ff);color:#3b57c9;font-size:9.5px;font-weight:800}
+.sc-who{display:grid;line-height:1.15;min-width:0}.sc-who small{font-size:9.5px;color:#6e6e73}.sc-who b{font-size:11.5px;white-space:nowrap}
+.sc-chev,.sc-fold{width:7px;height:7px;flex:none;border-right:1.6px solid #6e6e73;border-bottom:1.6px solid #6e6e73;transform:rotate(45deg) translate(-2px,-2px)}
+.sc-fold{margin:0 6px 0 2px}
+.sc-dock.open .sc-chip{box-shadow:0 0 0 2px #3366f0}
+.sc-sheet{display:none;gap:7px;padding:12px 12px 10px;border-bottom:1px solid #f0f1f3}
+.sc-dock.open .sc-sheet{display:grid;animation:sc-up .3s ease-out}
+.sc-sheet>b{font-size:13px}
+.sc-pick{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:12px;box-shadow:inset 0 0 0 1px #e6e8ec;transition:all .2s}
+.sc-pick>i{width:14px;height:14px;flex:none;border-radius:50%;border:1.5px solid #c3c6ce;transition:border .2s}
+.sc-pick.on{background:#f5f8ff;box-shadow:inset 0 0 0 1.5px #3366f0}.sc-pick.on>i{border:4.5px solid #3366f0}
+.sc-pick .sc-who{flex:1}.sc-pick .sc-who b{font-size:12.5px}.sc-pick .sc-who small{font-size:11px}
+.sc-pick em{font-style:normal;font-size:10.5px;font-weight:650;color:#12895a;background:#e7f6ee;border-radius:999px;padding:2px 8px}
+@keyframes sc-up{from{opacity:0;transform:translateY(6px)}}
+.sc-field.flash .sc-in{animation:sc-flash 1s ease-out}
+@keyframes sc-flash{from{background:#e1eaff;box-shadow:inset 0 0 0 1.5px #3366f0}}
+.sc-rh{display:flex;align-items:center;gap:10px;margin-bottom:12px}.sc-rh h4{flex:1;margin:0}
+/* After Submit: the application lands in the history. */
+.sc-hist{position:absolute;inset:0;z-index:4;background:#fff;padding:4px 0;opacity:0;transform:translateY(10px);transition:opacity .45s,transform .5s cubic-bezier(.2,1.2,.4,1);pointer-events:none}
+.sc-hist.on{opacity:1;transform:none}
+.sc-hist-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}.sc-hist-h b{font-size:16px}.sc-hist-h small{font-size:12px;color:#6e6e73}
+.sc-hrow{display:flex;align-items:center;gap:10px;padding:9px;border-radius:12px;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .5s cubic-bezier(.2,1.3,.4,1);transition-delay:calc(250ms + var(--i) * 110ms)}
+.sc-hist.on .sc-hrow{opacity:1;transform:none}
+.sc-hrow.fresh{background:#f5f8ff;box-shadow:inset 0 0 0 1px #dce6fd}
+.sc-logo{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;font-weight:700}
+.sc-logo.l0{background:#e6f6ee;color:#12895a}.sc-logo.l1{background:#eaf1ff;color:#3366f0}.sc-logo.l2{background:#fff2e2;color:#b25e0b}.sc-logo.l3{background:#fdebf3;color:#b8326e}
+.sc-what{flex:1;min-width:0;display:grid}.sc-what b{font-size:13px}.sc-what small{font-size:11.5px;color:#6e6e73;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-day{font-size:11.5px;color:#8a8f9a;white-space:nowrap}
+.sc-pill{font-size:11px;font-weight:650;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.sc-pill.submitted{background:#edf2fe;color:#2450cc}.sc-pill.interviewing{background:#f1eeff;color:#5b3fc4}.sc-pill.offer{background:#e7f6ee;color:#0b6b45}
+@media (max-width:520px){.sc-who small,.sc-day{display:none}}
+.sc-status small,.sc-status b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc:has(.sc-hist.on) .sc-dockrow,.sc:has(.sc-hist.on) .sc-sent,.sc:has(.sc-hist.on) .sc-rh{visibility:hidden}

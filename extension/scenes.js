@@ -2,13 +2,24 @@
 // practice-candidate.js), e.g. "upload" drags Sam's résumé into the drop zone and reads it. Built from HTML and CSS
 // (scenes.css) instead of GIF or video: sharp at any size, a few KB, and editable as text.
 // ApplyKitScenes.mount(container, name) starts a scene (replacing any running one); unmount(container) stops it.
-// mount(container, 'submit', { onSubmit }) is the hands-on version: no cursor, the user presses Submit themselves.
+// mount(container, 'submit', { onSubmit }) is the hands-on version: no cursor, the user presses Submit themselves, and
+// the application lands in the history.
 (() => {
   const SAM = { name: 'Sam Rivera', email: 'sam.rivera.practice@example.com', phone: '+1 416-555-0187', city: 'Toronto, Ontario',
     role: 'Operations Manager · Harbor Fresh · 2021–now', edu: 'York University · B.Com · 2017', skills: 'Lean Six Sigma, WMS, S&OP' };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const CURSOR = '<div class="sc-cursor" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.6L10 19z"/></svg></div>';
   const field = (label, cls = '') => `<div class="sc-field ${cls}"><label>${esc(label)}</label><div class="sc-in"><span></span></div></div>`;
+  // The dock as it looks in Chrome (ui/src/dock/Dock.jsx): status · "Filling as" profile chip · one button · fold.
+  const chip = (label = 'Operations') => `<span class="sc-chip"><span class="sc-ava">SR</span><span class="sc-who"><small>Filling as</small><b>Sam · ${label}</b></span><i class="sc-chev"></i></span>`;
+  const dock = (title, sub, button = 'Submit', sheet = '') => `<div class="sc-dock">${sheet}<div class="sc-dockrow"><span class="sc-dot"></span><span class="sc-status"><b>${title}</b><small>${sub}</small></span>${chip()}<span class="sc-go off">${button}</span><i class="sc-fold"></i></div></div>`;
+  const HISTORY = [['Northwind Labs', 'Operations Manager, Fulfillment', 'Submitted', 'Today'], ['Harbor & Pine', 'Supply Chain Manager', 'Interviewing', 'Yesterday'], ['Cobalt Freight', 'Operations Lead', 'Submitted', 'Mon'], ['Lakeshore Grocers', 'Distribution Center Manager', 'Offer', 'Nov 28']];
+  const history = `<div class="sc-hist"><div class="sc-hist-h"><b>History</b><small>This week · 4 of 5</small></div>${HISTORY.map(([co, job, st, day], i) =>
+    `<div class="sc-hrow${i ? '' : ' fresh'}" style="--i:${i}"><span class="sc-logo l${i}">${co[0]}</span><span class="sc-what"><b>${esc(co)}</b><small>${esc(job)}</small></span><span class="sc-day">${day}</span><span class="sc-pill ${st.toLowerCase()}">${st}</span></div>`).join('')}</div>`;
+  const PROFILE = { ops: ['Sam-Rivera-Operations.pdf', 'Operations Manager, 8 years', 'I run fulfillment for 300+ stores and cut cycle time 32%.'],
+    chain: ['Sam-Rivera-Supply-Chain.pdf', 'Supply Chain Lead, S&OP and WMS', 'I plan S&OP for 300+ stores and led our WMS rollout.'] };
+  const picker = `<div class="sc-sheet"><b>Fill as which profile?</b>${[['ops', 'Operations', ''], ['chain', 'Supply Chain', '<em>Best match</em>']].map(([id, label, tag]) =>
+    `<div class="sc-pick ${id}${id === 'ops' ? ' on' : ''}"><i></i><span class="sc-ava">SR</span><span class="sc-who"><b>Sam Rivera · ${label}</b><small>🇨🇦 Toronto, ON</small></span>${tag}</div>`).join('')}</div>`;
 
   // Each scene: html, a list of [ms, action] and the loop length. Actions get helpers bound to the scene's root.
   const SCENES = {
@@ -27,24 +38,32 @@
 
     fill: { loop: 8200, html: `<div class="sc-app"><p class="sc-co">Northwind Labs</p><h4>Operations Manager, Fulfillment</h4>
         ${field('Full name')}${field('Email')}${field('Most recent employer')}${field('Résumé', 'file')}${field('Tell us about an improvement you led', 'big ai')}
-        <div class="sc-dock"><span class="sc-dot"></span><span class="sc-status"><b>Filling…</b><small>0 of 5 fields</small></span><span class="sc-go off">Submit</span></div></div>`,
+        ${dock('Filling…', '0 of 5 fields')}</div>`,
       steps: [[400, h => h.type('.sc-field:nth-of-type(1)', SAM.name, 1)], [1200, h => h.type('.sc-field:nth-of-type(2)', SAM.email, 2)], [2200, h => h.type('.sc-field:nth-of-type(3)', 'Harbor Fresh Distribution', 3)],
         [3200, h => h.type('.sc-field:nth-of-type(4)', '📄 Sam-Rivera-Resume.pdf', 4)], [4000, h => h.type('.sc-field:nth-of-type(5)', 'At Harbor Fresh I redesigned pick paths and rolled out a new WMS, cutting order cycle time 32%.', 5, 18)],
-        [6600, h => { h.status('Filled', '5 fields · 1 AI answer', 'ok'); h.add('.sc-go', 'on'); }]] },
+        [6600, h => { h.status('Ready to submit', '5 fields · 1 AI answer', 'ok'); h.add('.sc-go', 'on'); }]] },
 
-    answer: { loop: 7200, html: `<div class="sc-app"><p class="sc-co">Northwind Labs</p><h4>Operations Manager, Fulfillment</h4>
-        ${field('First name')}${field('Years of operations management experience', 'wait')}
-        <div class="sc-dock tall"><div class="sc-q"><small>1 question for you</small><b>Years of operations management experience?</b>
-          <div class="sc-opts"><span>2–4 years</span><span>5–7 years</span><span class="pick">8+ years</span></div></div>
-          <div class="sc-dockrow"><span class="sc-dot warn"></span><span class="sc-status"><b>Almost done</b><small>1 question left</small></span><span class="sc-go off">Submit</span></div></div></div>`,
-      steps: [[0, h => h.text('.sc-field:nth-of-type(1)', 'Sam')], [900, h => h.cursor('.sc-opts .pick')], [2000, h => { h.add('.sc-opts .pick', 'press'); h.click(); }],
-        [2500, h => { h.text('.sc-field:nth-of-type(2)', '8+ years'); h.remove('.sc-field:nth-of-type(2)', 'wait'); h.add('.sc-q', 'gone'); h.status('Ready to submit', 'Everything is filled', 'ok'); h.add('.sc-go', 'on'); h.rest(); }]] },
+    // The questions a profile can't answer: written from the résumé and the job post, marked ✦ AI. Nothing to ask.
+    write: { loop: 9000, html: `<div class="sc-app"><p class="sc-co">Northwind Labs</p><h4>Operations Manager, Fulfillment</h4>
+        ${field('Why do you want to work at Northwind Labs?', 'big ai')}${field('Years of operations management experience')}${field('Tell us about an improvement you led', 'big ai')}
+        ${dock('Writing answers…', 'From Sam’s résumé and the job post')}</div>`,
+      steps: [[400, h => h.type('.sc-field:nth-of-type(1)', 'Northwind is scaling same-day fulfillment, the work I do best: I ran replenishment for 300+ stores at Harbor Fresh.', 0, 26)],
+        [2600, h => h.type('.sc-field:nth-of-type(2)', '8+ years', 0, 3)], [3300, h => h.type('.sc-field:nth-of-type(3)', 'I redesigned pick paths and rolled out a new WMS, cutting order cycle time 32%.', 0, 22)],
+        [5600, h => { h.status('Ready to submit', '3 answers written for Sam', 'ok'); h.add('.sc-go', 'on'); }]] },
 
-    submit: { loop: 7000, html: `<div class="sc-review"><h4>What Northwind Labs will receive</h4>
+    // Profile switching: tap "Filling as", pick the other profile; the résumé and answers follow it.
+    switch: { loop: 8400, html: `<div class="sc-app"><p class="sc-co">Harbor & Pine</p><h4>Supply Chain Manager</h4>
+        ${field('Resume/CV', 'on file')}${field('Headline', 'on')}${field('Why this role?', 'on big ai')}
+        ${dock('Ready to submit', 'Harbor & Pine', 'Submit', picker)}</div>`,
+      steps: [[0, h => { h.profile('ops'); h.status('Ready to submit', 'Harbor & Pine', 'ok'); h.add('.sc-go', 'on'); }], [900, h => h.cursor('.sc-dockrow .sc-chip')], [1900, h => { h.click(); h.add('.sc-dock', 'open'); }],
+        [2800, h => h.cursor('.sc-pick.chain')], [3800, h => { h.click(); h.add('.sc-pick.chain', 'on'); h.remove('.sc-pick.ops', 'on'); }],
+        [4300, h => { h.remove('.sc-dock', 'open'); h.profile('chain'); h.rest(); }]] },
+
+    submit: { loop: 7000, html: `<div class="sc-review"><div class="sc-rh"><h4>What Northwind Labs will receive</h4>${chip()}</div>
         ${[['Résumé', 'Sam-Rivera-Resume.pdf'], ['Name', SAM.name], ['Email', SAM.email], ['Employer', 'Harbor Fresh Distribution'], ['Improvement', '✦ AI · At Harbor Fresh I redesigned…']].map(([k, v]) => `<div class="sc-row on"><small>${k}</small><span>${esc(v)}</span></div>`).join('')}
         <div class="sc-dockrow"><span class="sc-dot ok"></span><span class="sc-status"><b>Ready to submit</b><small>You press it, never ApplyKit alone</small></span><button type="button" class="sc-go on" tabindex="-1">Submit</button></div>
-        <div class="sc-sent"><span>✓</span><b>Application sent</b><small>Operations Manager · Northwind Labs</small></div></div>`,
-      steps: [[900, h => h.cursor('.sc-go')], [2000, h => { h.add('.sc-go', 'press'); h.click(); }], [2500, h => { h.add('.sc-sent', 'on'); h.rest(); }]] },
+        <div class="sc-sent"><span>✓</span><b>Application sent</b><small>Saved to your history</small></div>${history}</div>`,
+      steps: [[900, h => h.cursor('.sc-go')], [2000, h => { h.add('.sc-go', 'press'); h.click(); }], [2500, h => { h.add('.sc-sent', 'on'); h.rest(); }], [4000, h => h.add('.sc-hist', 'on')]] },
 
     where: { loop: 6800, html: `<div class="sc-where"><p class="sc-label">Where can Sam work without sponsorship?</p>
         <div class="sc-chips"><span class="ca">🇨🇦 Canada</span><span>🇺🇸 United States</span><span>🇬🇧 United Kingdom</span></div>
@@ -83,6 +102,12 @@
         const id = setInterval(() => { i += Math.max(1, Math.round(v.length / speed)); span.textContent = v.slice(0, i); if (i >= v.length) { clearInterval(id); f.classList.remove('typing'); if (n) h.status('Filling…', `${n} of 5 fields`); } }, 45);
         timers.push(() => clearInterval(id));
       },
+      // Fills the switch scene's fields from one of Sam's profiles, with a flash when they change.
+      profile(id) {
+        const [file, headline, why] = PROFILE[id], fs = root.querySelectorAll('.sc-field');
+        [`📄 ${file}`, headline, why].forEach((v, i) => { const f = fs[i]; if (!f) return; f.querySelector('span').textContent = v; f.classList.remove('flash'); void f.offsetWidth; if (id !== 'ops') f.classList.add('flash'); });
+        const who = root.querySelector('.sc-dockrow .sc-who b'); if (who) who.textContent = `Sam · ${id === 'chain' ? 'Supply Chain' : 'Operations'}`;
+      },
       status(title, sub, tone) { const b = q('.sc-status b'), sm = q('.sc-status small'), d = q('.sc-dot'); if (b) b.textContent = title; if (sm) sm.textContent = sub; if (d && tone) d.className = 'sc-dot ' + tone; },
     };
     return h;
@@ -98,6 +123,7 @@
       go.addEventListener('click', () => {
         go.classList.remove('invite'); go.classList.add('press'); go.disabled = true;
         setTimeout(() => root.querySelector('.sc-sent').classList.add('on'), 250);
+        setTimeout(() => root.querySelector('.sc-hist').classList.add('on'), 1500);
         onSubmit();
       }, { once: true });
       running.set(container, () => {});
