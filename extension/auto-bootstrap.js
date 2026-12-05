@@ -69,6 +69,7 @@
       jump:(item,reveal)=>reveal?revealField(item.el):focusField(item.el),
       reveal:item=>{revealField(item.el);loadComboChoices(item);},
       answer:(item,value,remember,ai)=>answerInline(item,value,remember,ai),
+      typeIn:(item,value,remember)=>typeAnswer(item,value,remember),
       draft:(item,fresh)=>draftAnswer(item,fresh),
       choose:(item,index,remember)=>answerChoice(item,index,remember),
       profiles:()=>dockProfiles(),
@@ -188,12 +189,25 @@
     else recordLearn(el,value);
     schedule();
   }
+  // Any other question is typed in the dock too: a dropdown is searched with the text and its match picked (iCIMS address
+  // lookups, type-to-search lists); anything else gets the text. Only file uploads are left to the page.
+  async function typeAnswer(item,value,remember){
+    const el=item.el;if(!el?.isConnected)return {error:'This question is no longer on the page.'};
+    if(!(customCombo(el)||el.tagName==='SELECT')){answerInline(item,value,remember);return {ok:true};}
+    const key=E.identity(el);state.manual.add(el);state.manualKeys.add(key);state.touched.add(el);state.machineParsed.delete(el);
+    let ok=false;try{ok=await E.selectCombo(el,value,'answer',selection?.profile||{},state);}catch{}
+    if(!ok){state.manual.delete(el);state.manualKeys.delete(key);return {error:`The site’s list has nothing matching “${value}”. Try other words.`};}
+    const question=clean(E.questionFor(el)||item.question);
+    if(remember&&question){remembered.add(question);send({type:'application:save-answer',question,answer:value,country:context?.country||null}).catch(()=>{});}
+    else recordLearn(el,value);
+    schedule();return {ok:true};
+  }
   // A question with fixed options (a native select, a radio group or a dropdown) is answered in the dock with the same
   // options: chips for a few, a select menu for many, tick boxes for "check all that apply".
   // Dropdowns (div/button role=combobox, react-select inputs) list their options only when asked; they are read once,
   // when the question becomes current in the dock. Type-to-search boxes (city lookups) have no fixed list.
   const comboChoices=new Map(),multiOpen=new Set();
-  const customCombo=el=>el&&el.tagName!=='SELECT'&&(el.getAttribute('role')==='combobox'||el.getAttribute('aria-haspopup')==='listbox');
+  const customCombo=el=>el&&(E.isIcims?.(el)||el.tagName!=='SELECT'&&(el.getAttribute('role')==='combobox'||el.getAttribute('aria-haspopup')==='listbox'));
   const placeholderOption=l=>/^(?:select|select one|select\.\.\.|choose|please select|--|—)$/i.test(String(l).trim());
   async function loadComboChoices(item){
     const el=item?.el,key=el&&E.identity(el);if(!customCombo(el)||comboChoices.has(key))return;
@@ -257,6 +271,7 @@
   const PROVENANCE={'level-salary-default':'A typical figure for this level, not one you gave','profile-evidence':'From your résumé'};
   const isEssay=el=>el?.tagName==='TEXTAREA'||el?.isContentEditable;
   const inlineable=el=>el&&el.tagName==='INPUT'&&/^(text|email|tel|url|number|)$/i.test(el.type||'')&&!el.closest('[role="combobox"]')&&!el.getAttribute('role')&&!el.readOnly;
+  function prefillFor(el){const r=resolutionsById.get?.(E.identity(el));const v=r?.resolvedAnswer;return v!=null&&typeof v!=='object'&&String(v).trim()?String(v).trim().slice(0,200):'';}
   function reviewModel(){
     const items=[],seen=new Set();
     for(const i of fieldItems()){
@@ -267,7 +282,9 @@
       items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,multi:Boolean(choices?.multi),loading:comboChoices.get(E.identity(i.el))==='loading',
         provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
         remember:(inline||choices||customCombo(i.el))&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))&&ApplyKitQuestions.classify?.(i.label)!=='LEGAL_CONSENT'?{label:scopeLabel(),on:true}:null,
-        suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined});
+        suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined,
+        // Typed in the dock: a search box for dropdowns, pre-filled with what the profile says when the page didn't take it.
+        search:!inline&&!isEssay(i.el)&&(customCombo(i.el)||i.el.tagName==='SELECT'),prefill:prefillFor(i.el)});
     }
     const all=fields();
     for(const r of allResolutions()){
@@ -537,7 +554,9 @@
     progressTimer=setInterval(()=>{
       const fresh=[...state.expected.keys()].filter(el=>!flashed.has(el)&&el.isConnected);
       fresh.forEach(el=>flashed.add(el));if(fresh.length)ui?.flash(fresh);
-      if(ui?.state.kind==='filling')ui.set({kind:'filling',text:ui.state.text,done:Math.min(counts.size,progressTotal),total:progressTotal});
+      // The dock names the field just filled ("Filled: Email").
+      const last=fresh.at(-1),name=last?clean(E.label(last)||E.questionFor(last)||'').slice(0,60):'';
+      if(ui?.state.kind==='filling')ui.set({kind:'filling',text:ui.state.text,field:name||ui.state.field||'',done:Math.min(counts.size,progressTotal),total:progressTotal});
     },150);
   }
   function stopProgress(){clearInterval(progressTimer);progressTimer=0;}

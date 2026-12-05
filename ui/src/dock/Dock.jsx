@@ -2,7 +2,7 @@
 // it in the same card, a sheet for the profile picker, the questions only you can answer (one at a time), the review, the
 // submit and the success animation. Drawn only from the reusable components.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Avatar, Button, Chip, Flag, Icon, IconButton, Switch, Tile, Kbd } from '../components/index.js';
+import { Avatar, Button, Chip, Icon, IconButton, Switch, Tile, Kbd } from '../components/index.js';
 import { cx } from '../lib/cx.js';
 import appIcon from '../../../extension/icons/icon.svg?raw';
 
@@ -16,11 +16,13 @@ function AiMark({ by, size = 14 }) {
 const isText = el => el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' && /^(text|email|tel|url|number|search|)$/i.test(el.type || '')) && !el.closest?.('[role="combobox"]') && !el.getAttribute('role');
 const stepOf = st => st.step && st.step.total > 1 ? `Step ${st.step.index + 1} of ${st.step.total}${st.step.name ? ' · ' + st.step.name : ''}` : '';
 
-function Ring({ p, spin }) {
-  const C = 2 * Math.PI * 12;
-  return <svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true" className={cx('flex-none', spin && 'spin-slow')} style={spin ? { animation: 'spin .9s linear infinite' } : undefined}>
-    <circle cx="15" cy="15" r="12" fill="none" stroke="#E6ECFB" strokeWidth="3.5" />
-    <circle cx="15" cy="15" r="12" fill="none" stroke="#3366F0" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={spin ? C * .72 : C * (1 - Math.max(0, Math.min(1, p)))} transform="rotate(-90 15 15)" style={{ transition: 'stroke-dashoffset .3s linear' }} /></svg>;
+// Progress ring; with a label (the percentage) it is drawn larger with the label in the middle.
+function Ring({ p, spin, label }) {
+  const C = 2 * Math.PI * 12, size = label ? 42 : 30;
+  const svg = <svg viewBox="0 0 30 30" width={size} height={size} aria-hidden="true" className={cx('flex-none', spin && 'spin-slow')} style={spin ? { animation: 'spin .9s linear infinite' } : undefined}>
+    <circle cx="15" cy="15" r="12" fill="none" stroke="#E6ECFB" strokeWidth={label ? 2.6 : 3.5} />
+    <circle cx="15" cy="15" r="12" fill="none" stroke="#3366F0" strokeWidth={label ? 2.6 : 3.5} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={spin ? C * .72 : C * (1 - Math.max(0, Math.min(1, p)))} transform="rotate(-90 15 15)" style={{ transition: 'stroke-dashoffset .3s linear' }} /></svg>;
+  return label ? <span className="relative grid flex-none place-items-center" style={{ width: size, height: size }}>{svg}<span className="absolute text-[11px] font-bold tabular-nums text-accent-deep">{label}</span></span> : svg;
 }
 const Glyph = ({ kind, p, spin }) => kind === 'ring' ? <Ring p={p} spin={spin} />
   : kind === 'logo' ? <Tile tone="blue" size={30}>J</Tile>
@@ -29,7 +31,11 @@ const Glyph = ({ kind, p, spin }) => kind === 'ring' ? <Ring p={p} spin={spin} /
   : kind === 'red' ? <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-bad-wash"><span className="h-2 w-2 rounded-full bg-bad" /></span>
   : <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-tint"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-ink-4" /></span>;
 
-function Text({ main, sub, tone }) {
+function Text({ main, sub, tone, eyebrow }) {
+  // Filling: a small caption ("Now filling") over the field being filled.
+  if (eyebrow) return <div className="flex min-w-0 flex-1 flex-col" aria-live="polite">
+    <span className="text-[10.5px] font-semibold uppercase tracking-[.07em] text-ink-4">{eyebrow}</span>
+    <span className="truncate text-[15px] font-semibold leading-snug" title={main}>{main}</span></div>;
   return <div className="flex min-w-0 flex-1 flex-col gap-px" aria-live="polite">
     <span className="truncate text-sm font-semibold">{main}</span>
     {sub ? <span className={cx('truncate text-[12.5px]', tone === 'warm' ? 'text-warn' : tone === 'ok' ? 'font-medium text-good' : 'text-ink-3')}>{sub}</span> : null}</div>;
@@ -55,8 +61,8 @@ function PickerSheet({ ctl }) {
       className={cx('flex w-full items-center gap-3 rounded-[14px] px-3 py-[11px] text-left transition', p.active ? 'bg-[#F5F8FF] shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white shadow-[inset_0_0_0_1px_#E6E8EC] hover:shadow-[inset_0_0_0_1px_#CDD2DA]')}>
       <span className={cx('h-[18px] w-[18px] flex-none rounded-full', p.active ? 'border-[5px] border-accent' : 'border-[1.5px] border-[#C3C6CE]')} />
       <Avatar person={p} size={40} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5"><b className="truncate text-sm font-semibold">{[[p.preferredName || p.firstName, p.lastName].filter(Boolean).join(' '), p.label].filter(Boolean).join(' · ') || p.label}</b>
-        <span className="flex items-center gap-1.5 truncate text-xs text-ink-3"><Flag country={p.country} width={16} />{[p.city, p.email].filter(Boolean).join(' · ')}</span></span>
+      {/* Name + profile name only: no country, city or email in the dock. */}
+      <span className="flex min-w-0 flex-1 flex-col"><b className="truncate text-sm font-semibold">{[p.preferredName || p.firstName, p.label].filter(Boolean).join(' · ') || p.label}</b></span>
       {p.best ? <Chip tone="good">Best match</Chip> : p.isDefault ? <Chip>Default</Chip> : null}</button>)}</div>
     {after ? <p className="m-0 text-xs text-ink-3">Switching updates the fields that come from your profile. Anything you typed stays.</p> : null}</>;
 }
@@ -65,7 +71,7 @@ function QuestionSheet({ ctl }) {
   const { store, handlers } = ctl, item = ctl.curItem();
   const [text, setText] = useState(''), [remember, setRemember] = useState(true), [ticked, setTicked] = useState([]);
   useEffect(() => { setTicked((item?.choices || []).map((c, i) => c.on ? i : -1).filter(i => i >= 0)); }, [item?.id, item?.choices?.length]); // eslint-disable-line
-  useEffect(() => { setText(store.drafts.get(item?.id) ?? item?.value ?? ''); setRemember(store.drafts.has(item?.id + ':r') ? store.drafts.get(item?.id + ':r') : item?.remember?.on !== false); }, [item?.id]); // eslint-disable-line
+  useEffect(() => { setText(store.drafts.get(item?.id) ?? item?.value ?? item?.prefill ?? ''); setRemember(store.drafts.has(item?.id + ':r') ? store.drafts.get(item?.id + ':r') : item?.remember?.on !== false); }, [item?.id]); // eslint-disable-line
   const advance = useRef(0), [moving, setMoving] = useState(false);
   useEffect(() => () => clearTimeout(advance.current), [item?.id]);
   useEffect(() => setMoving(false), [item?.id]);
@@ -73,6 +79,9 @@ function QuestionSheet({ ctl }) {
   // started typing); the draft stays in the box until the user edits it and presses Use. Results that arrive after the
   // user moved on are kept for when they come back.
   const live = useRef(''); live.current = item?.id || '';
+  // Typed answers for every other kind of field (dropdowns are searched): busy while the page looks it up.
+  const [finding, setFinding] = useState(false), [miss, setMiss] = useState('');
+  useEffect(() => { setFinding(false); setMiss(''); }, [item?.id]);
   const [, bump] = useState(0), aiOf = id => store.drafts.get(id + ':ai') || {};
   const writeAI = (it, replace) => {
     if (!handlers.draft || aiOf(it.id).busy) return;
@@ -91,6 +100,15 @@ function QuestionSheet({ ctl }) {
   const all = [...ctl.allItems()].sort((a, b) => Number(store.done.has(b.id)) - Number(store.done.has(a.id))), needs = all.filter(i => i.level === 'needs'), qi = needs.indexOf(item), left = ctl.unresolved().length;
   const use = () => { const v = text.trim(); if (!v) return; handlers.answer?.(item, v, remember && Boolean(item.remember), keptAI); ctl.resolveItem(item); };
   const typed = v => { setText(v); store.drafts.set(item.id, v); };
+  const typeIn = async () => {
+    const v = text.trim(); if (!v || finding) return;
+    setFinding(true); setMiss('');
+    const r = await Promise.resolve(handlers.typeIn ? handlers.typeIn(item, v, remember && Boolean(item.remember)) : handlers.answer?.(item, v, remember && Boolean(item.remember))).catch(e => ({ error: e?.message || 'That didn’t work. Try again.' }));
+    if (live.current !== item.id) return;
+    setFinding(false);
+    if (r?.error) { setMiss(r.error); return; }
+    ctl.resolveItem(item);
+  };
   // "Check all that apply": each tick applies at once; after a short pause with something ticked, move on by itself
   // (another tick restarts the wait), so the user never has to reach for a button.
   const tickAndWait = next => { clearTimeout(advance.current); setMoving(next.length > 0); if (next.length) advance.current = setTimeout(() => ctl.resolveItem(item), 800); };
@@ -145,7 +163,14 @@ function QuestionSheet({ ctl }) {
             <span className="flex-1" />
             <Button size="sm" disabled={!text.trim() || draft.busy} onClick={use}>Use this answer</Button></div></>
         : item.loading ? <p role="status" className="m-0 flex items-center gap-2 text-[13px] text-ink-3"><Icon name="clock" size={13} />Reading the choices…</p>
-        : <div className="flex flex-wrap gap-2"><Choice onClick={onPage}>{item.el?.type === 'file' ? 'Attach it on the page' : 'Answer it on the page'}</Choice></div>}
+        : item.el?.type === 'file' ? <div className="flex flex-wrap gap-2"><Choice onClick={onPage}>Attach it on the page</Choice></div>
+        : <><div className="flex gap-2">
+            <input value={text} onChange={e => { typed(e.target.value); setMiss(''); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); typeIn(); } }} readOnly={finding}
+              aria-label={item.question} placeholder={item.search ? 'Type to search the site’s list' : 'Your answer'} autoFocus
+              className="h-[42px] min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-sm shadow-field outline-none transition focus:border-accent focus:shadow-ring" />
+            <Button size="sm" className="h-[42px]" disabled={!text.trim() || finding} onClick={typeIn}>{finding ? 'Finding…' : 'Use'}</Button></div>
+          {miss ? <p role="alert" className="-mt-1 m-0 text-[12.5px] text-warn">{miss}</p>
+            : <p className="-mt-1 m-0 text-[12.5px] text-ink-3">{item.search ? 'JobFiller searches the site’s list with this and picks the match.' : 'JobFiller enters it on the page for you.'}</p>}</>}
     </>}
     <div className="flex items-center gap-2 pt-0.5">
       {item.remember && item.level !== 'check' ? <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-2"><Switch checked={remember} label={item.remember.label} onChange={v => { setRemember(v); store.drafts.set(item.id + ':r', v); }} />{item.remember.label}</label> : null}
@@ -218,11 +243,18 @@ export function Dock({ ctl }) {
   useEffect(() => { if (st.auto !== 'submit' || !st.deadline) return; const id = setInterval(() => tick(x => x + 1), 250); return () => clearInterval(id); }, [st.auto, st.deadline]);
   useEffect(() => { if (!menu) return; const away = e => { if (!e.composedPath().some(n => n?.dataset?.dockRoot)) setMenu(false); }; document.addEventListener('pointerdown', away, true); return () => document.removeEventListener('pointerdown', away, true); }, [menu]);
   if (ui.hidden) return null;
-  const ji = handlers.job?.() || {}, job = [st.jobTitle || ji.jobTitle, st.company || ji.company].filter(Boolean).join(' · ');
-  let glyph = null, main = '', sub = '', subTone = '', chip = null, buttons = [], sheet = null, menuOk = Boolean(handlers.menu), say = '';
+  // The dock never names the job: it says what JobFiller is doing (progress, the field being filled, what's left).
+  const ji = handlers.job?.() || {};
+  let glyph = null, eyebrow = '', main = '', sub = '', subTone = '', chip = null, buttons = [], sheet = null, menuOk = Boolean(handlers.menu), say = '';
   const btn = (label, run, variant = 'primary', extra) => <Button key={label} variant={variant} onClick={e => { e.stopPropagation(); run(); }}>{label}{extra}</Button>;
-  if (kind === 'offer') { glyph = <Glyph kind="logo" />; main = 'Ready to fill'; sub = job || 'This application'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Fill', () => { store.ui$({ picker: false }); handlers.fill?.(); })]; }
-  else if (kind === 'filling') { const p = st.total ? Math.min(1, st.done / st.total) : 0; glyph = <Glyph kind="ring" p={p} spin={!st.total} />; main = st.total ? `Filling · ${Math.round(p * 100)}%` : st.text || 'Filling…'; sub = st.total ? (st.text && st.text !== 'Filling…' ? st.text : job || 'Watch the page fill') : job; chip = <ProfileChip ctl={ctl} />; }
+  if (kind === 'offer') { glyph = <Glyph kind="logo" />; main = 'Ready to fill'; sub = 'Fills this form with your profile'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Fill', () => { store.ui$({ picker: false }); handlers.fill?.(); })]; }
+  else if (kind === 'filling') {
+    // Left: the progress circle with its percentage. Middle: what is being filled right now.
+    const p = st.total ? Math.min(1, st.done / st.total) : 0, phase = st.text && st.text !== 'Filling…' ? st.text : '', ai = /^Answering (\d+) questions? with AI/.exec(phase);
+    glyph = <Ring p={p} spin={!st.total} label={st.total ? `${Math.round(p * 100)}%` : ''} />;
+    eyebrow = ai ? 'AI is answering' : phase ? 'In progress' : 'Now filling';
+    main = ai ? `${ai[1]} question${ai[1] === '1' ? '' : 's'}` : phase || st.field || 'Reading the form…';
+    chip = <ProfileChip ctl={ctl} />; }
   else if (kind === 'review') {
     const left = ctl.unresolved(), n = left.filter(i => i.level === 'needs').length, c = left.filter(i => i.level === 'check').length;
     glyph = <Glyph kind="dot" />; main = stepOf(st) || 'Almost done'; sub = [n ? `${n} question${n === 1 ? '' : 's'}` : '', c ? `${c} to check` : ''].filter(Boolean).join(' · ') + ' left'; subTone = 'warm'; chip = <ProfileChip ctl={ctl} enabled />;
@@ -234,13 +266,13 @@ export function Dock({ ctl }) {
     if (p && p.final && st.auto === 'submit') { const left = Math.max(0, st.deadline - Date.now()), total = Math.max(1, st.deadline - (st.since || st.deadline - 8000));
       glyph = <Glyph kind="ring" p={1 - left / total} />; main = left > 400 ? `Submitting in ${Math.ceil(left / 1000)}s` : 'Submitting…'; sub = 'Check what will be sent'; subTone = 'ok';
       buttons = [btn('Stop', () => handlers.stayHere?.(), 'tint'), btn('Submit now', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
-    else if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || job || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
+    else if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
     // Hands-free: JobFiller presses this page's Continue in a moment; "Stay here" keeps the user on this page.
     else if (p && st.auto === 'continue') { glyph = <Glyph kind="ring" spin />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = 'Going on to the next step…'; subTone = 'ok'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Stay here', () => handlers.stayHere?.(), 'tint')]; }
-    else if (p) { glyph = <Glyph kind="check" />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = st.step?.name || job; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn(p.label || 'Continue', () => handlers.press?.(), 'primary', <Kbd>⌘↩</Kbd>)]; }
+    else if (p) { glyph = <Glyph kind="check" />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = st.step?.name || 'Everything here is filled'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn(p.label || 'Continue', () => handlers.press?.(), 'primary', <Kbd>⌘↩</Kbd>)]; }
     else { glyph = <Glyph kind="check" />; main = 'All filled'; sub = 'Submit on the page when you’re ready'; chip = <ProfileChip ctl={ctl} enabled />; if (st.canGo) buttons = [btn('Go to Submit', () => handlers.goSubmit?.(), 'tint')]; }
   } else if (kind === 'submitting') { glyph = <Glyph kind="ring" spin />; main = 'Submitting…'; sub = 'Don’t close this tab'; sheet = <SubmittingSheet company={st.company || ji.company} />; menuOk = false; }
-  else if (['submitted', 'saved', 'learn'].includes(kind)) { sheet = <SuccessSheet added={st.added === true} title={[st.jobTitle || ji.jobTitle, st.company || ji.company].filter(Boolean).join(' · ')} />; menuOk = false; }
+  else if (['submitted', 'saved', 'learn'].includes(kind)) { sheet = <SuccessSheet added={st.added === true} />; menuOk = false; }
   else if (kind === 'trust') { glyph = <Glyph kind="logo" />; main = `Fill ${st.platform} forms automatically?`; sub = 'You can change this in Settings'; buttons = [btn('Not now', () => handlers.trust?.(false), 'tint'), btn('Turn on', () => handlers.trust?.(true))]; menuOk = false; }
   else if (kind === 'best-effort') { glyph = <Glyph kind="hollow" />; main = 'Filled what we could'; sub = 'This site isn’t a known form. Check every field.'; chip = <ProfileChip ctl={ctl} enabled />; }
   else if (kind === 'paused') { glyph = <Glyph kind="hollow" />; main = 'Paused on this site'; sub = 'JobFiller won’t fill here'; buttons = [btn('Resume', () => handlers.resume?.(), 'tint')]; }
@@ -274,7 +306,7 @@ export function Dock({ ctl }) {
       {sheet ? <section key={sheetKey} className={cx('flex max-h-[min(460px,62vh)] animate-up flex-col gap-3 overflow-auto overscroll-contain px-4 pb-3.5 pt-4', hasBar && 'border-b border-line-2')}
         onKeyDown={e => { if (e.key === 'Escape') store.ui$(ui.picker ? { picker: false } : { qOpen: false }); }}>{sheet}</section> : null}
       {hasBar ? <div role="group" aria-label="JobFiller" className="flex min-h-[58px] items-center gap-2.5 pb-1 pl-3.5 pr-2.5 pt-2.5">
-        {glyph}<Text main={main} sub={sub} tone={subTone} />{chip}{buttons}
+        {glyph}<Text main={main} sub={sub} tone={subTone} eyebrow={eyebrow} />{chip}{buttons}
           {menuOk ? <IconButton icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}
       </div> : null}
       {/* Minimize: a small handle at the bottom centre of the dock. */}

@@ -7,13 +7,14 @@ import { COUNTRIES, CURRENCIES } from '../lib/flags.js';
 import { cx } from '../lib/cx.js';
 import { POL, pathGet, prefsOf, profileOf } from './data.js';
 import { PageTitle } from './bits.jsx';
+import { SaveBar, useDraft } from './draft.jsx';
 
 // Only the questions most applications ask. Every one has a default; self-identification is always "Prefer not to say"
 // until you write your own answer.
 const DEMO = { RACE_ETHNICITY: 'Race / ethnicity', HISPANIC_LATINO: 'Hispanic or Latino', VETERAN_STATUS: 'Veteran status', DISABILITY_STATUS: 'Disability' };
 const LOCKED = ['Gender', 'Sexual orientation'];
 // [path, question, type, hint]. type: boolean (Yes · No), text, salary, currency, pbool (a Yes/No kept on every profile), demo.
-function topics(country) {
+export function topics(country) {
   const c = 'countries.' + country + '.';
   return [
     ['rights', 'Right to work', 'shield', 'violet', [
@@ -44,43 +45,61 @@ function topics(country) {
 const YN = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }];
 const toYn = v => v === true ? 'yes' : v === false ? 'no' : '';
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// What JobFiller answers for one question now (the user's answer, or else the default), shared with the confirm sheet.
+let defaults = null;
+const D = () => defaults || (defaults = POL().defaults());
+export const valueOf = (S, [path, , type]) => type === 'pbool' ? /^yes$/i.test((profileOf(S) || {})[path.slice(8)] || '') : pathGet(prefsOf(S), path);
+// Right-to-work answers default the same way for every country (as for the United States).
+export const defOf = ([path, , type]) => type === 'pbool' ? false : pathGet(D(), path) ?? (path.startsWith('countries.') ? pathGet(D(), 'countries.United States.' + path.split('.').pop()) : undefined);
+export const isChanged = (r, v, d) => r[2] === 'demo' ? (v || 'non-disclosure') !== 'non-disclosure' : v != null && !same(v, d);
+const setAnswer = (act, [path, label, type], v, word) => type === 'pbool'
+  ? act.saveProfiles({ [path.slice(8)]: v === true ? 'Yes' : v === false ? 'No' : '' }, `${label} ${word}`)
+  : act.saveShared({ [path]: v }, `Saved: ${word}`);
+
+// Writes the staged answers of a useDraft (keys are question paths): shared answers in one save, per-profile ones in another.
+export function answersDraft(act) {
+  return async (patch, changes) => {
+    const rows = changes.map(c => c.r), shared = {}, mine = {};
+    for (const [path, , type] of rows) if (type === 'pbool') mine[path.slice(8)] = patch[path] === true ? 'Yes' : patch[path] === false ? 'No' : ''; else shared[path] = patch[path];
+    const n = rows.length, word = n === 1 ? `Saved: ${changes[0].word}` : `Saved ${n} answers`;
+    if (Object.keys(shared).length) await act.saveShared(shared, word);
+    if (Object.keys(mine).length) await act.saveProfiles(mine, word);
+  };
+}
+// One question with its answer control, its Default / Changed state and a one-click reset. With a draft, a change waits
+// for Save; without one it saves at once.
+export function QuestionRow({ r, S, act, draft }) {
+  const [path, label, type, hint] = r, saved = valueOf(S, r), v = draft ? draft.val(path, saved) : saved, d = defOf(r), changed = isChanged(r, v, d);
+  const set = (x, value, word) => draft ? draft.stage(path, value, saved, { r: x, word }) : setAnswer(act, x, value, word);
+  const control = type === 'boolean' || type === 'pbool'
+    ? <Segmented size="sm" label={label} value={toYn(v ?? d)} options={YN} onChange={x => set(r, x === 'yes', x === 'yes' ? 'Yes' : 'No')} />
+    : type === 'currency' ? <Select variant="pill" label={label} value={v || 'USD'} options={CURRENCIES.map(([value, desc, c]) => ({ value, label: value, desc, country: c }))} onChange={x => set(r, x, x)} />
+    : type === 'demo' ? <TextField label="Your answer" icon="lock" className="w-[260px] flex-none max-sm:w-full" value={v && v !== 'non-disclosure' ? v : ''} hint="Prefer not to say" onCommit={t => set(r, t || 'non-disclosure', t || 'Prefer not to say')} />
+    : <TextField label="Answer" icon="pen" className="w-[260px] flex-none max-sm:w-full" value={v ?? ''} hint={type === 'salary' ? 'Empty: matched to the role' : hint || (d !== undefined ? `Empty: ${d}` : '')}
+      onCommit={t => set(r, t === '' ? d : t, t || (type === 'salary' ? 'Matched to the role' : String(d ?? '')))} />;
+  const defWord = type === 'demo' ? 'Prefer not to say' : type === 'salary' ? 'Matched to the role' : d === true ? 'Yes' : d === false ? 'No' : String(d ?? '');
+  const reset = type === 'demo' ? () => set(r, 'non-disclosure', 'Prefer not to say') : () => set(r, d, defWord);
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">
+    <div className="flex min-w-[200px] flex-1 flex-col gap-1.5"><span className="text-[14.5px] font-medium">{label}</span>
+      <span className="flex flex-wrap items-center gap-2">{changed ? <><Chip tone="blue">Changed</Chip>
+        <button type="button" onClick={reset} className="text-xs font-semibold text-accent hover:underline">Reset to default ({defWord})</button></> : <Chip>Default</Chip>}
+        {type === 'pbool' ? <span className="text-xs text-ink-4">Saved on every profile</span> : null}</span></div>
+    {control}</div>;
+}
 
 export function Common({ S, act }) {
-  const P = prefsOf(S), me = profileOf(S) || {}, D = useMemo(() => POL().defaults(), []);
+  const P = prefsOf(S), me = profileOf(S) || {};
   const known = [...new Set([...Object.keys(P.countries || {}), me.country].filter(Boolean))];
   const [country, setCountry] = useState(() => me.country || known[0] || 'United States'), [cat, setCat] = useState('rights'), [q, setQ] = useState('');
   const [draft, setDraft] = useState(null);
   const list = useMemo(() => topics(country), [country]);
   const mine = (S.applicationPreferences?.answers || []).filter(a => a.common);
   const query = q.trim().toLowerCase();
-  const valueOf = ([path, , type]) => type === 'pbool' ? (/^yes$/i.test(me[path.slice(8)] || '') ? true : false) : pathGet(P, path);
-  // Right-to-work answers default the same way for every country (as for the United States).
-  const defOf = ([path, , type]) => type === 'pbool' ? false : pathGet(D, path) ?? (path.startsWith('countries.') ? pathGet(D, 'countries.United States.' + path.split('.').pop()) : undefined);
-  const isChanged = (r, v, d) => r[2] === 'demo' ? (v || 'non-disclosure') !== 'non-disclosure' : v != null && !same(v, d);
-  const set = ([path, label, type], v, word) => type === 'pbool'
-    ? act.saveProfiles({ [path.slice(8)]: v === true ? 'Yes' : v === false ? 'No' : '' }, `${label} ${word}`)
-    : act.saveShared({ [path]: v }, `Saved: ${word}`);
-
-  const row = r => {
-    const [path, label, type, hint] = r, v = valueOf(r), d = defOf(r), changed = isChanged(r, v, d);
-    const control = type === 'boolean' || type === 'pbool'
-      ? <Segmented size="sm" label={label} value={toYn(v ?? d)} options={YN} onChange={x => set(r, x === 'yes', x === 'yes' ? 'Yes' : 'No')} />
-      : type === 'currency' ? <Select variant="pill" label={label} value={v || 'USD'} options={CURRENCIES.map(([value, desc, c]) => ({ value, label: value, desc, country: c }))} onChange={x => set(r, x, x)} />
-      : type === 'demo' ? <TextField label="Your answer" icon="lock" className="w-[260px] flex-none max-sm:w-full" value={v && v !== 'non-disclosure' ? v : ''} hint="Prefer not to say" onCommit={t => set(r, t || 'non-disclosure', t || 'Prefer not to say')} />
-      : <TextField label="Answer" icon="pen" className="w-[260px] flex-none max-sm:w-full" value={v ?? ''} hint={type === 'salary' ? 'Empty: matched to the role' : hint || (d !== undefined ? `Empty: ${d}` : '')}
-        onCommit={t => set(r, t === '' ? d : t, t || (type === 'salary' ? 'Matched to the role' : String(d ?? '')))} />;
-    const defWord = type === 'demo' ? 'Prefer not to say' : type === 'salary' ? 'Matched to the role' : d === true ? 'Yes' : d === false ? 'No' : String(d ?? '');
-    const reset = type === 'demo' ? () => set(r, 'non-disclosure', 'Prefer not to say') : () => set(r, d, defWord);
-    return <div key={path} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">
-      <div className="flex min-w-[200px] flex-1 flex-col gap-1.5"><span className="text-[14.5px] font-medium">{label}</span>
-        <span className="flex flex-wrap items-center gap-2">{changed ? <><Chip tone="blue">Changed</Chip>
-          <button type="button" onClick={reset} className="text-xs font-semibold text-accent hover:underline">Reset to default ({defWord})</button></> : <Chip>Default</Chip>}
-          {type === 'pbool' ? <span className="text-xs text-ink-4">Saved on every profile</span> : null}</span></div>
-      {control}</div>;
-  };
+  const edits = useDraft(answersDraft(act));
+  const row = r => <QuestionRow key={r[0]} r={r} S={S} act={act} draft={edits} />;
 
   const cats = [...list.map(([id, title, icon, tone, rows]) => ({ id, title, icon, tone, rows })), { id: 'mine', title: 'Your questions', icon: 'chat', tone: 'pink', rows: [] }];
-  const changedN = list.reduce((n, [, , , , rows]) => n + rows.filter(r => { const v = valueOf(r), d = defOf(r); return isChanged(r, v, d); }).length, 0);
+  const changedN = list.reduce((n, [, , , , rows]) => n + rows.filter(r => isChanged(r, valueOf(S, r), defOf(r))).length, 0);
   const cur = cats.find(c => c.id === cat) || cats[0];
   const hits = query ? list.flatMap(([, , , , rows]) => rows).filter(([path, label]) => `${label} ${path}`.toLowerCase().includes(query)) : cur.rows;
   const mineHits = query ? mine.filter(a => `${a.question} ${a.answer}`.toLowerCase().includes(query)) : cur.id === 'mine' ? mine : [];
@@ -102,7 +121,7 @@ export function Common({ S, act }) {
             <Select variant="pill" label="Add a country" value="" align="right" options={COUNTRIES.filter(n => !known.includes(n) && n !== country).map(n => ({ value: n, label: n, country: n }))} onChange={setCountry} renderValue={() => <span className="inline-flex items-center gap-1.5 text-[13px]"><Icon name="plus" size={12} />Country</span>} /></span> : null}</div>
         {!query && cur.id === 'private' ? <div className="flex items-start gap-3 rounded-2xl bg-white px-4 py-3 shadow-[0_0_0_1px_#ECEDF0]"><Tile icon="lock" tone="gray" size={30} />
           <div className="text-[13.5px]"><b className="font-medium">Always “Prefer not to say”</b><p className="m-0 mt-0.5 text-[13px] text-ink-3">{LOCKED.join(' and ')} are never answered for you. Below, an empty answer means Prefer not to say.</p></div></div> : null}
-        {hits.length ? <div className="overflow-visible rounded-2xl bg-white shadow-[0_0_0_1px_#ECEDF0]">{hits.map(row)}</div> : null}
+        {hits.length ? <div className="overflow-visible rounded-2xl bg-white shadow-[0_0_0_1px_#ECEDF0]">{hits.map(row)}<SaveBar draft={edits} className="border-t border-[#F1F2F4] px-4 py-3" /></div> : null}
         {mineHits.length || (!query && cur.id === 'mine') ? <div className="overflow-visible rounded-2xl bg-white shadow-[0_0_0_1px_#ECEDF0]">
           {mineHits.map(a => <div key={a.question + a.answer} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">
             <div className="flex min-w-[200px] flex-1 flex-col gap-1.5"><span className="text-[14.5px] font-medium">{a.question}</span><span><Chip tone="pink">Added by you</Chip></span></div>

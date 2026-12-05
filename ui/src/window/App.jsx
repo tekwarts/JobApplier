@@ -1,6 +1,6 @@
 // The JobFiller window: a quiet sidebar — Profiles (each one listed), Common Q&A, Job-site logins and, set apart below,
 // Application history. There are no settings: every job site is supported by default, and AI is JobFiller's own.
-// Routes: #profiles[/<id>|/new] #common #accounts #history[/<stage>] #application/<id>. Older links (#about #resumes
+// Routes: #profiles[/<id>[/confirm]|/new] #common #accounts #history[/<stage>] #application/<id>. Older links (#about #resumes
 // #resume/<id> #answers #learned #llm #applications #settings #sites …) land on the matching section.
 import { useEffect, useState } from 'react';
 import { Avatar, Icon, IconButton, Tile, useToast } from '../components/index.js';
@@ -17,9 +17,9 @@ const PANE_OF = { profiles: 'profiles', about: 'profiles', resumes: 'profiles', 
   learned: 'common', answers: 'common', accounts: 'accounts', settings: 'accounts', sites: 'accounts', data: 'accounts',
   history: 'history', applications: 'history', llm: 'account', ai: 'account', account: 'account', me: 'account', billing: 'account', sync: 'account' };
 function parse(hash) {
-  const h = hash.replace(/^#/, ''), [head, a] = h.split('/').map(x => x && decodeURIComponent(x));
+  const h = hash.replace(/^#/, ''), [head, a, b] = h.split('/').map(x => x && decodeURIComponent(x));
   if ((head === 'profiles' || head === 'resumes') && (a === 'new' || a === 'add')) return { pane: 'profiles', add: true };
-  if ((head === 'profiles' || head === 'resume') && a) return { pane: 'profiles', profile: a };
+  if ((head === 'profiles' || head === 'resume') && a) return { pane: 'profiles', profile: a, confirm: b === 'confirm' };
   if (head === 'application' && a) return { pane: 'history', app: a };
   if ((head === 'history' || head === 'applications') && a) return { pane: 'history', stage: a };
   return { pane: PANE_OF[head] || 'profiles' };

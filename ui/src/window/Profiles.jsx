@@ -9,8 +9,13 @@ import { TONES } from '../lib/icons.js';
 import { cx } from '../lib/cx.js';
 import { fileFor, put, role } from './data.js';
 import { Dialog } from './bits.jsx';
+import { ConfirmProfile } from './Confirm.jsx';
+import { SaveBar, useDraft } from './draft.jsx';
 import { accountsOn, entOf } from './Account.jsx';
 
+// What each section's Save writes.
+const SECTION_KEYS = { contact: ['firstName', 'lastName', 'preferredName', 'email', 'phone', 'country', 'city', 'address', 'address2', 'state', 'postalCode'], summary: ['jobTitle', 'currentCompany', 'summary'],
+  experience: ['workHistory'], education: ['education'], skills: ['technicalSkills'], links: ['linkedin', 'github', 'portfolio'] };
 const TONE = { contact: 'blue', summary: 'pink', experience: 'amber', education: 'violet', skills: 'teal', links: 'green' };
 const EMP = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance', 'Temporary'];
 const MODE = ['On-site', 'Hybrid', 'Remote'];
@@ -148,7 +153,8 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
   // Signed in: JobFiller AI reads the CV (one AI response from the plan). Signed out: the built-in reader.
   const ent = entOf(S), full = !globalThis.ApplyKitPlans?.canAddProfile(ent, S.profiles.length) && Number.isFinite(ent.profiles);
   const useAI = Boolean(S.account) && ent.aiResume && ai.hosted !== false, who = 'JobFiller AI';
-  const add = async p => { const id = await act.addProfile(p); onClose(); go('profiles/' + encodeURIComponent(id)); };
+  // A profile read from a CV opens on "Confirm what JobFiller fills in", so the user checks what was read before any fill.
+  const add = async (p, fromCv) => { const id = await act.addProfile(p); onClose(); go('profiles/' + encodeURIComponent(id) + (fromCv ? '/confirm' : '')); };
   // The built-in reader always runs; when JobFiller AI reads it too, the AI's reading wins where it has a value.
   const read = async file => { if (!file) return; setErr(''); setBusy(`Reading ${file.name}…`);
     try {
@@ -159,7 +165,7 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
           p = { ...merged, id: draft.id, resumeId: draft.resumeId, name: merged.jobTitle || draft.name, updatedAt: Date.now() }; note = `Read by ${who}. Review it before applying.`; }
         catch (e) { note = `${who} couldn't read it (${e.message.replace(/\.$/, '')}), so the built-in reader was used.`; }
       }
-      await add(p); if (note) toast?.(note);
+      await add(p, true); if (note) toast?.(note);
     } catch (e) { setErr(e.message); } finally { setBusy(''); } };
   // The free plan keeps up to two profiles (more ones made earlier stay); Premium has no limit.
   if (full) return <Dialog open={open} onClose={onClose} title="More profiles are on Premium">
@@ -184,39 +190,47 @@ export function Profiles({ S, files, act, toast, go, route }) {
   const p = S.profiles.find(x => x.id === route.profile) || S.profiles.find(x => x.id === S.selectedProfile) || S.profiles[0];
   const [fold, setFold] = useState({}), [active, setActive] = useState('contact'), [pending, setPending] = useState(null), [drafts, setDrafts] = useState({});
   const [left, setLeft] = useState('pdf'), [newSkill, setNewSkill] = useState(''), [confirm, setConfirm] = useState(false), [renaming, setRenaming] = useState(false);
-  const mid = useRef(null);
-  useEffect(() => { setPending(null); setDrafts({}); setConfirm(false); setRenaming(false); setActive('contact'); if (mid.current) mid.current.scrollTop = 0; }, [p?.id]);
+  const mid = useRef(null), [checking, setChecking] = useState(false);
+  // Edits wait until the section's Save. One change saved alone still offers "apply to other profiles".
+  const D = useDraft(async (patch, changes) => saveRef.current?.(patch, changes.length === 1 ? changes[0] : null)), saveRef = useRef(null);
+  useEffect(() => { if (!D.dirty) return; const stay = e => { e.preventDefault(); e.returnValue = ''; }; addEventListener('beforeunload', stay); return () => removeEventListener('beforeunload', stay); }, [D.dirty]);
+  useEffect(() => { if (route.confirm && p) setChecking(true); }, [route.confirm, p?.id]); // eslint-disable-line
+  useEffect(() => { setPending(null); setDrafts({}); setConfirm(false); setRenaming(false); setActive('contact'); D.discard(); if (mid.current) mid.current.scrollTop = 0; }, [p?.id]); // eslint-disable-line
   useEffect(() => { document.getElementById('pv-' + active)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [active]);
   if (!p) return <div className="grid h-full place-items-center p-10"><div className="grid max-w-sm justify-items-center gap-3 text-center"><Tile icon="user" tone="blue" size={52} round />
     <h1 className="m-0 text-2xl font-bold">Create your first profile</h1><p className="m-0 text-sm text-ink-3">Drop your CV and JobFiller learns your story in under a minute.</p><Button icon="upload" onClick={() => go('profiles/new')}>New profile</Button></div></div>;
 
   const file = fileFor(S, files, p), isPdf = file && /\.pdf$/i.test(file.name), mode = isPdf ? left : 'preview';
-  const work = Array.isArray(p.workHistory) ? p.workHistory : [], edu = Array.isArray(p.education) ? p.education : [], skills = skillsOf(p), others = S.profiles.filter(o => o.id !== p.id);
+  // cur: the profile as edited (unsaved edits included); p: as saved.
+  const cur = { ...p, ...Object.fromEntries(D.keys.map(k => [k, D.val(k, p[k])])) };
+  const work = Array.isArray(cur.workHistory) ? cur.workHistory : [], edu = Array.isArray(cur.education) ? cur.education : [], skills = skillsOf(cur), others = S.profiles.filter(o => o.id !== p.id);
   const sent = S.applications.filter(a => a.profileId === p.id && !['In progress', 'Withdrawn'].includes(a.status)).length, isDefault = p.id === S.selectedProfile;
-  const phone = splitPhone(p.phone, p.country);
+  const phone = splitPhone(cur.phone, cur.country);
 
   const save = async (patch, change) => {
     const before = await act.writeProfiles(ps => { const me = ps.find(x => x.id === p.id); if (me) { Object.assign(me, patch); me.updatedAt = Date.now(); } });
     if (!others.length || !change) toast(`${change?.label || 'Change'} saved`, () => put({ profiles: before }));
     else setPending({ change, before, k: Date.now() });
   };
-  const field = (key, label, icon, n, extra = {}) => <TextField key={key} label={label} icon={icon} value={p[key] || ''} style={span(n)} onCommit={v => save({ [key]: v }, { type: 'field', key, label, old: p[key] || '', now: v })} {...extra} />;
+  saveRef.current = save;
+  const stage = (key, v, change) => D.stage(key, v, p[key] ?? '', change);
+  const field = (key, label, icon, n, extra = {}) => <TextField key={key} label={label} icon={icon} value={cur[key] || ''} style={span(n)} onCommit={v => stage(key, v, { type: 'field', key, label, old: p[key] || '', now: v })} {...extra} />;
   const commitEntry = (list, i, key, v, label) => {
     const arr = [...(list === 'workHistory' ? work : edu)], old = arr[i]?.[key], m = MATCH[list], e = { ...arr[i], [key]: v };
     if (key === 'current' && v) e.endDate = '';
     arr[i] = e;
     let checked; try { checked = globalThis.ApplyKitProfileModel.validateHistory(KIND[list], arr); } catch (x) { toast(x.message.replace(/^(Work|Education) entry \d+: /, '')); return; }
-    save({ [list]: checked }, { type: 'entry', list, field: key, label, old: old ?? '', now: v, match: key === m ? old : arr[i][m] });
+    stage(list, checked, { type: 'entry', list, field: key, label, old: old ?? '', now: v, match: key === m ? old : arr[i][m] });
   };
   const commitDraft = (list, key, v) => {
     const d = { ...(drafts[list] || {}), [key]: v }; if (key === 'current' && v) d.endDate = '';
     const ready = list === 'workHistory' ? d.company || d.title : d.school || d.degree;
     if (!ready) { setDrafts(s => ({ ...s, [list]: d })); return; }
     let checked; try { checked = globalThis.ApplyKitProfileModel.validateHistory(KIND[list], [d, ...(list === 'workHistory' ? work : edu)]); } catch (x) { setDrafts(s => ({ ...s, [list]: d })); toast(x.message.replace(/^(Work|Education) entry \d+: /, '')); return; }
-    setDrafts(s => ({ ...s, [list]: null })); save({ [list]: checked }, null);
+    setDrafts(s => ({ ...s, [list]: null })); stage(list, checked, null);
   };
-  const removeEntry = (list, i) => save({ [list]: (list === 'workHistory' ? work : edu).filter((_, j) => j !== i) }, null);
-  const setSkills = (next, change) => save({ technicalSkills: Array.isArray(p.technicalSkills) ? next : next.join(', ') }, change);
+  const removeEntry = (list, i) => stage(list, (list === 'workHistory' ? work : edu).filter((_, j) => j !== i), null);
+  const setSkills = (next, change) => stage('technicalSkills', Array.isArray(p.technicalSkills) ? next : next.join(', '), change);
   const replaceFile = async f => { if (!f) return; try { const stored = await globalThis.ApplyKitResumeImport.store(f); const sel = { ...(S.resumeSelections || {}) }; delete sel[p.id];
     await chrome.storage.local.set({ resumeSelections: sel }); await act.saveProfile(p.id, { resumeId: stored.id }, `Now sending ${stored.name || f.name}`); setLeft('pdf'); } catch (e) { toast(e.message); } };
 
@@ -262,6 +276,10 @@ export function Profiles({ S, files, act, toast, go, route }) {
         <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; replaceFile(f); }} /></label>
       <IconButton icon="copy" label="Duplicate this profile" onClick={async () => { if (!globalThis.ApplyKitPlans?.canAddProfile(entOf(S), S.profiles.length)) { toast(`The free plan keeps ${entOf(S).profiles} profiles. Premium has no limit.`); go('account'); return; } const nid = await act.addProfile({ ...JSON.parse(JSON.stringify(p)), id: crypto.randomUUID(), name: `${p.name || role(p)} copy`, displayName: '', updatedAt: Date.now() }); go('profiles/' + encodeURIComponent(nid)); }} />
       <IconButton icon="trash" tone="bad" label="Delete this profile" onClick={() => setConfirm(true)} /></div></header>
+    {!p.confirmedAt && !confirm ? <div className="flex flex-wrap items-center gap-3 bg-[#FFF7EC] px-6 py-2.5 max-md:px-4"><Tile icon="check" tone="amber" size={28} />
+      <span className="min-w-[200px] flex-1 text-sm"><b>Check what JobFiller fills in.</b> <span className="text-ink-2">Confirm your details and the answers to common questions, so every application is right.</span></span>
+      <Button size="sm" onClick={() => setChecking(true)}>Review &amp; confirm</Button></div> : null}
+    <ConfirmProfile open={checking} p={p} S={S} act={act} onClose={() => { setChecking(false); if (route.confirm) go('profiles/' + encodeURIComponent(p.id)); }} onEdit={k => setTimeout(() => goTo(k), 50)} />
     {confirm ? <div className="flex flex-wrap items-center gap-3 bg-bad-wash px-6 py-2.5"><span className="flex-1 text-sm"><b>Delete {role(p)}?</b> Its CV file stays in your library and applications keep their history.</span>
       <Button variant="tint" size="sm" onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" size="sm" onClick={async () => { await act.removeProfile(p.id); go('profiles'); }}>Delete</Button></div> : null}
 
@@ -272,7 +290,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
             : <span className="text-xs font-semibold text-ink-3">Preview from this profile</span>}
           <span className="flex-1" />{file ? <IconButton icon="download" label="Download the CV" size={30} onClick={() => globalThis.ApplyKitResumeImport.download(file.id).catch(e => toast(e.message))} /> : null}</div>
         {mode === 'pdf' ? <><PdfPages fileId={file.id} /><p className="mb-0 mt-2.5 text-center text-[11.5px] text-ink-4">{file.name} · what employers receive</p></>
-          : <><Preview p={p} active={active} /><p className="mb-0 mt-2.5 text-center text-[11.5px] text-ink-4">{file ? 'Preview of this profile’s content' : 'No CV attached yet. Attach the PDF employers receive.'}</p></>}
+          : <><Preview p={cur} active={active} /><p className="mb-0 mt-2.5 text-center text-[11.5px] text-ink-4">{file ? 'Preview of this profile’s content' : 'No CV attached yet. Attach the PDF employers receive.'}</p></>}
       </section>
 
       <div className="relative min-w-0 flex-1">
@@ -283,9 +301,9 @@ export function Profiles({ S, files, act, toast, go, route }) {
                 {field('firstName', 'First name', 'user', 2)}{field('lastName', 'Last name', 'user', 2)}{field('preferredName', 'Preferred name', 'user', 2)}
                 {field('email', 'Email', 'mail', 6, { type: 'email', validate: emailOk })}
                 <Select label="Country code" icon="phone" style={span(2)} value={phone.country} options={Object.keys(DIAL).map(n => ({ value: n, label: `+${DIAL[n]}`, desc: n, country: n }))}
-                  onChange={c => { const now = `+${DIAL[c]} ${phone.rest}`.trim(); save({ phone: now }, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
-                <TextField label="Phone" icon="phone" type="tel" style={span(4)} value={phone.rest} onCommit={v => { const now = phone.code ? `+${phone.code} ${v}`.trim() : v; save({ phone: now }, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
-                <Select label="Country you live in" icon="globe" style={span(3)} value={p.country || ''} options={countryOpts(p.country)} onChange={v => save({ country: v }, { type: 'field', key: 'country', label: 'Country', old: p.country || '', now: v })} />
+                  onChange={c => { const now = `+${DIAL[c]} ${phone.rest}`.trim(); stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
+                <TextField label="Phone" icon="phone" type="tel" style={span(4)} value={phone.rest} onCommit={v => { const now = phone.code ? `+${phone.code} ${v}`.trim() : v; stage('phone', now, { type: 'field', key: 'phone', label: 'Phone', old: p.phone || '', now }); }} />
+                <Select label="Country you live in" icon="globe" style={span(3)} value={cur.country || ''} options={countryOpts(cur.country)} onChange={v => stage('country', v, { type: 'field', key: 'country', label: 'Country', old: p.country || '', now: v })} />
                 {field('city', 'City', 'pin', 3)}{field('address', 'Street address', 'home', 4)}{field('address2', 'Apt or unit', 'home', 2)}{field('state', 'Province / state', 'pin', 3)}{field('postalCode', 'Postal code', 'pin', 3)}</Grid>
               : k === 'summary' ? <Grid cols={6}>{field('jobTitle', 'Headline · current title', 'spark', 3)}{field('currentCompany', 'Current company', 'building', 3)}{field('summary', 'Summary', 'pen', 6, { multiline: true, rows: 4 })}</Grid>
               : k === 'experience' ? entries('workHistory', 'Add a position')
@@ -297,6 +315,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
                 <TextField label="Add a skill, then Return" icon="plus" value={newSkill} className="max-w-[360px]" onChange={setNewSkill}
                   onCommit={v => { const s = v.trim(); setNewSkill(''); if (s && !skills.some(x => x.toLowerCase() === s.toLowerCase())) setSkills([...skills, s], { type: 'skill', skill: s, add: true }); }} /></>
               : <Grid cols={6}>{field('linkedin', 'LinkedIn', 'link', 6, { type: 'url', hint: 'linkedin.com/in/…' })}{field('github', 'GitHub', 'code', 3, { type: 'url' })}{field('portfolio', 'Portfolio or website (optional)', 'globe', 3, { type: 'url' })}</Grid>}
+              <SaveBar draft={D} only={SECTION_KEYS[k]} className="border-t border-[#F1F2F4] pt-3" />
             </Section>)}
           </div>
         </main>

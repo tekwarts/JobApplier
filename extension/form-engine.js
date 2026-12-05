@@ -105,6 +105,8 @@
     return result;
   }
   function visible(el) {
+    // An iCIMS dropdown hides its <select>; what the user sees (and uses) is its <a role=combobox>.
+    const ic = el.tagName === 'SELECT' && icims(el); if (ic) return !el.disabled && visible(ic.a);
     if (el.disabled || el.readOnly && !combo(el) || el.closest?.('[hidden], [inert], [aria-hidden="true"]')) return false;
     return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
   }
@@ -226,9 +228,49 @@
       if (await until(opened, 500)) return;
     }
   }
+  // ── iCIMS "type to search" dropdowns: a hidden <select> whose options load from iCIMS only after a search, driven by an
+  // <a role=combobox> and a search box. Placeholder rows ("— Make a Selection —", "— Enter Manually —") have negative
+  // indexes. Address lookups (geolocation) only list results for a typed search.
+  function icims(el) {
+    if (el?.tagName !== 'SELECT' || !el.id || !el.hasAttribute?.('icimsdropdown-enabled')) return null;
+    const doc = el.ownerDocument, a = doc?.getElementById(el.id + '_icimsDropdown'), box = doc?.getElementById(el.id + '_icimsDropdown_ctnr');
+    return a && box ? { a, box, search: box.querySelector('input.dropdown-search'), lookup: el.hasAttribute('geolocation') } : null;
+  }
+  const icimsRows = c => [...c.box.querySelectorAll('li.result-selectable[role="option"]')].filter(li => Number(li.getAttribute('dropdown-index')) >= 0);
+  const rowName = li => li.getAttribute('title') || text(li);
+  async function icimsSearch(c, query) {
+    if (c.box.classList.contains('dropdown-invisible')) { c.a.click(); await until(() => !c.box.classList.contains('dropdown-invisible'), 800); }
+    if (c.search) { nativeSet(c.search, query); c.search.dispatchEvent(new KeyboardEvent('keyup', { key: String(query).slice(-1) || ' ', bubbles: true })); }
+    await wait(350); // the previous list stays until iCIMS answers
+    await until(() => icimsRows(c).length && (c.box.querySelector('.dropdown-loading.hide') || !c.box.querySelector('.dropdown-loading')), 4000);
+    return icimsRows(c);
+  }
+  async function icimsClose(c) {
+    if (c.box.classList.contains('dropdown-invisible')) return;
+    c.search?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true }));
+    await wait(80); if (!c.box.classList.contains('dropdown-invisible')) c.a.click();
+  }
+  async function icimsOptions(el) {
+    const c = icims(el); if (c.lookup) return { labels: [], multi: false, chosen: [] };
+    const labels = [...new Set((await icimsSearch(c, '')).map(rowName).filter(Boolean))].slice(0, 300);
+    await icimsClose(c); return { labels, multi: false, chosen: [] };
+  }
+  // Searches with the answer and picks: the same text, a match, a result that starts with it (address lookups:
+  // "33 Charles Street East" → "33 Charles Street East, Toronto, ON, Canada"), or the closest option for an answer.
+  async function icimsPick(el, value, key, profile, state, search = value) {
+    const c = icims(el); if (!c || state?.cancelled) return false;
+    const rows = await icimsSearch(c, search || value), want = A.normalize(value);
+    const fallback = key === 'answer' && globalThis.ApplyKitQuestions?.optionFallback ? ApplyKitQuestions.optionFallback(rows.map(rowName), value) : null;
+    const pick = rows.find(li => A.normalize(rowName(li)) === want) || rows.find(li => A.matches(rowName(li), value, key, profile))
+      || (want ? rows.find(li => A.normalize(rowName(li)).startsWith(want)) : null) || (fallback ? rows.find(li => rowName(li) === fallback) : null);
+    if (!pick || state?.cancelled) { await icimsClose(c); return false; }
+    activate(pick);
+    return Boolean(await until(() => el.value !== '' && el.value != null, 2000));
+  }
   // The choices of a custom dropdown (a div/button with role=combobox): open it, read the options, close it again.
   // Returns { labels, multi, chosen }; react-select dropdowns (Greenhouse) answer through the bridge without opening.
   async function comboOptions(el) {
+    if (icims(el)) return icimsOptions(el);
     if (reactSelectInput(el)) {
       const reply = bridge(el, { op: 'options' });
       if (reply?.ok) return { labels: reply.async ? [] : [...new Set(reply.options)].slice(0, 300), multi: Boolean(reply.multi), chosen: reply.chosen || [] };
@@ -298,6 +340,7 @@
   }
   async function selectCombo(el, value, key, profile, state, search = value) {
     if (state.cancelled) return false;
+    if (icims(el)) return icimsPick(el, value, key, profile, state, search);
     if (reactSelectInput(el)) { const result = await selectReact(el, value, key, profile, state, search); if (result !== null) return result; }
     const previous = new Set(all('[role="option"], .select2-result-label, [data-automation-id="promptOption"], [data-automation-id="menuItem"]').filter(visible));
     const original = el.value || '';
@@ -676,7 +719,9 @@
       try {
         if(!combo(el))state.attempts.set(el,(state.attempts.get(el)||0)+1);
         let success = false;
-        if (el.tagName === 'SELECT') {
+        if (icims(el)) {
+          success = await icimsPick(el, value, key, profile, state, field.search);
+        } else if (el.tagName === 'SELECT') {
           const options = [...el.options].filter(o => !o.disabled && o.value);
           const mapped = field.resolution?.matchingAvailableOption;
           const option = options.find(o => A.matches(o.text, value, key, profile)) || options.find(o => A.matches(o.value, value, key, profile)) || (mapped ? options.find(o => A.normalize(o.text) === A.normalize(mapped)) : null);
@@ -760,5 +805,5 @@
     }
     return [q, el.type === 'radio' ? label(el) : ''].join(':');
   }
-  globalThis.ApplyKitFormEngine = { actedRecently, linkedinUrl, splitPhone, openPopup, comboOptions, comboRemove, isReactSelect: el => Boolean(el && reactSelectInput(el)), fill, label, all, historyContext, fieldValue, selectCombo, displayValue,questionFor,identity,visible };
+  globalThis.ApplyKitFormEngine = { actedRecently, linkedinUrl, splitPhone, openPopup, comboOptions, comboRemove, isReactSelect: el => Boolean(el && reactSelectInput(el)), isIcims: el => Boolean(icims(el)), isLookup: el => Boolean(icims(el)?.lookup), fill, label, all, historyContext, fieldValue, selectCombo, displayValue,questionFor,identity,visible };
 })();
