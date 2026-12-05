@@ -69,7 +69,7 @@
       jump:(item,reveal)=>reveal?revealField(item.el):focusField(item.el),
       reveal:item=>{revealField(item.el);loadComboChoices(item);},
       answer:(item,value,remember,ai)=>answerInline(item,value,remember,ai),
-      draft:item=>draftAnswer(item),
+      draft:(item,fresh)=>draftAnswer(item,fresh),
       choose:(item,index,remember)=>answerChoice(item,index,remember),
       profiles:()=>dockProfiles(),
       pickProfile:id=>pickProfile(id),
@@ -165,7 +165,7 @@
             setValue(el,'');state.expected.delete(el);
           }
         }
-        priorSelection=selection;selection=null;counts.clear();generation++;state.overwriteNext=true;
+        priorSelection=selection;selection=null;counts.clear();aiDrafts.clear();generation++;state.overwriteNext=true;
       }
       activeProfile=id;offerNext=null;fillNow();
     }catch(error){showError(error);}
@@ -289,14 +289,15 @@
   // ── AI answers: questions the profile rules could not answer go to the user's own LLM, once per field. ──
   // Filled answers count as ours and are shown as "Check our guess"; demographic and legal-consent questions never go.
   const CONSENT_OPTION=/\b(?:i (?:do not |don['’]t )?(?:consent|agree|authori[sz]e|acknowledge|accept)|opt(?:-| )?(?:in|out))\b/i;
-  const aiAsked=new Set(),aiFilled=new Map();
+  // aiDrafts: every written answer already paid for (field key → {answer, by}), so the dock's drafts reuse them for free.
+  const aiAsked=new Set(),aiFilled=new Map(),aiDrafts=new Map(),draftWait=new Map();
+  const neverToAI=question=>{const kind=ApplyKitQuestions.classify?.(question);return PRIVATE.has(kind)||kind==='LEGAL_CONSENT'||/\b(?:signature|sign your name|i certify|i agree|i consent|i acknowledge)\b/i.test(question);};
   function aiCandidates(){
     const out=[];
     for(const item of reviewModel()){
       if(item.level!=='needs'||!item.el?.isConnected||item.el.type==='file'||item.el.isContentEditable)continue;
       const key=E.identity(item.el);if(aiAsked.has(key))continue;
-      const kind=ApplyKitQuestions.classify?.(item.question);
-      if(PRIVATE.has(kind)||kind==='LEGAL_CONSENT'||/\b(?:signature|sign your name|i certify|i agree|i consent|i acknowledge)\b/i.test(item.question))continue;
+      if(neverToAI(item.question))continue;
       // A question whose options are consents ("I consent to the recording…" / "I do not consent…") is consent too,
       // whatever its title says (HelloFresh's "Interview Recording and AI Notetaker — Notice").
       if((item.choices||[]).some(c=>CONSENT_OPTION.test(c.label)))continue;
@@ -317,6 +318,7 @@
     }catch(error){console.warn('JobFiller AI answers:',error.message);if(!quiet&&!/^(?:review|ready)$/.test(capsule().state.kind))c.set({kind:'filling',text:'Filling…',done:0,total:0});return false;}
     if(gen!==generation||state.cancelled||!reply?.answers?.length)return false;
     const by=aiName(reply.provider);
+    for(const a of reply.answers){const x=list.find(l=>l.key===a.id);if(x&&x.q.kind!=='choice'&&String(a.answer||'').trim())aiDrafts.set(x.key,{answer:String(a.answer).trim(),by});}
     let filled=0;
     for(const a of reply.answers){
       const x=list.find(l=>l.key===a.id),el=x?.item.el;
@@ -336,18 +338,37 @@
     return filled>0;
   }
   const aiName=provider=>provider==='openai'||provider==='applykit'?'ChatGPT':'AI';
-  // A draft for one question the user is answering in the dock, written on request (even where the automatic pass left it
-  // empty). It only goes into the dock's text box; the user edits it and presses Use.
-  async function draftAnswer(item){
+  // A draft for the question the user is answering in the dock. It only goes into the dock's text box; the user edits it
+  // and presses Use. To save tokens: an answer the automatic pass already wrote is reused for free, and one request drafts
+  // every essay still waiting in the dock (the profile, résumé and job are sent once, not once per question).
+  // fresh ("Rewrite with AI"): a new draft for this question alone.
+  async function draftAnswer(item,fresh){
     const el=item?.el;if(!el?.isConnected)return {error:'This question is no longer on the page.'};
-    const question=clean(E.questionFor(el)||item.question),kind=ApplyKitQuestions.classify?.(question);
-    if(PRIVATE.has(kind)||kind==='LEGAL_CONSENT'||/\b(?:signature|sign your name|i certify|i agree|i consent|i acknowledge)\b/i.test(question))return {error:'JobFiller never sends this question to AI.'};
-    const q={id:'draft',question,kind:item.essay?'essay':'text',draft:true,...(el.maxLength>0?{maxLength:el.maxLength}:{})};
+    const key=E.identity(el),question=clean(E.questionFor(el)||item.question);
+    if(neverToAI(question))return {error:'JobFiller never sends this question to AI.'};
+    if(!fresh){
+      if(aiDrafts.has(key))return aiDrafts.get(key);
+      if(draftWait.has(key)){await draftWait.get(key).catch(()=>{});if(aiDrafts.has(key))return aiDrafts.get(key);}
+    }
+    const asks=[{el,key,question,essay:Boolean(item.essay)}];
+    if(!fresh)for(const i of reviewModel()){
+      if(asks.length>=6)break;
+      if(i.level!=='needs'||!i.essay||!i.el?.isConnected)continue;
+      const k=E.identity(i.el),q=clean(E.questionFor(i.el)||i.question);
+      if(k===key||aiDrafts.has(k)||draftWait.has(k)||neverToAI(q))continue;
+      asks.push({el:i.el,key:k,question:q,essay:true});
+    }
+    const gen=generation;
+    const done=send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:ApplyKitPageContext.jobText(document,location)},
+      questions:asks.map(a=>({id:a.key,question:a.question,kind:a.essay?'essay':'text',draft:true,...(a.el.maxLength>0?{maxLength:a.el.maxLength}:{})}))})
+      .then(reply=>{if(gen===generation&&!reply?.off)for(const a of reply?.answers||[]){const t=String(a.answer||'').trim();if(t)aiDrafts.set(String(a.id),{answer:t,by:aiName(reply.provider)});}return reply;});
+    for(const a of asks)draftWait.set(a.key,done);
     let reply;
-    try{reply=await send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:ApplyKitPageContext.jobText(document,location)},questions:[q]});}
+    try{reply=await done;}
     catch(error){return {error:error.message||'AI could not write an answer just now.'};}
+    finally{for(const a of asks)if(draftWait.get(a.key)===done)draftWait.delete(a.key);}
     if(reply?.off)return {error:'AI answers are off. Sign in to JobFiller and turn on AI answers to use them.'};
-    const answer=String(reply?.answers?.[0]?.answer||'').trim();
+    const answer=String((reply?.answers||[]).find(a=>String(a.id)===key)?.answer||'').trim();
     return answer?{answer,by:aiName(reply.provider)}:{error:'AI could not write an answer from your profile. Write it yourself here.'};
   }
   // Essay questions: your two closest saved answers (by shared words), offered as starting points. Never filled silently.
@@ -979,7 +1000,7 @@
   observer=new MutationObserver(mutations=>{
     if(!enabled)return;
     watchRoots();
-    if(location.href!==route){route=location.href;trackedKey='';state.seen=new Set();state.corrected=new Set();state.touched=new WeakSet();state.expected=new Map();state.manualKeys=new Set();state.manual=new WeakSet();state.uploadedResumeId=null;upload=null;selection=null;counts.clear();lastReport=null;resolutionsById.clear();confirmed.clear();aiAsked.clear();aiFilled.clear();generation++;stopProgress();progressTotal=0;
+    if(location.href!==route){route=location.href;trackedKey='';state.seen=new Set();state.corrected=new Set();state.touched=new WeakSet();state.expected=new Map();state.manualKeys=new Set();state.manual=new WeakSet();state.uploadedResumeId=null;upload=null;selection=null;counts.clear();lastReport=null;resolutionsById.clear();confirmed.clear();aiAsked.clear();aiFilled.clear();aiDrafts.clear();generation++;stopProgress();progressTotal=0;
       // The next step of a multi-step application fills again: show it.
       if(ui&&!['offer','paused','hidden','learn','submitted','saved'].includes(ui.state.kind))ui.set({kind:'filling',text:'Filling…',done:0,total:0});}
     if(mutations.some(m=>!m.target.closest?.('[data-applykit-ui]')&&!m.target.getRootNode?.().host?.closest?.('[data-applykit-ui]')&&(m.type==='childList'||['hidden','aria-hidden','disabled','class','style'].includes(m.attributeName))))schedule();

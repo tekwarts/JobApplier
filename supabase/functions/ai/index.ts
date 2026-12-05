@@ -4,7 +4,8 @@
 // Prompts and answers are passed through and never stored; only token counts are kept (ai_usage).
 import { LIMITS, admin, cors, json, userOf } from '../_shared/common.ts';
 
-const MODEL = Deno.env.get('OPENAI_MODEL') || 'gpt-6-luna';
+// Always gpt-6-luna, the cheapest model that does the job (same as MODEL in extension/ai-extract.js).
+const MODEL = 'gpt-6-luna';
 const TASKS = new Set(['answers', 'cv']);
 
 Deno.serve(async req => {
@@ -26,7 +27,10 @@ Deno.serve(async req => {
     method: 'POST',
     headers: { authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: MODEL, reasoning_effort: 'low', max_completion_tokens: task === 'cv' ? 8000 : 2000, user: user.id,
+      // Always gpt-6-luna with low reasoning effort. One prompt-cache key per user and task, so a page's requests share
+      // OpenAI's cache of their long identical start (instructions, profile, résumé, job) at a fraction of the price.
+      model: MODEL, reasoning_effort: 'low', max_completion_tokens: task === 'cv' ? 8000 : 2000,
+      prompt_cache_key: `${user.id}:${task}`, user: user.id,
       messages: [{ role: 'system', content: body.system }, { role: 'user', content: body.user }],
       response_format: { type: 'json_schema', json_schema: { name: body.name, strict: true, schema: body.schema } },
     }),

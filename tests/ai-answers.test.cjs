@@ -33,15 +33,12 @@ test('CV text goes to gpt-6-luna with low reasoning effort and a strict JSON Sch
   assert.ok(body.response_format.json_schema.schema.properties.workHistory);
   assert.ok(/Jordan Rivers/.test(body.messages[1].content) && !('temperature' in body));
 });
-test('a model that rejects reasoning_effort is retried without it; gpt-4.x never gets it', async () => {
+test('always gpt-6-luna, whatever model was saved; always low reasoning effort; both carry a prompt-cache key', async () => {
   const sent = [];
-  globalThis.fetch = async (url, init) => { const body = JSON.parse(init.body); sent.push(body);
-    if (body.reasoning_effort) return { ok: false, status: 400, statusText: 'Bad Request', json: async () => ({ error: { message: "Unsupported parameter: 'reasoning_effort' is not supported with this model." } }) };
-    return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: profileReply } }] }) }; };
-  await AI.extract({ provider: 'openai', keys: { openai: 'sk' }, models: { openai: 'some-new-model' } }, 'x');
-  assert.equal(sent.length, 2); assert.equal(sent[1].reasoning_effort, undefined);
-  sent.length = 0; await AI.extract({ provider: 'openai', keys: { openai: 'sk' }, models: { openai: 'gpt-4.1-mini' } }, 'x');
-  assert.equal(sent.length, 1); assert.equal(sent[0].reasoning_effort, undefined);
+  globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: sent.length === 1 ? profileReply : '{"answers":[]}' } }] }) }; };
+  await AI.extract({ provider: 'openai', keys: { openai: 'sk' }, models: { openai: 'gpt-4.1-mini' } }, 'x');
+  await AI.answer({ provider: 'openai', keys: { openai: 'sk' }, models: { openai: 'some-new-model' } }, { profile: {}, questions: [{ id: 'a', question: 'q', kind: 'text' }] });
+  assert.deepEqual(sent.map(b => [b.model, b.reasoning_effort, b.prompt_cache_key]), [['gpt-6-luna', 'low', 'jobfiller-resume_profile'], ['gpt-6-luna', 'low', 'jobfiller-application_answers']]);
 });
 test('only ChatGPT remains: an old saved provider or the wrong old model name never reaches a request', async () => {
   assert.deepEqual(Object.keys(AI.PROVIDERS).sort(), ['applykit', 'openai']);

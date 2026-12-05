@@ -77,7 +77,7 @@ function QuestionSheet({ ctl }) {
   const writeAI = (it, replace) => {
     if (!handlers.draft || aiOf(it.id).busy) return;
     store.drafts.set(it.id + ':ai', { busy: true }); bump(x => x + 1);
-    Promise.resolve(handlers.draft(it)).catch(e => ({ error: e?.message })).then(r => {
+    Promise.resolve(handlers.draft(it, replace)).catch(e => ({ error: e?.message })).then(r => {
       const fresh = r?.answer && (replace || !(store.drafts.get(it.id) || '').trim());
       store.drafts.set(it.id + ':ai', r?.answer ? { by: r.by, text: r.answer } : { error: r?.error || 'AI could not write an answer just now.' });
       if (fresh) { store.drafts.set(it.id, r.answer); if (live.current === it.id) setText(r.answer); }
