@@ -260,11 +260,11 @@ async function automaticContext(sender,key,message={}) {
   const resume=resumeId?await ApplyKitResumeStore.get(resumeId):null;
   // Only the selected profile/file is disclosed to an enabled application context.
   const policy=practice?{key:'practice',auto:true,accepts:1,asked:true}:await fillPolicy(trustKeyFor(sender,key),preferences);
-  // With two or more profiles, a new application starts by asking which one to use (the dock's picker); the same job in
-  // this tab, once chosen or already started with a profile, goes on with it.
+  // With two or more profiles, every application starts by asking which one to use (the dock's picker), on every site;
+  // only the later pages of the job just chosen for in this tab go on without asking.
   // The bundled sample profile (Mock — Alex Morgan) doesn't count: one CV of your own fills without asking.
   const sample=new Set((globalThis.ApplyKitDefaultProfile?.profiles||[]).map(p=>p.id));
-  const ask=!practice&&(saved.profiles||[]).filter(p=>!sample.has(p.id)).length>1&&!['picked','same-job'].includes(choice.reason);
+  const ask=!practice&&(saved.profiles||[]).filter(p=>!sample.has(p.id)).length>1&&choice.reason!=='picked';
   return {enabled:true,auto:policy.auto,ask,policy,profile:selected,resume,preferences:effective,choice:{reason:choice.reason,detail:choice.detail,defaultId:saved.selectedProfile||''}};
 }
 // Each ATS platform (or, for company sites, each host) keeps a count of fills; filling itself is automatic everywhere.

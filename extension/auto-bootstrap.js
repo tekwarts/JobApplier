@@ -872,9 +872,10 @@
       if(!next?.enabled){stop();if(next?.reason==='site'){paused=true;capsule().set({kind:'paused'});}return;}
       if(currentGeneration!==generation)return;
       if(next.policy)policy=next.policy;
-      // The dock offers instead of filling when automatic filling is off, or when the user has several profiles and hasn't
-      // chosen one for this application yet (it opens on the profile list; picking one starts filling).
-      if(!selection&&(!next.auto||next.ask)&&!wasAccepted()){
+      // The dock offers instead of filling when the user has several profiles and hasn't chosen one for this job yet (it
+      // opens on the profile list; picking one starts filling), on every site and whatever was filled before in this tab;
+      // or when automatic filling is off and this site wasn't accepted in this tab.
+      if(!selection&&(next.ask||!next.auto&&!wasAccepted())){
         offerNext=next;activeProfile=next.profile.id;
         context=context||{...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
         const st=capsule().state,badge=choiceBadge();

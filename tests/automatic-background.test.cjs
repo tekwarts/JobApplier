@@ -99,6 +99,9 @@ test('with two or more profiles a new application asks which profile; once chose
  await h.request({type:'application:select-profile',profileId:'python',learn:false});
  const next=(await h.request({type:'application:auto-profile',key:'Ashby'})).result;
  assert.equal(next.ask,false,'chosen for this job: go on');assert.equal(next.profile.id,'python');
+ // A job started before with a profile still asks at the start (the choice is per tab).
+ const again=harness();again.state.applications=[{key:'https://jobs.ashbyhq.com/example',profileId:'python',status:'In progress'}];
+ assert.equal((await again.request({type:'application:auto-profile',key:'Ashby',job:{key:'https://jobs.ashbyhq.com/example',title:'Engineer'}},{...again.sender,frameId:0})).result.ask,true,'same job, new start: ask');
  const one=harness();await new Promise(r=>setTimeout(r,50));one.state.profiles=[one.state.profiles.find(x=>x.id==='java')];// after the bundled profiles are seeded
  assert.equal((await one.request({type:'application:auto-profile',key:'Ashby'})).result.ask,false,'one profile: fill at once');
  const withSample=harness();await new Promise(r=>setTimeout(r,50));withSample.state.profiles=withSample.state.profiles.filter(x=>x.id!=='python');
