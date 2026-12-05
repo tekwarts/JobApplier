@@ -94,7 +94,7 @@
             if (state.cancelled) return handled;
             const id = 'workable:' + normalize(type === 'work' ? `${entry.title} ${entry.company}` : `${entry.school} ${entry.degree}`);
             if (state.historyPlatformAdded.has(id) || this.savedKeys(section, type).includes(id.slice(9))) continue;
-            if (section.querySelector('[data-ui="editor"]')) { report.historyNotes.push(`Finish or cancel the open Workable ${name} entry, then ApplyKit will add the rest.`); break; }
+            if (section.querySelector('[data-ui="editor"]')) { report.historyNotes.push(`Finish or cancel the open Workable ${name} entry, then JobFiller will add the rest.`); break; }
             const ready = await until(() => enabled(addButton()) && addButton(), 2000);
             ready?.click();
             const editor = ready && await until(() => section.querySelector('[data-ui="editor"]'), 2000);
@@ -327,7 +327,7 @@
             const button = await until(() => { const s = this.section(def); return enabled(s?.button) && s.button; }, 2000);
             if (!button) break;
             state.historyPlatformAdded.add(addKey); button.click(); added = true;
-            if (!await until(() => this.panels(this.section(def) || found, def).length > count, 3000)) { report.historyNotes.push(`Could not add another Workday ${def.type} entry. Click Add, then ApplyKit fills it.`); break; }
+            if (!await until(() => this.panels(this.section(def) || found, def).length > count, 3000)) { report.historyNotes.push(`Could not add another Workday ${def.type} entry. Click Add, then JobFiller fills it.`); break; }
             Object.assign(found, this.section(def) || found);
           }
           if (added) await wait(900); // Let newly added panels finish rendering before using their dropdowns.

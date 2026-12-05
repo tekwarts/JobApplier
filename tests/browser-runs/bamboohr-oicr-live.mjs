@@ -1,5 +1,5 @@
 // Run with: ego-browser nodejs < tests/browser-runs/bamboohr-oicr-live.mjs  (TaskSpace in the "Default" ego profile, which has
-// no ApplyKit: create it with taskSpace(name, { profileId: "Default" }) and set the id below). Mock profile, no resume, never submits.
+// no JobFiller: create it with taskSpace(name, { profileId: "Default" }) and set the id below). Mock profile, no resume, never submits.
 const fs = await import("node:fs/promises");
 const root = "/Users/lixiong/Desktop/JobApplyAssistant/extension/", S = "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/8ef0b98a-2214-4053-ac2b-477b3c1ed34b/scratchpad/";
 const names = ['rules','history-rules','adapters','application-policy','question-engine','page-context','language-model','history-platforms','form-engine','upload-manager','workday-auth','application-tracker','auto-bootstrap'];
@@ -45,5 +45,5 @@ console.log('upload candidates', await page.evaluate(() => ApplyKitUpload.candid
 console.log('sent', [...new Set(await page.evaluate(() => __sent))]);
 await page.screenshot({ path: S + "bamboo1.png" });
 const vw = await page.evaluate(() => ({ w: document.documentElement.clientWidth, h: innerHeight }));
-await page.mouse.click(vw.w - 16 - 28, Math.round(vw.h * .5) - 28, { label: 'open ApplyKit sheet' });
+await page.mouse.click(vw.w - 16 - 28, Math.round(vw.h * .5) - 28, { label: 'open JobFiller sheet' });
 await page.waitForTimeout(900); await page.screenshot({ path: S + "bamboo2.png" });

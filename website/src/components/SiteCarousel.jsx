@@ -1,7 +1,7 @@
-// The hero: ApplyKit on the three most common applicant systems, drawn after their real application pages
+// The hero: JobFiller on the three most common applicant systems, drawn after their real application pages
 // (all five Workday steps, a Greenhouse job board, a Lever apply page; fictional employers, Sam Rivera the
 // practice candidate) with the dock exactly as it behaves there: "Ready to fill" → Fill → filling → done. Like the real
-// product, fields are filled in the site's own inputs with nothing painted on them; answers ApplyKit's AI wrote are
+// product, fields are filled in the site's own inputs with nothing painted on them; answers JobFiller's AI wrote are
 // marked AI in the dock's review sheet. Visitors move between sites with ‹ › or the tabs, never automatically.
 import { useEffect, useRef, useState } from 'react';
 import { COUNT, Check, Dock, Logo, PROFILES, ProfileChip, Ring, finalDock, useTicks } from './Dock.jsx';
@@ -81,7 +81,7 @@ function timeline(fields) {
 const Chevron = () => <svg className="ic-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
 const Req = () => <abbr className="req" title="required">*</abbr>;
 
-// Workday, every step: ApplyKit fills a page, presses its "Save and Continue" itself after a moment, fills
+// Workday, every step: JobFiller fills a page, presses its "Save and Continue" itself after a moment, fills
 // the next, up to Review, where Submit is left for you. Timeline in ticks, built once per site.
 function workdayTimeline(pages) {
   const steps = []; let t = FILL;
@@ -223,7 +223,7 @@ function More({ active }) {
 export function SiteCarousel() {
   const [at, setAt] = useState(0), n = SITES.length, site = SITES[at];
   const go = d => setAt(x => (x + d + n) % n);
-  return <div className="carousel" role="region" aria-roledescription="carousel" aria-label="ApplyKit on job sites"
+  return <div className="carousel" role="region" aria-roledescription="carousel" aria-label="JobFiller on job sites"
     onKeyDown={e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); }}>
     <div className="tabs" role="tablist" aria-label="Job sites">{SITES.map((s, i) => <button key={s.key} type="button" role="tab" aria-selected={i === at} className={i === at ? 'on' : ''} onClick={() => setAt(i)}>{s.name}</button>)}</div>
     <div className="frame-row">

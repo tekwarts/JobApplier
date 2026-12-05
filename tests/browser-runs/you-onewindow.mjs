@@ -72,7 +72,7 @@ await nav('settings'); await page.waitForTimeout(400);
 await page.evaluate(() => [...document.querySelectorAll('#sites .li.add')].find(b => /Turn off/.test(b.innerText)).click()); await page.waitForTimeout(200);
 await fill('#pause-add', 'https://www.example-careers.com/jobs'); await page.press('#pause-add', 'Enter'); await page.waitForTimeout(400);
 ok((await S()).applicationPreferences.automatic.disabledSites.includes('example-careers.com'), "turn a site off in place");
-ok(/ApplyKit can open every job application site/.test(await page.evaluate(() => document.getElementById('sites').innerText)), "site access shown");
+ok(/JobFiller can open every job application site/.test(await page.evaluate(() => document.getElementById('sites').innerText)), "site access shown");
 await shot("4-sites");
 
 await page.evaluate(() => [...document.querySelectorAll('#data .btn')].find(b => b.textContent === 'Clear…').click()); await page.waitForTimeout(200);

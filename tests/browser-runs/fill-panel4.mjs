@@ -1,5 +1,5 @@
 // Run with: ego-browser nodejs < tests/browser-runs/fill-panel4.mjs (serve extension/ on 127.0.0.1:4173 first).
-// ApplyKit Fill panel and window, with stubbed Chrome APIs, the mock profile and the fictional mock-resume.pdf. Nothing is submitted.
+// JobFiller Fill panel and window, with stubbed Chrome APIs, the mock profile and the fictional mock-resume.pdf. Nothing is submitted.
 const { seed, stub } = await import("/Users/lixiong/Desktop/JobApplyAssistant/tests/browser-runs/pages-lib.mjs");
 const fs = await import("node:fs/promises");
 const out = globalThis.OUT || "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/854cfb25-6ede-4078-a5bc-1d56232ed2f0/scratchpad/shots/";
@@ -140,7 +140,7 @@ ok(await page.evaluate(() => document.querySelector('.rtable th[aria-sort="desce
 await sortBtn(); await sortBtn(); await page.waitForTimeout(100);
 ok((await names()).join('|') === "Senior Data Engineer|Backend Engineer|Data/ML", "third click goes back to your order");
 await page.fill("#fit-q", "Senior Backend Engineer, Payments"); await page.press("#fit-q", "Enter"); await page.waitForTimeout(200);
-ok(await page.evaluate(() => document.querySelector('.rtable tr.win .c-name a')?.textContent === 'Backend Engineer' && /ApplyKit would send Backend Engineer/.test(document.querySelector('.fit-line')?.textContent)), "fit field marks the row that would be sent");
+ok(await page.evaluate(() => document.querySelector('.rtable tr.win .c-name a')?.textContent === 'Backend Engineer' && /JobFiller would send Backend Engineer/.test(document.querySelector('.fit-line')?.textContent)), "fit field marks the row that would be sent");
 await page.evaluate(() => { const t = document.getElementById('fit-q'); t.value = "Senior Backend Engineer\nWe build payments in Go and Kafka on Kubernetes. PyTorch is a plus."; t.dispatchEvent(new Event('input')); });
 await page.press("#fit-q", "Enter"); await page.waitForTimeout(200);
 const kw = await page.evaluate(() => [...document.querySelectorAll('.rtable tr.win .kw span')].map(s => s.className + ':' + s.textContent));

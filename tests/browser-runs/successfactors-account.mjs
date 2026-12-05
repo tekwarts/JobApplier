@@ -6,7 +6,7 @@
 const fs = await import("node:fs/promises");
 const root = "/Users/lixiong/Desktop/JobApplyAssistant/";
 const form = (await fs.readFile(root + "tests/research/sapsf-create-account.html", "utf8")).replace(/<script[\s\S]*?<\/script>/gi, "").replace(/ action="[^"]*"/, ' action="#"');
-// The pages run from local files (the installed ApplyKit never runs there); only this test copy accepts any host.
+// The pages run from local files (the installed JobFiller never runs there); only this test copy accepts any host.
 const source = (await fs.readFile(root + "extension/successfactors-auth.js", "utf8")).replace(/const sfHost = [^;]+;/, "const sfHost = /^$|.*/;");
 const dir = "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/702fe262-2cf8-4d19-9e1f-7490f019afb2/scratchpad/";
 const entry = (await listTaskSpaces()).find(s => s.name === "applykit sapsf munich re");

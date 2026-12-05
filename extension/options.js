@@ -128,7 +128,7 @@ function renderProfiles() {
   }
 }
 async function deleteProfile(id) {
-  const p = profiles.find(x => x.id === id); if (!p || !confirm(`Delete “${roleOf(p)}”? Its resume file stays in ApplyKit.`)) return;
+  const p = profiles.find(x => x.id === id); if (!p || !confirm(`Delete “${roleOf(p)}”? Its resume file stays in JobFiller.`)) return;
   try {
     const state = await chrome.storage.local.get(['profiles', 'selectedProfile']);
     const next = (state.profiles || []).filter(x => x.id !== id);
@@ -477,7 +477,7 @@ $('ai-form').onsubmit = async event => {
     ai = { ...ai, provider, auto: $('aiAuto').checked, keys: { ...ai.keys, [provider]: key }, models: { ...ai.models, [provider]: $('aiModel').value.trim() }, updatedAt: Date.now() };
     await chrome.storage.local.set({ aiSettings: ai }); renderAI();
     const allowed = await granted;
-    status(!key ? 'AI settings saved. AI extraction is off until you add an API key.' : allowed ? `AI settings saved. ${ai.auto ? 'Every import' : 'Extract with AI'} uses ${info.label}.` : `Saved, but Chrome did not allow ApplyKit to contact ${info.label}. The request may be blocked.`, key && !allowed);
+    status(!key ? 'AI settings saved. AI extraction is off until you add an API key.' : allowed ? `AI settings saved. ${ai.auto ? 'Every import' : 'Extract with AI'} uses ${info.label}.` : `Saved, but Chrome did not allow JobFiller to contact ${info.label}. The request may be blocked.`, key && !allowed);
   } catch (error) { status(error.message, true); }
 };
 $('ai-clear').onclick = async () => {

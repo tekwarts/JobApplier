@@ -1,10 +1,10 @@
-# Writes extension/practice/Sam-Rivera-Resume.pdf, the practice candidate's résumé, as a plain (uncompressed) PDF that ApplyKit can read.
+# Writes extension/practice/Sam-Rivera-Resume.pdf, the practice candidate's résumé, as a plain (uncompressed) PDF that JobFiller can read.
 # Usage: python3 scripts/make-practice-resume.py extension/practice/Sam-Rivera-Resume.pdf
 import sys
 L = [
  ('B',18,'Sam Rivera'),
  ('R',10,'Operations Manager  |  Toronto, ON  |  sam.rivera.practice@example.com  |  +1 416-555-0187'),
- ('R',10,'linkedin.com/in/sam-rivera-practice  |  Practice candidate for the ApplyKit tutorial'),
+ ('R',10,'linkedin.com/in/sam-rivera-practice  |  Practice candidate for the JobFiller tutorial'),
  ('G',6,''),
  ('B',12,'SUMMARY'),
  ('R',10,'Operations manager with 8 years running warehouse and fulfillment operations for grocery and'),
@@ -44,7 +44,7 @@ objs=[b'<< /Type /Catalog /Pages 2 0 R >>',b'<< /Type /Pages /Kids [3 0 R] /Coun
  b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
  b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
  b'<< /Length %d >>\nstream\n'%len(stream)+stream+b'\nendstream',
- b'<< /Title (Sam Rivera - Resume) /Author (ApplyKit practice) >>']
+ b'<< /Title (Sam Rivera - Resume) /Author (JobFiller practice) >>']
 out=b'%PDF-1.4\n'; offs=[]
 for i,o in enumerate(objs,1): offs.append(len(out)); out+=b'%d 0 obj\n'%i+o+b'\nendobj\n'
 x=len(out); out+=b'xref\n0 %d\n0000000000 65535 f \n'%(len(objs)+1)+b''.join(b'%010d 00000 n \n'%o for o in offs)

@@ -10,10 +10,10 @@
   let observer,timer,running=false,pending=false,selection=null,priorSelection=null,context,host,shadow,summary,details,lastManual,upload,route=location.href,enabled=true,generation=0,fillPaused=false;
   const counts=new Set();
   state.filledKeys=counts;
-  const send=async message=>{const reply=await chrome.runtime.sendMessage(message);if(!reply?.ok)throw Error(reply?.error||'ApplyKit could not load the selected application profile.');return reply.result;};
+  const send=async message=>{const reply=await chrome.runtime.sendMessage(message);if(!reply?.ok)throw Error(reply?.error||'JobFiller could not load the selected application profile.');return reply.result;};
   // Listbox buttons count as fields: some steps (Workday "Application Questions") contain nothing else.
   function fields(){return E.all('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed],button[aria-haspopup="listbox"]');}
-  // "Autofill anyway": the user told ApplyKit this page is an application although it doesn't look like one.
+  // "Autofill anyway": the user told JobFiller this page is an application although it doesn't look like one.
   // Kept for this site in this tab, so the next steps of the same form fill too.
   const FORCED='applykit:forced';
   let forced=(()=>{try{return sessionStorage.getItem(FORCED)===location.hostname;}catch{return false;}})(),anywayShown=false;
@@ -31,7 +31,7 @@
     if(!jobApplication(file||repeatable))return false;
     return file||repeatable||contact.length>=2&&Boolean(container)||Boolean(container)&&screening&&continuation;
   }
-  // ApplyKit runs on every website by default, so a contact form alone (sign-up, checkout, newsletter) must not
+  // JobFiller runs on every website by default, so a contact form alone (sign-up, checkout, newsletter) must not
   // receive profile data: outside known ATS platforms, the page has to look like a job application.
   const jobWords=/\b(?:careers?|jobs?|apply|applying|application|applicants?|candidates?|recruit\w*|talent|hiring|vacanc(?:y|ies)|positions?|openings?|requisitions?|req)\b/i;
   function jobApplication(resumeOrHistory){
@@ -150,7 +150,7 @@
     offerNext=null;paused=false;state.seen=new Set();state.corrected=new Set();globalThis.ApplyKitWorkdayAuth?.reset();globalThis.ApplyKitSuccessFactorsAuth?.reset();state.attempts=new WeakMap();state.touched=new WeakSet();enabled=true;state.cancelled=false;
     capsule().set({kind:'filling',text:'Filling…',done:0,total:0});schedule();
   }
-  // Switching profile: values ApplyKit entered for the previous profile are replaced; anything the user typed stays.
+  // Switching profile: values JobFiller entered for the previous profile are replaced; anything the user typed stays.
   async function useProfile(id){
     if(switching)return;switching=id;
     try{
@@ -311,7 +311,7 @@
     try{
       const jobText=ApplyKitPageContext.jobText(document,location);
       reply=await send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:jobText},questions:list.map(x=>x.q)});
-    }catch(error){console.warn('ApplyKit AI answers:',error.message);if(!quiet&&!/^(?:review|ready)$/.test(capsule().state.kind))c.set({kind:'filling',text:'Filling…',done:0,total:0});return false;}
+    }catch(error){console.warn('JobFiller AI answers:',error.message);if(!quiet&&!/^(?:review|ready)$/.test(capsule().state.kind))c.set({kind:'filling',text:'Filling…',done:0,total:0});return false;}
     if(gen!==generation||state.cancelled||!reply?.answers?.length)return false;
     const by=({nvidia:'NVIDIA',openai:'ChatGPT',gemini:'Gemini',claude:'Claude',groq:'Groq'})[reply.provider]||'AI';
     let filled=0;
@@ -391,7 +391,7 @@
     clearTimeout(pressTimer);pressTimer=setTimeout(()=>{
       if(!(ui?.state.kind==='submitting'||ui?.state.kind==='filling'&&/…$/.test(ui.state.text||''))||tracked()?.submitted)return;
       if(ui.state.kind==='submitting'&&globalThis.ApplyKitTracker?.submitted(document,location,{lenient:true})){watchSubmission();return;}
-      try{validate(lastReport||{});showReview();}catch(error){console.warn('ApplyKit: review after submit failed',error);}
+      try{validate(lastReport||{});showReview();}catch(error){console.warn('JobFiller: review after submit failed',error);}
       // Never leave the dock spinning on "Submitting…".
       if(ui?.state.kind==='submitting')try{showReady();}catch{capsule().set({kind:'notice',tone:'amber',text:'Check the page',sub:'We couldn\'t confirm the submission.'});}
     },6000);
@@ -460,7 +460,7 @@
         auto:auto?(p.final?'submit':'continue'):'',since:Date.now(),deadline:auto?Date.now()+wait:0});
       autoGo(auto,wait);}
   }
-  // Hands-free: once a page is filled with nothing left for the user, ApplyKit presses the page's own Continue after a
+  // Hands-free: once a page is filled with nothing left for the user, JobFiller presses the page's own Continue after a
   // short pause, and on the last page shows everything the employer will receive (the dock grows and scrolls through
   // it), then presses Submit when the countdown ends. Any click or key on the page, or "Stop" in the dock, stops it
   // there and leaves the button to the user. Never twice on the same page (one the site sends back to stays for the
@@ -509,7 +509,7 @@
     // creation that didn't take: one more create + one sign-in, still capped.
     else if(/verification|verify/i.test(message)){const wd=/(^|\.)myworkday(?:jobs|site)\.com$/i.test(location.hostname)&&globalThis.ApplyKitWorkdayAuth?.forget;
       c.set({kind:'notice',tone:'accent',text:'Verify your account to continue',sub:'Open the email from Workday, then reload this page.',...(wd?{action:{label:'Create again',quiet:true,run:()=>{ApplyKitWorkdayAuth.forget();c.set({kind:'filling',text:'Creating your account…',done:0,total:0});schedule();}}}:{})});}
-    else if(/save your .*password/i.test(message))c.set({kind:'notice',tone:'amber',text:'Sign in yourself',sub:'or save a job-site login in ApplyKit',action:{label:'Settings',quiet:true,run:()=>send({type:'application:open-preferences',section:'sites'}).catch(()=>{})}});
+    else if(/save your .*password/i.test(message))c.set({kind:'notice',tone:'amber',text:'Sign in yourself',sub:'or save a job-site login in JobFiller',action:{label:'Settings',quiet:true,run:()=>send({type:'application:open-preferences',section:'sites'}).catch(()=>{})}});
     else if(/create it yourself/i.test(message))c.set({kind:'notice',tone:'amber',text:'Create the account yourself.',sub:'Automatic account creation is off.'});
     else c.set({kind:'notice',tone:'amber',text:message.length>70?message.slice(0,68)+'…':message});
   }
@@ -660,12 +660,12 @@
     if(upload?.status==='upload-failed')failed++;
     if(ApplyKitUpload.candidates().some(el=>el.required||el.getAttribute('aria-required')==='true')&&!['attachment-confirmed','server-upload-completed'].includes(upload?.status))remaining++;
     report.detected=nodes.length;report.remaining=remaining;report.failed=failed;report.questions=new Set((report.resolutions||[]).filter(r=>r.fillResult==='populated').map(r=>r.originalQuestion)).size;
-    if(selection?.preferences.automatic.debug)console.debug('ApplyKit answers',report.resolutions||[]);
+    if(selection?.preferences.automatic.debug)console.debug('JobFiller answers',report.resolutions||[]);
     return report;
   }
   // ── Job posting → application: press the posting's own Apply button once, so the user lands on the form (or the
   // site's sign-in, which the Workday / SuccessFactors sign-in then handles). Workday's "Start Your Application" chooser
-  // gets "Apply Manually": ApplyKit fills every field itself. One press per page per tab; never in frames; never on a
+  // gets "Apply Manually": JobFiller fills every field itself. One press per page per tab; never in frames; never on a
   // page with several different Apply targets (a search-results list), and never sign-in-with-LinkedIn style buttons.
   const APPLY=/^(?:apply|apply now|apply here|apply online|apply for (?:this|the) (?:job|position|role|opportunity|vacancy)|apply (?:to|for) (?:this )?(?:job|position|role)|apply for job|start (?:your |my )?application|i(?:'|’)?m interested)$/i;
   const AUTO_APPLY='applykit:auto-apply:';
@@ -688,7 +688,7 @@
     return {el:links[0]||buttons[0],what:'apply'};
   }
   let applying=false,applyPressedThisLoad=false;
-  // A page ApplyKit doesn't recognise but that looks like it could be an application (a job-ish address or title, or a
+  // A page JobFiller doesn't recognise but that looks like it could be an application (a job-ish address or title, or a
   // file upload, plus at least three fields): the dock waits folded in the corner with "Autofill anyway". Never on
   // ordinary sites, never in frames, once per page.
   function anywayCandidate(){
@@ -699,7 +699,7 @@
   }
   function offerAnyway(){
     anywayShown=true;
-    capsule().set({kind:'notice',tone:'blue',dormant:true,text:'Autofill this page?',sub:'ApplyKit doesn’t recognise this form',action:{label:'Autofill anyway',run:()=>{
+    capsule().set({kind:'notice',tone:'blue',dormant:true,text:'Autofill this page?',sub:'JobFiller doesn’t recognise this form',action:{label:'Autofill anyway',run:()=>{
       forced=true;try{sessionStorage.setItem(FORCED,location.hostname);sessionStorage.setItem(ACCEPTED,trustKey());}catch{}
       enabled=true;state.cancelled=false;capsule().set({kind:'filling',text:'Filling…',done:0,total:0});schedule();}}});
   }
@@ -853,7 +853,7 @@
     if(!event.isTrusted){schedule();return;}
     const el=event.composedPath?.().find(node=>node.matches?.('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed]'))||event.target;
     if(!event.isTrusted||!el?.matches?.('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed]'))return;
-    // Events from ApplyKit's own clicks (reported as trusted by Chrome) are not the user's answers.
+    // Events from JobFiller's own clicks (reported as trusted by Chrome) are not the user's answers.
     if(E.actedRecently?.(el)){schedule();return;}
     state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);
     const choice=el.type==='radio'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');

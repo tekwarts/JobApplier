@@ -1,8 +1,8 @@
 {
-  "name": "applykit-website",
+  "name": "jobfiller-website",
   "version": "1.0.0",
   "private": true,
-  "description": "The ApplyKit product website (applykit.app). Separate from the extension; never packaged with it.",
+  "description": "The JobFiller product website (jobfiller.app). Separate from the extension; never packaged with it.",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -11,7 +11,7 @@
   // "Verify your account" is not a wrong password: the login is right but the email link was never opened.
   // It must not lock this tab out, or the password is never filled again after the user verifies.
   const verifyNeeded = /verify your (?:email|account)|verification (?:email|link|required)|(?:account|email) (?:is )?not (?:yet )?verified|activate your account|confirm your (?:email|account)/i;
-  const VERIFY = 'Workday needs this account verified first. Open the verification email from Workday (check spam, or use "Resend Account Verification" on this page), then reload this page and ApplyKit will sign in again.';
+  const VERIFY = 'Workday needs this account verified first. Open the verification email from Workday (check spam, or use "Resend Account Verification" on this page), then reload this page and JobFiller will sign in again.';
   // After a verification prompt, one new sign-in attempt is allowed per page load (the user reloads after verifying).
   let retriedThisLoad = false;
   // Hard limits that a "success" never resets: sign-in submissions per tab, and one account creation per site for 30
@@ -22,7 +22,7 @@
   function bump(kind) { const c = counts(); c[kind] = (c[kind] || 0) + 1; try { sessionStorage.setItem(COUNT, JSON.stringify(c)); } catch {} return c[kind]; }
   function createdHere() { try { return Date.now() - Number(localStorage.getItem(CREATED) || 0) < 30 * 864e5; } catch { return false; } }
   function markCreated() { try { localStorage.setItem(CREATED, String(Date.now())); } catch {} }
-  const CREATED_VERIFY = 'ApplyKit created your Workday account on this site, but Workday won\'t sign it in yet. Open the "verify your account" email from Workday (check spam), then reload this page and ApplyKit will sign in.';
+  const CREATED_VERIFY = 'JobFiller created your Workday account on this site, but Workday won\'t sign it in yet. Open the "verify your account" email from Workday (check spam), then reload this page and JobFiller will sign in.';
   function load() { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch { return {}; } }
   function save(state) { try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
 
@@ -77,7 +77,7 @@
     if (current.verify) setValue(current.verify, login.password);
     if (current.terms && !current.terms.checked) current.terms.click();
     await wait(300);
-    if (!press(current.submit)) return { error: `ApplyKit could not find Workday's ${current.mode === 'create' ? 'Create Account' : 'Sign In'} button.` };
+    if (!press(current.submit)) return { error: `JobFiller could not find Workday's ${current.mode === 'create' ? 'Create Account' : 'Sign In'} button.` };
     return outcome(current.mode);
   }
   // Returns a short status message for the floating panel, or '' when there was nothing to do.
@@ -87,7 +87,7 @@
     if (state.stopped) return state.stopped;
     if (!form() && !emailEntry()) return '';
     const login = await request({ type: 'application:workday-credentials' });
-    if (!login?.password || !login.email) return 'Workday sign-in: save your Workday email and password in ApplyKit → Profiles & resumes to sign in automatically.';
+    if (!login?.password || !login.email) return 'Workday sign-in: save your Workday email and password in JobFiller → Profiles & resumes to sign in automatically.';
     if (!form()) {
       press(emailEntry());
       for (let i = 0; i < 20 && !form(); i++) await wait(250);
@@ -98,7 +98,7 @@
       // After Create Account, Workday sends the new candidate to Sign In: that gets its own one attempt.
       const afterCreate = state.create && !state.signinAfterCreate;
       if (state.signin && !retry && !afterCreate) return state.verify ? VERIFY : '';
-      if (counts().signin >= MAX_SIGNINS) { state.stopped = createdHere() ? CREATED_VERIFY : 'Workday sign-in didn\'t go through after several tries. Finish signing in yourself. ApplyKit won\'t try again on this site in this tab.'; save(state); return state.stopped; }
+      if (counts().signin >= MAX_SIGNINS) { state.stopped = createdHere() ? CREATED_VERIFY : 'Workday sign-in didn\'t go through after several tries. Finish signing in yourself. JobFiller won\'t try again on this site in this tab.'; save(state); return state.stopped; }
       retriedThisLoad = true;
       state.signin = true; if (afterCreate) state.signinAfterCreate = true; save(state); onStatus('WORKDAY_SIGNING_IN');
       bump('signin');
@@ -112,7 +112,7 @@
       // Already created on this site: the account is there but not usable yet (unverified), so creating again is pointless.
       if (createdHere()) { state.verify = true; save(state); return CREATED_VERIFY; }
       if (login.autoCreate && !state.create && link && /wrong|incorrect|invalid|not (?:found|recogni[sz]ed|exist)|doesn.t exist|no account/i.test(result.error)) { press(link); return ''; }
-      state.stopped = `Workday sign-in failed: ${result.error} Finish signing in yourself. ApplyKit won't try again on this site in this tab.`; save(state); return state.stopped;
+      state.stopped = `Workday sign-in failed: ${result.error} Finish signing in yourself. JobFiller won't try again on this site in this tab.`; save(state); return state.stopped;
     }
     if (state.create) return '';
     // One account creation per site: on a later Create Account page, sign in instead (or explain verification).
@@ -126,7 +126,7 @@
     if ((!state.signin || retry) && signInFirst && (state.toSignIn || 0) < 2) { state.toSignIn = (state.toSignIn || 0) + 1; save(state); press(signInFirst); return ''; }
     // The account exists but is unverified: creating it again would only fail with "already exists".
     if (state.verify) return VERIFY;
-    if (!login.autoCreate) { state.stopped = 'Workday shows Create Account. Automatic account creation is off in ApplyKit, so create it yourself.'; save(state); return state.stopped; }
+    if (!login.autoCreate) { state.stopped = 'Workday shows Create Account. Automatic account creation is off in JobFiller, so create it yourself.'; save(state); return state.stopped; }
     state.create = true; save(state); onStatus('WORKDAY_CREATING_ACCOUNT');
     // Marked before pressing: Workday often loads a new page right after Create Account, ending this script.
     bump('create'); markCreated();
@@ -141,9 +141,9 @@
     const signIn = auto('signInLink') || [...document.querySelectorAll('button,a')].find(el => shown(el) && /^sign in$/i.test(text(el)));
     const exists = /already|exists|in use|registered/i.test(result.error);
     if (exists && !state.signin && signIn) { press(signIn); return ''; }
-    if (exists) { state.stopped = 'Workday already has an account for this email, but it rejected the saved password. Sign in yourself or reset the password, then update it in ApplyKit. ApplyKit won\'t try again on this site in this tab.'; save(state); return state.stopped; }
+    if (exists) { state.stopped = 'Workday already has an account for this email, but it rejected the saved password. Sign in yourself or reset the password, then update it in JobFiller. JobFiller won\'t try again on this site in this tab.'; save(state); return state.stopped; }
     try { localStorage.removeItem(CREATED); } catch {}
-    state.stopped = `Workday account creation failed: ${result.error} Fix it on the page (for example, a password that meets the site's rules). ApplyKit won't try again on this site in this tab.`; save(state); return state.stopped;
+    state.stopped = `Workday account creation failed: ${result.error} Fix it on the page (for example, a password that meets the site's rules). JobFiller won't try again on this site in this tab.`; save(state); return state.stopped;
   }
   function reset() { try { sessionStorage.removeItem(KEY); } catch {} }
   // The user asked to create the account again: forget this site's creation and this tab's attempts (still capped).

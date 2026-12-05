@@ -1,4 +1,4 @@
-// Cloud sync for signed-in users: profiles, answers, preferences and application history go to the ApplyKit account
+// Cloud sync for signed-in users: profiles, answers, preferences and application history go to the JobFiller account
 // (Supabase table sync_items, one row per storage key), résumé files to a private storage folder. Last writer wins per
 // key; the very first sync on a device merges lists by id so nothing local or remote is lost. Job-site passwords,
 // API keys, tokens and the AI log never leave this browser. Background worker only.
@@ -119,7 +119,7 @@
   // Removes everything synced to the account (the account itself stays).
   async function wipe() {
     const token = await A().token(), { account } = await store().get('account');
-    if (!token || !account?.id) throw new Error('Sign in to ApplyKit first.');
+    if (!token || !account?.id) throw new Error('Sign in to JobFiller first.');
     await A().api(`/rest/v1/sync_items?user_id=eq.${account.id}`, { method: 'DELETE', token });
     const files = await A().api('/storage/v1/object/list/resumes', { method: 'POST', token, body: { prefix: account.id, limit: 1000 } }) || [];
     if (files.length) await A().api('/storage/v1/object/resumes', { method: 'DELETE', token, body: { prefixes: files.map(f => `${account.id}/${f.name}`) } });

@@ -1,15 +1,15 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ApplyKit · Profiles &amp; resumes</title><link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="styles.css"></head><body class="app">
-<aside class="nav" aria-label="ApplyKit">
-<div class="brand"><span class="mark">ak</span><div><strong>ApplyKit</strong><small>Your job search</small></div></div>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JobFiller · Profiles &amp; resumes</title><link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png"><link rel="stylesheet" href="styles.css"></head><body class="app">
+<aside class="nav" aria-label="JobFiller">
+<div class="brand"><span class="mark">ak</span><div><strong>JobFiller</strong><small>Your job search</small></div></div>
 <a class="nav-item nav-i-applications" href="you.html#applications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.5h17"/></svg><span>Applications</span><b class="nav-count" id="nav-count-applications" hidden></b></a>
 <a class="nav-item nav-i-profiles" href="#profiles" data-tab="profiles" data-alias="profile resumes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>Profiles</span><b class="nav-count" id="nav-count-profiles" hidden></b></a>
 <a class="nav-item nav-i-answers" href="you.html#answers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4 3.5v-3.5h0a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span>Answers</span></a>
 <a class="nav-item nav-i-settings" href="you.html#sites"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/></svg><span>Settings</span></a>
-<div class="nav-filling" id="nav-filling" hidden><span class="nav-filling-dot" aria-hidden="true"></span><label for="filling-as"><small>Filling as</small><select id="filling-as" aria-label="Profile ApplyKit fills with"></select></label></div>
+<div class="nav-filling" id="nav-filling" hidden><span class="nav-filling-dot" aria-hidden="true"></span><label for="filling-as"><small>Filling as</small><select id="filling-as" aria-label="Profile JobFiller fills with"></select></label></div>
 </aside>
 <main class="main">
 <section class="panel gallery-panel" data-panel="profiles" aria-labelledby="gallery-title">
-<header class="panel-head row"><div><h1 id="gallery-title">Profiles</h1><p>Versions of you for different kinds of roles. ApplyKit fills applications with the one marked “Filling as”.</p></div>
+<header class="panel-head row"><div><h1 id="gallery-title">Profiles</h1><p>Versions of you for different kinds of roles. JobFiller fills applications with the one marked “Filling as”.</p></div>
 <div class="head-actions"><button type="button" id="new-profile" class="primary">＋ New profile</button></div></header>
 <div id="profiles" class="gallery" role="list" aria-label="Your profiles"></div>
 <p id="gallery-hint" class="gallery-hint" hidden>Make another version for a different kind of role, with its own resume and summary.</p>
@@ -75,7 +75,7 @@
 <p id="work-total" class="pf-total"></p>
 <div class="pf-switches">
 <label class="pf-switch"><span><strong>I've checked these jobs</strong><small>Employers, titles and dates are right.</small></span><input id="historyConfirmed" type="checkbox" class="ios-switch"></label>
-<label class="pf-switch"><span><strong>This is my complete work history</strong><small>Lets ApplyKit answer “Have you worked here before?” with No for other companies.</small></span><input id="historyComplete" type="checkbox" class="ios-switch"></label>
+<label class="pf-switch"><span><strong>This is my complete work history</strong><small>Lets JobFiller answer “Have you worked here before?” with No for other companies.</small></span><input id="historyComplete" type="checkbox" class="ios-switch"></label>
 </div>
 <div id="work-history" class="editor-store" hidden></div>
 </section>
@@ -146,17 +146,17 @@
 </section>
 <dialog id="import-sheet" class="sheet" aria-labelledby="sheet-title"><div class="sheet-body">
 <header class="sheet-head"><h2 id="sheet-title">New profile</h2><button type="button" id="sheet-close" class="sheet-x" aria-label="Close">✕</button></header>
-<p class="sheet-lede">Start from your resume: ApplyKit reads it on this device and opens a draft for you to review.</p>
+<p class="sheet-lede">Start from your resume: JobFiller reads it on this device and opens a draft for you to review.</p>
 <section class="import-drop" aria-labelledby="import-heading"><span class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span><h3 id="import-heading">Drop your resume here</h3><p class="muted">PDF or DOCX, up to 8 MB</p><label class="drop-btn" for="import-upload">Choose file…</label><input id="import-upload" type="file" accept=".pdf,.docx"><details class="paste-import"><summary>Or paste resume text</summary><label for="resume-text">Resume text (also works for scanned or unsupported files)</label><textarea id="resume-text" rows="8" maxlength="1000000" placeholder="Paste the text from your resume here…"></textarea><button type="button" id="parse-text">Extract into a new profile</button></details></section>
 <div class="sheet-alt"><button type="button" id="sheet-blank" class="ans-link">Start from scratch</button><span aria-hidden="true">·</span><button type="button" id="sheet-copy" class="ans-link">Copy the current profile</button></div>
-<details class="sheet-ai"><summary>AI extraction <span id="ai-state-sum"></span></summary><section class="ai-card" aria-labelledby="ai-heading"><form id="ai-form"><div class="ai-head"><span class="ai-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span><div><h2 id="ai-heading">AI extraction</h2><p class="muted">Optional. After reading the PDF on this device, ApplyKit asks an LLM with your own API key to turn the text into a checked profile: names, employers, roles, dates and bullets.</p></div><span id="ai-state" class="tag">Off</span></div>
+<details class="sheet-ai"><summary>AI extraction <span id="ai-state-sum"></span></summary><section class="ai-card" aria-labelledby="ai-heading"><form id="ai-form"><div class="ai-head"><span class="ai-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span><div><h2 id="ai-heading">AI extraction</h2><p class="muted">Optional. After reading the PDF on this device, JobFiller asks an LLM with your own API key to turn the text into a checked profile: names, employers, roles, dates and bullets.</p></div><span id="ai-state" class="tag">Off</span></div>
 <div class="form-grid">
 <div class="field"><label for="aiProvider">Provider</label><select id="aiProvider"><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="openai">ChatGPT (OpenAI)</option><option value="claude">Claude (Anthropic)</option><option value="nvidia">NVIDIA</option></select></div>
 <div class="field"><label for="aiModel">Model (optional)</label><input id="aiModel" spellcheck="false" placeholder="Default model"></div>
 <div class="field wide"><label for="aiKey" id="aiKeyLabel">API key</label><input id="aiKey" type="password" autocomplete="off" spellcheck="false"></div>
 </div>
 <label class="check switch"><input id="aiAuto" type="checkbox">Use AI extraction for every resume import</label>
-<p class="muted"><small>When used, the resume's extracted text (not the PDF file) is sent to the provider you choose. Keys are stored unencrypted in this browser's ApplyKit storage, one per provider. Chrome asks once for permission to contact the provider. If the request fails, ApplyKit keeps the on-device extraction. You can also run it on a single draft with <strong>Extract with AI</strong> on the review banner.</small></p>
+<p class="muted"><small>When used, the resume's extracted text (not the PDF file) is sent to the provider you choose. Keys are stored unencrypted in this browser's JobFiller storage, one per provider. Chrome asks once for permission to contact the provider. If the request fails, JobFiller keeps the on-device extraction. You can also run it on a single draft with <strong>Extract with AI</strong> on the review banner.</small></p>
 <div class="actions"><button type="button" id="ai-clear" class="danger">Remove this key</button><button class="primary" type="submit">Save AI settings</button></div></form></section></details>
 </div></dialog>
 <section class="panel" data-panel="resumes" hidden>

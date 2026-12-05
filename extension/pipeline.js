@@ -1,4 +1,4 @@
-// ApplyKit 3.0 pipeline model: stages, follow-ups, "Up next" ranking and Find. Pure functions over stored
+// JobFiller 3.0 pipeline model: stages, follow-ups, "Up next" ranking and Find. Pure functions over stored
 // applications, so the Companion, the Library board and the Node tests share one set of rules.
 // Stored status values stay as 2.x wrote them ('In progress', 'Submitted', …); only the words people see changed.
 (() => {

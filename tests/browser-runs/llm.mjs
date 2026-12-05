@@ -10,7 +10,7 @@ await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900,
 await page.goto("http://127.0.0.1:4173/app/window.html#llm"); await page.waitForTimeout(1500);
 await page.evaluate(() => { const kill = () => document.querySelectorAll("[data-applykit-ui]").forEach(n => n.remove()); kill(); new MutationObserver(kill).observe(document.documentElement, { childList: true, subtree: true }); });
 const res = [], ok = (c, m, x) => res.push((c ? "PASS " : "FAIL ") + m + (x !== undefined ? " " + JSON.stringify(x).slice(0, 240) : ""));
-const nav = await page.evaluate(() => [...document.querySelectorAll("nav[aria-label=ApplyKit] > a")].map(a => a.textContent.trim()));
+const nav = await page.evaluate(() => [...document.querySelectorAll("nav[aria-label=JobFiller] > a")].map(a => a.textContent.trim()));
 ok(nav.join("|") === "Profiles2|Common Q&A|Learned Q&A2|Accounts|LLM API|Application history7", "Sidebar has LLM API before the gap", nav);
 ok(await page.evaluate(() => ["ChatGPT", "Gemini", "Claude"].every(n => document.querySelector(`section[aria-label=${n}]`)) && !window.__errs.length), "Three provider cards");
 await page.screenshot({ path: out + "llm-empty.png" });

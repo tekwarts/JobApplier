@@ -49,7 +49,7 @@
   const successContainers = '.ashby-application-form-success-container, #application_confirmation, .application-confirmation, [data-automation-id="applicationSubmittedConfirmation"]';
   // Confirmation pages reached by navigation, e.g. Lever's /apply/thanks or Greenhouse's /confirmation.
   const confirmationPath = /\/(?:thanks|thank[-_]?you|confirmation|application[-_]?submitted|submitted|success)\/?$/i;
-  // `lenient` is for the moments right after ApplyKit pressed the site's Submit: any short visible line that says
+  // `lenient` is for the moments right after JobFiller pressed the site's Submit: any short visible line that says
   // the application went through counts (job descriptions are not scanned the rest of the time).
   function submitted(doc = document, loc = globalThis.location, { lenient = false } = {}) {
     if (loc && confirmationPath.test(loc.pathname || '') && !doc.querySelector('form input:not([type=hidden]), form textarea')) return true;

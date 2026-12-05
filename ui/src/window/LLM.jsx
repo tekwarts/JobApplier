@@ -1,6 +1,6 @@
 // LLM API: the AI model that reads your CV when you add a profile and answers application questions the profile rules
 // can't. Pick ChatGPT, Gemini, Claude or NVIDIA and paste your own API key; CV reading and question answering can use
-// different providers (aiSettings.cvProvider and aiSettings.provider). Text goes straight from this browser to that provider (ApplyKitAI, extension/ai-extract.js); no ApplyKit
+// different providers (aiSettings.cvProvider and aiSettings.provider). Text goes straight from this browser to that provider (ApplyKitAI, extension/ai-extract.js); no JobFiller
 // server is involved. Without a key, CVs are still read on this computer by the built-in parser.
 import { useState } from 'react';
 import { Button, Card, Chip, Icon, IconButton, Switch, TextField, Tile, toneVars } from '../components/index.js';
@@ -55,9 +55,9 @@ function Provider({ l, ai, save, toast }) {
   </section>;
 }
 
-// Where the money goes: every AI call ApplyKit made with your key, newest first, with the tokens the provider billed.
+// Where the money goes: every AI call JobFiller made with your key, newest first, with the tokens the provider billed.
 // Answer calls list each question and what the AI wrote; CV reads name the file. Dollar cost is on the provider's own
-// usage page — prices change, so ApplyKit shows tokens, which is what you are billed for.
+// usage page — prices change, so JobFiller shows tokens, which is what you are billed for.
 const n = v => (Number(v) || 0).toLocaleString();
 const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 function UsageRow({ row }) {
@@ -108,7 +108,7 @@ export function LLM({ S, toast }) {
       <div className="min-w-0 flex-1">{ready ? <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[13.5px]">
           <dt className="text-ink-3">Reads CVs</dt><dd className="m-0 truncate font-semibold">{line('cv')}</dd>
           <dt className="text-ink-3">Answers questions</dt><dd className="m-0 truncate font-semibold">{line('answers')}</dd></dl>
-        : S.account && ai.hosted !== false ? <><b className="block text-[14.5px]">ApplyKit AI · included with your account</b><span className="text-[13px] text-ink-3">It reads CVs and answers questions until you add a key of your own. <a href="#account" className="text-accent">See your allowance</a></span></>
+        : S.account && ai.hosted !== false ? <><b className="block text-[14.5px]">JobFiller AI · included with your account</b><span className="text-[13px] text-ink-3">It reads CVs and answers questions until you add a key of your own. <a href="#account" className="text-accent">See your allowance</a></span></>
         : <><b className="block text-[14.5px]">No AI model yet</b><span className="text-[13px] text-ink-3">CVs are read on this computer by the built-in reader. An AI model is more accurate with unusual layouts.</span></>}</div>
       {ready ? <div className="grid gap-2"><label className="flex items-center gap-2.5 text-sm font-medium"><Switch checked={ai.auto !== false} label="Use AI for every new profile" onChange={v => save({ auto: v }, v ? 'AI reads every new CV' : 'AI is off for new CVs')} />Read every new CV</label>
         <label className="flex items-center gap-2.5 text-sm font-medium"><Switch checked={ai.answerQuestions !== false} label="Answer application questions with AI" onChange={v => save({ answerQuestions: v }, v ? 'AI answers questions your profile doesn\'t cover' : 'AI no longer answers questions')} />Answer application questions</label></div> : null}</div>
@@ -116,8 +116,8 @@ export function LLM({ S, toast }) {
     <Usage log={S.aiLog} toast={toast} />
     <Card tone="gray" icon="lock" title="Privacy">
       <ul className="m-0 grid gap-1.5 pl-5 text-[13.5px] text-ink-2">
-        <li>Your CV PDF is turned into text on this computer; only that text goes, straight from this browser, to the provider you choose. With your own key, no ApplyKit server is involved.</li>
-        <li>Signed in without a key, ApplyKit AI sends the same text through ApplyKit’s server to OpenAI. The server keeps only token counts, never the text.</li>
+        <li>Your CV PDF is turned into text on this computer; only that text goes, straight from this browser, to the provider you choose. With your own key, no JobFiller server is involved.</li>
+        <li>Signed in without a key, JobFiller AI sends the same text through JobFiller’s server to OpenAI. The server keeps only token counts, never the text.</li>
         <li>To answer questions, the provider sees the questions, a trimmed copy of the job posting, and the profile and résumé text you apply with. Demographic, consent and signature questions are never sent.</li>
         <li>Your API keys stay in this browser and are not encrypted. Each provider bills your own account.</li>
         <li>What comes back is checked before it reaches your profile, and you review it before applying.</li></ul></Card>

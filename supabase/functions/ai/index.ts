@@ -12,7 +12,7 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const user = await userOf(req);
-  if (!user) return json({ error: 'Sign in to ApplyKit again.' }, 401);
+  if (!user) return json({ error: 'Sign in to JobFiller again.' }, 401);
   const body = await req.json().catch(() => null);
   const task = String(body?.task || '');
   if (!TASKS.has(task) || typeof body.system !== 'string' || typeof body.user !== 'string' || !body.schema || typeof body.name !== 'string') return json({ error: 'Bad request' }, 400);
@@ -22,8 +22,8 @@ Deno.serve(async req => {
   const app = /^[0-9a-f]{32}$/.test(String(body.app || '')) ? String(body.app) : crypto.randomUUID().replace(/-/g, '');
   const { data: verdict, error } = await admin.rpc('use_ai_app', { uid: user.id, task, app, free_apps: LIMITS.free, pro_apps: LIMITS.pro, pass_apps: LIMITS.pass, cv_limit: LIMITS.cv, per_app: LIMITS.perApp });
   if (error) return json({ error: 'Account check failed. Try again.' }, 500);
-  if (verdict === 'plan') return json({ error: 'plan', message: 'Reading résumés with ApplyKit AI is part of Pro and the Sprint Pass.' }, 402);
-  if (verdict !== 'ok') return json({ error: 'limit', message: 'You have used the ApplyKit AI applications on your plan.' }, 402);
+  if (verdict === 'plan') return json({ error: 'plan', message: 'Reading résumés with JobFiller AI is part of Pro and the Sprint Pass.' }, 402);
+  if (verdict !== 'ok') return json({ error: 'limit', message: 'You have used the JobFiller AI applications on your plan.' }, 402);
   const refund = () => admin.rpc('refund_ai_app', { uid: user.id, task, app });
 
   const response = await fetch('https://api.openai.com/v1/chat/completions', {

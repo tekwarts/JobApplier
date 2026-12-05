@@ -1,4 +1,4 @@
-// Optional practice from the onboarding's last screen: loads the same scripts ApplyKit registers on job sites (background.js
+// Optional practice from the onboarding's last screen: loads the same scripts JobFiller registers on job sites (background.js
 // automaticScripts) and follows the dock to coach fill → answer what's left → submit. The background fills this page
 // as the practice candidate and never tracks, learns or saves anything here (isPractice in background.js).
 const $ = id => document.getElementById(id);
@@ -34,15 +34,15 @@ function watch() {
     show('answer');
     $('answer-tip').textContent = waiting === 1 ? 'One question is waiting for you in the dock at the bottom. Tap an answer and it goes straight into the form.'
       : waiting > 1 ? `${waiting} questions are waiting for you in the dock at the bottom. Tap an answer and it goes straight into the form.`
-      : guesses ? `ApplyKit made ${guesses === 1 ? 'one guess' : guesses + ' guesses'} it wants you to confirm. In the dock, tap Looks right, or change the answer on the page.`
-      : 'Anything ApplyKit isn’t sure about waits for you in the dock. Tap an answer and it goes straight into the form.';
+      : guesses ? `JobFiller made ${guesses === 1 ? 'one guess' : guesses + ' guesses'} it wants you to confirm. In the dock, tap Looks right, or change the answer on the page.`
+      : 'Anything JobFiller isn’t sure about waits for you in the dock. Tap an answer and it goes straight into the form.';
   }
 }
 
 $('start').onclick = async () => {
   to('coach'); show('fill');
   try { for (const src of SCRIPTS) await load(src); }
-  catch (error) { $('answer-tip').textContent = `ApplyKit couldn’t start (${error.message}). Reload the extension and try again.`; return; }
+  catch (error) { $('answer-tip').textContent = `JobFiller couldn’t start (${error.message}). Reload the extension and try again.`; return; }
   setInterval(watch, 400);
 };
 // The made-up employer "receives" the application: the form gives way to a thank-you, as a real site would.

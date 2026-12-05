@@ -1,4 +1,4 @@
-// The ApplyKit website: one HTML page per URL (no client-side router), so any static host serves
+// The JobFiller website: one HTML page per URL (no client-side router), so any static host serves
 // /privacy.html, /terms.html, /thanks.html and /account.html directly; the extension and Stripe link to those.
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';

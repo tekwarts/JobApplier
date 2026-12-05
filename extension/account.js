@@ -1,5 +1,5 @@
-// The optional ApplyKit account: Google sign-in through Supabase Auth (PKCE via chrome.identity), the session's
-// refresh, the plan and AI allowance, and calls to the ApplyKit server. Runs in the background worker only; pages
+// The optional JobFiller account: Google sign-in through Supabase Auth (PKCE via chrome.identity), the session's
+// refresh, the plan and AI allowance, and calls to the JobFiller server. Runs in the background worker only; pages
 // ask for it through account:* messages. Tokens live in chrome.storage.local `authSession` (trusted contexts only);
 // the public part (name, email, avatar, plan) is mirrored to `account` for the UI.
 (() => {
@@ -21,9 +21,9 @@
   async function api(path, { method = 'GET', body, token, headers = {} } = {}) {
     let response;
     try { response = await fetch(new URL(path, cfg().supabaseUrl), { method, headers: { apikey: cfg().supabaseAnonKey, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body !== undefined && !(body instanceof Blob) ? { 'content-type': 'application/json' } : {}), ...headers }, body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body) }); }
-    catch { throw new Error('Could not reach ApplyKit. Check your connection.'); }
+    catch { throw new Error('Could not reach JobFiller. Check your connection.'); }
     const text = await response.text(), data = (() => { try { return text ? JSON.parse(text) : null; } catch { return text; } })();
-    if (!response.ok) { const error = new Error(data?.message || data?.error_description || data?.msg || data?.error || `ApplyKit request failed (${response.status}).`); error.status = response.status; error.code = data?.error; throw error; }
+    if (!response.ok) { const error = new Error(data?.message || data?.error_description || data?.msg || data?.error || `JobFiller request failed (${response.status}).`); error.status = response.status; error.code = data?.error; throw error; }
     return data;
   }
   const publicOf = (session, account = {}) => ({
@@ -40,7 +40,7 @@
   }
 
   async function signIn() {
-    if (!configured()) throw new Error('Accounts are not set up in this build of ApplyKit.');
+    if (!configured()) throw new Error('Accounts are not set up in this build of JobFiller.');
     const { verifier, challenge } = await pkce(), redirect = chrome.identity.getRedirectURL('auth');
     let back;
     try { back = await chrome.identity.launchWebAuthFlow({ url: authorizeUrl(redirect, challenge), interactive: true }); }
@@ -84,7 +84,7 @@
     return { configured: configured(), account: account || null, hostedAI: Boolean(account) && aiSettings.hosted !== false, plan };
   }
   async function call(fn, body) {
-    const access = await token(); if (!access) throw new Error('Sign in to ApplyKit first.');
+    const access = await token(); if (!access) throw new Error('Sign in to JobFiller first.');
     return api(`/functions/v1/${fn}`, { method: 'POST', token: access, body });
   }
   async function billing(action, { plan = 'pro', interval = 'month' } = {}) {

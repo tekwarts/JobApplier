@@ -22,7 +22,7 @@ function Ring({ p, spin }) {
     <circle cx="15" cy="15" r="12" fill="none" stroke="#3366F0" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={spin ? C * .72 : C * (1 - Math.max(0, Math.min(1, p)))} transform="rotate(-90 15 15)" style={{ transition: 'stroke-dashoffset .3s linear' }} /></svg>;
 }
 const Glyph = ({ kind, p, spin }) => kind === 'ring' ? <Ring p={p} spin={spin} />
-  : kind === 'logo' ? <Tile tone="blue" size={30}>A</Tile>
+  : kind === 'logo' ? <Tile tone="blue" size={30}>J</Tile>
   : kind === 'dot' ? <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-[#FFF1E2]"><span className="h-2.5 w-2.5 rounded-full bg-warn-dot" /></span>
   : kind === 'check' ? <Tile icon="check" tone="green" size={30} round />
   : kind === 'red' ? <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-bad-wash"><span className="h-2 w-2 rounded-full bg-bad" /></span>
@@ -149,7 +149,7 @@ function ReviewSheet({ st, ctl }) {
         <dd className="m-0 min-w-0 flex-1 font-medium" title={f.value}><span className="line-clamp-3 break-words">{f.value}</span></dd></div>)}</dl>
       : <p className="m-0 text-[13px] text-ink-3">Your answers are listed on this page. Check them there before you submit.</p>}
     {m.warn ? <p className="m-0 text-xs font-medium text-warn">{m.warn}</p> : null}
-    <p className="m-0 text-xs text-ink-3">{counting ? 'Touch this list, or anywhere on the page, to stop and check it yourself. ' : ''}ApplyKit presses {m.company ? `${m.company}’s` : 'the page’s'} own “{st.primary?.label || 'Submit'}” button, nothing else.</p></>;
+    <p className="m-0 text-xs text-ink-3">{counting ? 'Touch this list, or anywhere on the page, to stop and check it yourself. ' : ''}JobFiller presses {m.company ? `${m.company}’s` : 'the page’s'} own “{st.primary?.label || 'Submit'}” button, nothing else.</p></>;
 }
 function SubmittingSheet({ company }) {
   return <div className="flex flex-col items-center gap-2.5 px-2 pb-1.5 pt-3.5 text-center">
@@ -203,7 +203,7 @@ export function Dock({ ctl }) {
       glyph = <Glyph kind="ring" p={1 - left / total} />; main = left > 400 ? `Submitting in ${Math.ceil(left / 1000)}s` : 'Submitting…'; sub = 'Check what will be sent'; subTone = 'ok';
       buttons = [btn('Stop', () => handlers.stayHere?.(), 'tint'), btn('Submit now', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
     else if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || job || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
-    // Hands-free: ApplyKit presses this page's Continue in a moment; "Stay here" keeps the user on this page.
+    // Hands-free: JobFiller presses this page's Continue in a moment; "Stay here" keeps the user on this page.
     else if (p && st.auto === 'continue') { glyph = <Glyph kind="ring" spin />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = 'Going on to the next step…'; subTone = 'ok'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Stay here', () => handlers.stayHere?.(), 'tint')]; }
     else if (p) { glyph = <Glyph kind="check" />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = st.step?.name || job; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn(p.label || 'Continue', () => handlers.press?.(), 'primary', <Kbd>⌘↩</Kbd>)]; }
     else { glyph = <Glyph kind="check" />; main = 'All filled'; sub = 'Submit on the page when you’re ready'; chip = <ProfileChip ctl={ctl} enabled />; if (st.canGo) buttons = [btn('Go to Submit', () => handlers.goSubmit?.(), 'tint')]; }
@@ -211,7 +211,7 @@ export function Dock({ ctl }) {
   else if (['submitted', 'saved', 'learn'].includes(kind)) { sheet = <SuccessSheet added={st.added === true} title={[st.jobTitle || ji.jobTitle, st.company || ji.company].filter(Boolean).join(' · ')} />; menuOk = false; }
   else if (kind === 'trust') { glyph = <Glyph kind="logo" />; main = `Fill ${st.platform} forms automatically?`; sub = 'You can change this in Settings'; buttons = [btn('Not now', () => handlers.trust?.(false), 'tint'), btn('Turn on', () => handlers.trust?.(true))]; menuOk = false; }
   else if (kind === 'best-effort') { glyph = <Glyph kind="hollow" />; main = 'Filled what we could'; sub = 'This site isn’t a known form. Check every field.'; chip = <ProfileChip ctl={ctl} enabled />; }
-  else if (kind === 'paused') { glyph = <Glyph kind="hollow" />; main = 'Paused on this site'; sub = 'ApplyKit won’t fill here'; buttons = [btn('Resume', () => handlers.resume?.(), 'tint')]; }
+  else if (kind === 'paused') { glyph = <Glyph kind="hollow" />; main = 'Paused on this site'; sub = 'JobFiller won’t fill here'; buttons = [btn('Resume', () => handlers.resume?.(), 'tint')]; }
   else if (kind === 'notice') { glyph = <Glyph kind={st.tone === 'amber' ? 'dot' : 'logo'} />; main = st.text; sub = st.sub; if (st.action) buttons = [btn(st.action.label, st.action.run, st.action.quiet ? 'tint' : 'primary')]; }
   else if (kind === 'error') { glyph = <Glyph kind="red" />; main = 'Something went wrong'; sub = st.text || ''; if (st.action) buttons = [btn(st.action.label, st.action.run, 'tint')]; }
   if (ui.picker && ['offer', 'review', 'ready', 'best-effort'].includes(kind)) sheet = <PickerSheet ctl={ctl} />;
@@ -221,7 +221,7 @@ export function Dock({ ctl }) {
   if (ui.folded && hasBar) {
     const count = kind === 'review' ? ctl.unresolved().length : 0;
     return <div data-dock-root="1" className={cx('fixed right-4 font-sans text-ink antialiased transition-[bottom,opacity] duration-300', ui.off && 'pointer-events-none opacity-0')} style={{ bottom: `calc(${ui.lift}px + env(safe-area-inset-bottom, 0px))` }}>
-      <button type="button" onClick={() => fold(false)} aria-label={`Open ApplyKit: ${main}${sub ? ', ' + sub : ''}`} title={`${main}${sub ? ' · ' + sub : ''}`}
+      <button type="button" onClick={() => fold(false)} aria-label={`Open JobFiller: ${main}${sub ? ', ' + sub : ''}`} title={`${main}${sub ? ' · ' + sub : ''}`}
         className="relative grid h-[52px] w-[52px] animate-cardIn place-items-center rounded-full bg-white shadow-dock transition-transform hover:scale-105">
         {glyph}
         {count ? <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-warn-dot px-1 text-[11px] font-bold text-white">{count}</span> : null}
@@ -240,7 +240,7 @@ export function Dock({ ctl }) {
       className={cx('w-[min(560px,calc(100vw-24px))] overflow-hidden rounded-[20px] bg-white shadow-dock', ui.leaving ? 'animate-leave' : 'animate-cardIn')}>
       {sheet ? <section key={sheetKey} className={cx('flex max-h-[min(460px,62vh)] animate-up flex-col gap-3 overflow-auto overscroll-contain px-4 pb-3.5 pt-4', hasBar && 'border-b border-line-2')}
         onKeyDown={e => { if (e.key === 'Escape') store.ui$(ui.picker ? { picker: false } : { qOpen: false }); }}>{sheet}</section> : null}
-      {hasBar ? <div role="group" aria-label="ApplyKit" className="flex min-h-[62px] items-center gap-2.5 py-2.5 pl-3.5 pr-2.5">
+      {hasBar ? <div role="group" aria-label="JobFiller" className="flex min-h-[62px] items-center gap-2.5 py-2.5 pl-3.5 pr-2.5">
         {glyph}<Text main={main} sub={sub} tone={subTone} />{chip}{buttons}
           <IconButton icon="chevron" label="Fold the dock" onClick={e => { e.stopPropagation(); fold(true); }} />
           {menuOk ? <IconButton icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}

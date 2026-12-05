@@ -11,8 +11,8 @@ const page = task.page("p1");
 await page.goto("file://" + root + "tests/fixtures/successfactors-ui5.html");
 await page.waitForFunction(() => window.__fixtureReady === true, undefined, { timeout: 30000 });
 await page.waitForTimeout(800);
-// The user's installed ApplyKit must not be running here (it has no file:// access by default); stop if it is.
-if (await page.evaluate(() => Boolean(window.__applyKitAutomatic || document.querySelector('[data-applykit-root], applykit-panel')))) { console.log('ABORT: installed ApplyKit is active on file:// pages'); await task.finish({ keep: [] }); process.exit(0); }
+// The user's installed JobFiller must not be running here (it has no file:// access by default); stop if it is.
+if (await page.evaluate(() => Boolean(window.__applyKitAutomatic || document.querySelector('[data-applykit-root], applykit-panel')))) { console.log('ABORT: installed JobFiller is active on file:// pages'); await task.finish({ keep: [] }); process.exit(0); }
 const pdf = Buffer.from("%PDF-1.4\n% mock resume Alex Morgan\n%%EOF\n").toString("base64");
 await page.evaluate(async ({ sources, pdf }) => {
   for (const s of sources) (0, eval)(s);

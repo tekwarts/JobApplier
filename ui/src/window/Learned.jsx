@@ -38,7 +38,7 @@ export function Learned({ S, act }) {
     className={cx('inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] transition', filter === k ? 'bg-white font-semibold text-ink shadow-[0_0_0_1px_#D9E3FB,0_2px_6px_rgba(51,102,240,.1)]' : 'bg-[#F1F2F4] font-medium text-ink-2 hover:text-ink')}>{label}<span className="text-xs opacity-70">{n}</span></button>;
   return <div className="grid max-w-[920px] gap-5">
     <PageTitle title="Learned questions & answers" />
-    <p className="-mt-3 mb-0 text-sm text-ink-3">Questions you answered yourself on applications. Keep them and ApplyKit fills them next time; make one common to use it everywhere.</p>
+    <p className="-mt-3 mb-0 text-sm text-ink-3">Questions you answered yourself on applications. Keep them and JobFiller fills them next time; make one common to use it everywhere.</p>
     <div className="flex flex-wrap items-center gap-2">{chip('review', 'To review', pending.length)}{chip('kept', 'Kept', kept.length)}{chip('all', 'All', pending.length + kept.length)}
       <span className="flex-1" /><SearchField size="sm" value={q} onChange={setQ} placeholder="Search learned answers" className="w-[280px]" /></div>
     {showPending.map(a => <Pending key={a.id || a.question} a={a} act={act} />)}

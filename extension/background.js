@@ -1,6 +1,6 @@
 // UI pages are authenticated by their extension URL, including when opened in a tab.
 importScripts('resume-store.js', 'resume-text.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js', 'ai-extract.js', 'config.js', 'plans.js', 'account.js', 'sync.js', 'practice-candidate.js');
-chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(error => console.error('ApplyKit storage:', error.message));
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(error => console.error('JobFiller storage:', error.message));
 const scripts = ['rules.js', 'history-rules.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'page-context.js', 'language-model.js', 'history-platforms.js', 'form-engine.js', 'application-tracker.js', 'content.js'];
 // A popup fill lets that tab report its application to the dashboard for a while, even without automatic access.
 const manualTrackKey = tabId => `applykit:track:${tabId}`;
@@ -58,7 +58,7 @@ async function performFill(message) {
     return report;
   }));
   const reports = results.filter(r => r.status === 'fulfilled').map(r => r.value), failures = results.filter(r => r.status === 'rejected').map(r => r.reason?.message || 'Frame unavailable');
-  if (!reports.length) throw new Error(`Could not access the application form. Reload the page and click ApplyKit again. ${failures.join(' ')}`);
+  if (!reports.length) throw new Error(`Could not access the application form. Reload the page and click JobFiller again. ${failures.join(' ')}`);
   return {
     filled: reports.flatMap(r => r.filled || []), attached: reports.flatMap(r => r.attached || []),
     unmatched: [...new Set(reports.flatMap(r => r.unmatched || []))], preserved: reports.reduce((n, r) => n + (r.preserved || 0), 0),
@@ -89,7 +89,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       case 'application:fill': return fill(message);
       case 'application:stop': return stop(message.tabId);
       case 'application:state': return getSession(message.tabId);
-      // The optional ApplyKit account (extension/account.js) and cloud sync (extension/sync.js).
+      // The optional JobFiller account (extension/account.js) and cloud sync (extension/sync.js).
       case 'account:state': return ApplyKitAccount.state();
       case 'account:sign-in': { const s = await ApplyKitAccount.signIn(); await ApplyKitSync.now().catch(() => {}); return s; }
       case 'account:sign-out': return ApplyKitAccount.signOut();
@@ -99,15 +99,15 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       case 'account:wipe-sync': return ApplyKitSync.wipe();
       case 'account:billing': return ApplyKitAccount.billing(message.action === 'portal' ? 'portal' : 'checkout', { plan: message.plan === 'pass' ? 'pass' : 'pro', interval: message.interval === 'year' ? 'year' : 'month' });
       case 'account:delete': return ApplyKitAccount.remove();
-      // A CV read by ApplyKit AI for signed-in users without their own key.
+      // A CV read by JobFiller AI for signed-in users without their own key.
       case 'account:ai-extract': {
         const { aiSettings: ai = {} } = await chrome.storage.local.get('aiSettings'), settings = await ApplyKitAccount.hostedSettings(ai, 'cv');
-        if (!settings) throw new Error((await ApplyKitAccount.entitlements()).aiResume ? 'Sign in to ApplyKit to use ApplyKit AI.' : 'Reading résumés with ApplyKit AI is part of Pro and the Sprint Pass.');
+        if (!settings) throw new Error((await ApplyKitAccount.entitlements()).aiResume ? 'Sign in to JobFiller to use JobFiller AI.' : 'Reading résumés with JobFiller AI is part of Pro and the Sprint Pass.');
         const result = await ApplyKitAI.extract(settings, String(message.text || '').slice(0, 60000), { file: String(message.file || '').slice(0, 200) });
         ApplyKitAccount.refreshAccount().catch(() => {});
         return result;
       }
-      default: throw new Error(`Unknown ApplyKit request: ${message.type}`);
+      default: throw new Error(`Unknown JobFiller request: ${message.type}`);
     }
   })().then(result => respond({ ok: true, result }), error => respond({ ok: false, error: error.message }));
   return true;
@@ -120,7 +120,7 @@ chrome.tabs.onUpdated?.addListener((tabId, change, tab) => {
     if (!session) return;
     if (!tab.url || new URL(tab.url).origin !== session.origin) { await chrome.storage.session.remove(sessionKey(tabId)); return; }
     await fill({ tabId, ...session, expectedOrigin: session.origin, auto: true, overwrite: false });
-  }).catch(error => console.warn('ApplyKit automatic fill:', error.message));
+  }).catch(error => console.warn('JobFiller automatic fill:', error.message));
 });
 chrome.webNavigation?.onCommitted?.addListener(details => {
   if (details.frameId !== 0) return;
@@ -138,7 +138,7 @@ async function manualTrackContext(sender) {
   return profile ? { profile, resume } : null;
 }
 
-// Automatic execution is installed only for origins the user has granted to ApplyKit.
+// Automatic execution is installed only for origins the user has granted to JobFiller.
 const automaticScripts = ['rules.js','history-rules.js','adapters.js','application-policy.js','question-engine.js','page-context.js','language-model.js','history-platforms.js','form-engine.js','upload-manager.js','workday-auth.js','successfactors-auth.js','application-tracker.js','profile-match.js','dock.js','auto-bootstrap.js'];
 let automaticRegistration=Promise.resolve();
 function syncAutomaticScripts(){
@@ -245,14 +245,14 @@ async function automaticContext(sender,key,message={}) {
   const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);
   if(!practice){
     const origin=new URL(sender.url).origin;
-    if(!await chrome.permissions?.contains({origins:[origin+'/*']}))throw Error('Enable ApplyKit access for this application website first.');
+    if(!await chrome.permissions?.contains({origins:[origin+'/*']}))throw Error('Enable JobFiller access for this application website first.');
     // A paused site shows the Capsule's Paused state; "Fill automatically" off means every site asks first.
     if((preferences.automatic.disabledSites||[]).includes(new URL(sender.url).hostname))return {enabled:false,reason:'site'};
   }
   const job=await tabJob(sender,message.job||null);
   const choice=(saved.profiles||[]).length?await chooseProfile(sender,job,saved):{profile:null};
   const profile=choice.profile;
-  if(!profile)throw Error('Choose an application profile in ApplyKit once to enable automatic filling.');
+  if(!profile)throw Error('Choose an application profile in JobFiller once to enable automatic filling.');
   const effective=ApplyKitPolicy.effective(saved.applicationPreferences,profile);
   const selected={...profile};
   for(const key of ['address','postalCode','city','state','country','timeZone'])if(!selected[key])selected[key]=effective.location[key]||'';
@@ -289,7 +289,7 @@ async function resumeTextOf(resume){
     const binary=atob(resume.data),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
     text=ApplyKitAI.trimResume(/\.docx$/i.test(resume.name)?await ApplyKitResumeText.docxText(bytes):/\.pdf$/i.test(resume.name)?await ApplyKitResumeText.pdfText(bytes):'');
     if(chrome.storage.session)await chrome.storage.session.set({[key]:text}).catch(()=>{});
-  }catch(error){console.warn('ApplyKit: resume text unavailable for AI answers:',error.message);}
+  }catch(error){console.warn('JobFiller: resume text unavailable for AI answers:',error.message);}
   if(resumeTexts.size>8)resumeTexts.clear();resumeTexts.set(key,text);return text;
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
@@ -356,10 +356,10 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     if(message.type==='application:ai-answers'){
       const {aiSettings:ai={}}=await chrome.storage.local.get('aiSettings');
       if(ai.answerQuestions===false)return {answers:[],off:true};
-      // Your own key wins; without one, a signed-in account answers with ApplyKit AI (counted against the plan).
+      // Your own key wins; without one, a signed-in account answers with JobFiller AI (counted against the plan).
       const settings=ai.provider&&String(ai.keys?.[ai.provider]||'').trim()?ai:await ApplyKitAccount.hostedSettings(ai,'answers');
       if(!settings)return {answers:[],off:true};
-      // ApplyKit AI counts by application: this page's address, hashed (all of a Workday flow's steps share one key).
+      // JobFiller AI counts by application: this page's address, hashed (all of a Workday flow's steps share one key).
       if(settings.provider==='applykit')settings.app=await ApplyKitPlans.appKey(sender.tab?.url||sender.url||'');
       const job={jobTitle:String(message.job?.jobTitle||'').slice(0,200),company:String(message.job?.company||'').slice(0,200),description:String(message.job?.description||'').slice(0,4000)};
       const questions=Array.isArray(message.questions)?message.questions.slice(0,40):[];
@@ -456,7 +456,7 @@ chrome.permissions?.onAdded?.addListener(()=>syncAutomaticScripts().catch(consol
 chrome.permissions?.onRemoved?.addListener(()=>{syncAutomaticScripts().catch(console.error);refreshAutomaticTabs();});
 chrome.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&['applicationPreferences','selectedProfile','profiles','resumeSelections','workdayAccount'].some(key=>changes[key]))refreshAutomaticTabs();});
 chrome.webNavigation?.onHistoryStateUpdated?.addListener(details=>{chrome.tabs.sendMessage(details.tabId,{type:'applykit:auto-refresh'},{frameId:details.frameId}).catch(()=>{});});
-syncAutomaticScripts().catch(error=>console.warn('ApplyKit automatic registration:',error.message));
+syncAutomaticScripts().catch(error=>console.warn('JobFiller automatic registration:',error.message));
 
 // Keyboard: ⌥⇧F fills the active application page (⌥⇧A opens the panel through the action command).
 chrome.commands?.onCommand?.addListener(async command=>{

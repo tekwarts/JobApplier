@@ -1,4 +1,4 @@
-/* ApplyKit website (React): light only, one blue for action (same palette as the extension, ui/tailwind.config.cjs). */
+/* JobFiller website (React): light only, one blue for action (same palette as the extension, ui/tailwind.config.cjs). */
 :root{
   --ink:#1B1E24;--ink-2:#4A4F5A;--ink-3:#6B7080;--ink-4:#8A8F9A;--line:#E6E8EC;--canvas:#FAFAF9;--tint:#F2F4F7;--white:#fff;
   --accent:#3366F0;--accent-2:#2D5BDB;--accent-wash:#EAF1FF;--good:#12895A;--good-wash:#E7F6EE;--violet:#6A4DF4;

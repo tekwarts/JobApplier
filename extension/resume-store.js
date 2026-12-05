@@ -9,7 +9,7 @@
       let settled = false;
       const req = indexedDB.open('applykit', 1);
       req.onupgradeneeded = () => { if (!req.result.objectStoreNames?.contains('resumes')) req.result.createObjectStore('resumes', { keyPath: 'id' }); };
-      req.onblocked = () => { settled = true; reject(new Error('Resume storage is blocked by another ApplyKit tab. Close other management tabs and retry.')); };
+      req.onblocked = () => { settled = true; reject(new Error('Resume storage is blocked by another JobFiller tab. Close other management tabs and retry.')); };
       req.onerror = () => reject(new Error(`Could not open local resume storage: ${req.error?.message || 'browser storage is unavailable'}`));
       req.onsuccess = () => { if (settled) req.result.close(); else { req.result.onversionchange = () => req.result.close(); resolve(req.result); } };
     });

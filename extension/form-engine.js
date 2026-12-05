@@ -152,7 +152,7 @@
     if (globalThis.document?.activeElement === el) el.blur?.();
   }
   // Chrome reports the change/input events caused by element.click() as trusted, so the automatic runner would
-  // take ApplyKit's own clicks for the user's choices. Controls ApplyKit is about to click are remembered briefly.
+  // take JobFiller's own clicks for the user's choices. Controls JobFiller is about to click are remembered briefly.
   const actedAt = new WeakMap();
   function acted(el) { actedAt.set(el, Date.now()); }
   function actedRecently(el) { return Date.now() - (actedAt.get(el) || 0) < 1500; }
@@ -530,7 +530,7 @@
         });
         // Oracle's timeline adds an entry only after the open one is saved: never press its Add buttons for the user.
         if (button?.closest?.('.timeline-container') || /^timeline-add-/.test(button?.id || '')) {
-          report.historyNotes.push(`Save this ${type === 'work' ? 'job' : 'school'}, then press “Add ${type === 'work' ? 'Experience' : 'Education'}”: ApplyKit fills the next one.`); break;
+          report.historyNotes.push(`Save this ${type === 'work' ? 'job' : 'school'}, then press “Add ${type === 'work' ? 'Experience' : 'Education'}”: JobFiller fills the next one.`); break;
         }
         if (!button || state.added.has(button) && before === 0) break;
         state.added.add(button); button.click();
@@ -730,7 +730,7 @@
     for (const [kind, entries] of [['work', profile.workHistory || []], ['education', profile.education || []]])
       // Pages without a history section (Ashby, most Lever forms read the resume instead) get no note.
       if (!platform.types.has(kind) && groups[kind].size && entries.length > groups[kind].size)
-        report.historyNotes.push(`This page has room for ${groups[kind].size} of your ${entries.length} ${kind === 'work' ? 'work' : 'education'} entries. Add the rest with the page's Add button; ApplyKit fills them in saved order.`);
+        report.historyNotes.push(`This page has room for ${groups[kind].size} of your ${entries.length} ${kind === 'work' ? 'work' : 'education'} entries. Add the rest with the page's Add button; JobFiller fills them in saved order.`);
     for(const resolution of report.resolutions){
       resolution.fillResult=state.filledKeys?.has(resolution.fieldIdentity)||report.filled.includes(resolution.fieldLabel)?'populated':report.unmatched.includes(resolution.fieldLabel)?'unanswered-or-failed':'preserved-or-not-selected';
       if(resolution.fillResult==='unanswered-or-failed'&&!resolution.reason)resolution.reason='The control did not confirm a matching committed answer.';

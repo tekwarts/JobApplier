@@ -1,4 +1,4 @@
-# ApplyKit 5.0 (in progress)
+# JobFiller 5.0 (in progress)
 
 ## 5.0 is built with React + Tailwind
 
@@ -13,17 +13,17 @@
 - **The dock** (`capsule.js`) replaces the Capsule: a white card at the bottom of an application page.
   - It says **Filling as Alex · Backend Engineer** with an avatar. Tap it to pick another profile; each profile shows its country flag. No résumé file and no field counts are shown.
   - While filling it shows a progress ring and a percentage. Questions only you can answer open **one at a time in a sheet right above the bar**: dropdowns and radio groups become one-tap chips, short answers type in place, essays offer past answers, guesses ask "Looks right?". Back/Skip, progress dots, "Find on the page", and "Remember for … jobs".
-  - The last step shows what will be sent and one **Submit application** button (a single click; ApplyKit still presses only the site's own button). Then a Face ID–style ring and check, **"Successfully added to application history"**, and the dock slides down and disappears. Answers you typed wait in Answers → To review.
+  - The last step shows what will be sent and one **Submit application** button (a single click; JobFiller still presses only the site's own button). Then a Face ID–style ring and check, **"Successfully added to application history"**, and the dock slides down and disappears. Answers you typed wait in Answers → To review.
 - **The side panel** shows filling progress only: the meter and every field with its source. Open it from the dock's ⋯ menu.
 - **No dark mode.** Every page is light.
 - **Forms:** white fields with a hairline border, a soft shadow and an accent ring on focus; each Profile row has a coloured icon tile; countries show SVG flags (`flags.js`), not emoji.
 - Browser runs (mock data only): `tests/browser-runs/dock5.mjs`, `tests/browser-runs/window5.mjs`.
 
-# ApplyKit 4.0
+# JobFiller 4.0
 
 ## What's new in 4.0: "It just fills."
 
-ApplyKit is about one verb, so every screen now has one hero, one sentence and one button. All earlier features remain.
+JobFiller is about one verb, so every screen now has one hero, one sentence and one button. All earlier features remain.
 
 - **Fill panel (side panel).**
   - The job sits at the top in large type, with dots for the steps.
@@ -34,14 +34,14 @@ ApplyKit is about one verb, so every screen now has one hero, one sentence and o
   - With no application open, the panel shows your résumés as a shelf of pages, plus Copy.
 - **The window.**
   - Résumés is a gallery of pages.
-  - **Which résumé fits?** is one Spotlight-style field that names the résumé ApplyKit would send, and why.
+  - **Which résumé fits?** is one Spotlight-style field that names the résumé JobFiller would send, and why.
   - **Compare** asks you to tap two pages, then shows them side by side with the differences highlighted.
   - The sidebar is quiet and monochrome; Applications is now History.
 - **The Capsule is an island:** a black pill that looks the same on every site, in light and dark, and grows into its sheet.
 - **Craft:** SF Pro, large titles, no borders, soft depth on paper, spring motion that respects Reduce Motion, true black in dark mode. Orange appears only where you're needed. The panel redraws only when something changes, so nothing flickers on its 2-second refresh.
 - **New module and tests:** `fill-model.js` is a pure module (sources, fit and reasons, résumé diff, page impact, readiness) with `tests/fill-model.test.cjs`. The browser run is `tests/browser-runs/fill-panel4.mjs` (mock data only). The fill engine, content-script messages and stored data are unchanged.
 
-# ApplyKit 3.0
+# JobFiller 3.0
 
 ## What's new in 3.0: Now, Up next, and a pipeline
 
@@ -54,12 +54,12 @@ The redesign is specified in [docs/3.0-1-product.md](docs/3.0-1-product.md), [do
   - **Pipeline** shows counts per stage and your weekly goal. Tap a stage to open the board on that column.
 - **Applications is a board.** Columns are Started → Applied → Interviewing → Offer. Closed and withdrawn applications fold underneath. Move a card by dragging it, with ⌥← / ⌥→, or from its ⋯ menu. **List** keeps the dense table and CSV export.
 
-# ApplyKit 2.2
+# JobFiller 2.2
 
 ## What's new in 2.2: fewer clicks, one window
 
 **One vocabulary, fewer surfaces (2.2.2).**
-- The side panel has two tabs, **Today** and **Applications**. The gear opens the ApplyKit window.
+- The side panel has two tabs, **Today** and **Applications**. The gear opens the JobFiller window.
 - **Today** shows tappable counts, a "Filling with" résumé menu, the per-site auto-fill switch, answers to review, follow-ups and quick copy. The Now card sits on top when the tab is an application.
 - **Applications** in the panel uses the same filters (with counts), status menus and status labels as the window.
 - **Status everywhere** is a progression: Started → Applied → Interview → Offer, with Closed and Withdrawn kept apart.
@@ -77,7 +77,7 @@ The redesign is specified in [docs/3.0-1-product.md](docs/3.0-1-product.md), [do
 - **Settings** covers filling, sites, the job-site account, your data and keyboard shortcuts. Company sites are folded under "Other sites", where you can remove ones that were never job applications.
 - Old links such as `#work`, `#private` and `#sites` open the right place. Embedded frames no longer count as filled sites.
 
-- **Hold to Submit.** When nothing needs you, the Capsule shows the page's own button: **Save and Continue** on a step (tap, or ⌘↩), **Hold to Submit** on the last one. Hold for one second (or hold ⌘↩); letting go cancels. Keyboard and VoiceOver users press twice. Hovering shows what will be sent: role, résumé, answers, salary, private answers, and a warning when the salary differs from what you told the same company before. ApplyKit only clicks the employer's own button, never `form.submit()`. If it can't find exactly one such button, it offers **Go to Submit ↓** instead. The side panel's Today card has the same button.
+- **Hold to Submit.** When nothing needs you, the Capsule shows the page's own button: **Save and Continue** on a step (tap, or ⌘↩), **Hold to Submit** on the last one. Hold for one second (or hold ⌘↩); letting go cancels. Keyboard and VoiceOver users press twice. Hovering shows what will be sent: role, résumé, answers, salary, private answers, and a warning when the salary differs from what you told the same company before. JobFiller only clicks the employer's own button, never `form.submit()`. If it can't find exactly one such button, it offers **Go to Submit ↓** instead. The side panel's Today card has the same button.
 - **Steps.** On Workday-style flows the Capsule says "Step 2 of 5 · My Experience" and keeps going on steps with no fields (Review).
 - **Past answers.** Essay questions in Review offer your two closest saved answers as one-tap starting points.
 - **Toolbar badge.** Amber count of what needs you on the tab, a green ✓ when ready.
@@ -88,15 +88,15 @@ The redesign is specified in [docs/3.0-1-product.md](docs/3.0-1-product.md), [do
   - **Sites & accounts** and **Data** absorbed the old Settings page: turned-off sites (add one by address), site access, job-site login, restore from an export, clear history, answer details for troubleshooting, and shortcuts.
   - `preferences.html`, `preferences.js`, `settings.js`, `applications.html` and `applications.js` are gone. `options.html` stays only as a test fixture; nothing links to it.
 
-# ApplyKit 2.1
+# JobFiller 2.1
 
 ## What's new in 2.1: "You review. We type."
 
-ApplyKit now has three surfaces:
+JobFiller now has three surfaces:
 
-- **The Capsule** (`capsule.js`): a 44pt pill at the bottom of an application page and the only thing ApplyKit draws on a site. On a platform you haven't trusted yet it offers **Fill with <you> · <résumé>**: tap it or press ⌥⇧F. While filling it shows a progress ring. Afterwards it shows either **N things need you · Review** or **Looks complete. Submit when ready**.
-  - **Review sheet:** grows out of the Capsule and lists only what needs a decision. *Needs you* rows are things ApplyKit doesn't know: answer short ones inline, with "Remember for … jobs". *Check* rows are guesses such as a level-default salary or "your profile mentions Kafka": confirm or edit them. ⌥↓ / ⌥↑ walk the items.
-  - **Field highlights:** drawn in an overlay. ApplyKit never restyles the site.
+- **The Capsule** (`capsule.js`): a 44pt pill at the bottom of an application page and the only thing JobFiller draws on a site. On a platform you haven't trusted yet it offers **Fill with <you> · <résumé>**: tap it or press ⌥⇧F. While filling it shows a progress ring. Afterwards it shows either **N things need you · Review** or **Looks complete. Submit when ready**.
+  - **Review sheet:** grows out of the Capsule and lists only what needs a decision. *Needs you* rows are things JobFiller doesn't know: answer short ones inline, with "Remember for … jobs". *Check* rows are guesses such as a level-default salary or "your profile mentions Kafka": confirm or edit them. ⌥↓ / ⌥↑ walk the items.
+  - **Field highlights:** drawn in an overlay. JobFiller never restyles the site.
   - **Placement:** the Capsule lifts above sticky footers and shrinks to a dot over the field you're typing in. You can drag it to the left, centre or right, and that position is remembered per site.
   - **⋯ menu:** Fill again, Attach résumé again, Fill as another profile, Answers & settings, and Pause on this site.
   - **After you submit:** the Capsule offers once to save the answers you typed. Long and private answers are off by default. If you skip, the answers wait in You → Answers.
@@ -142,12 +142,12 @@ Browser checks for the redesign live in `tests/browser-runs/capsule*.mjs` (2.2: 
 ---
 
 
-ApplyKit is a local-first Manifest V3 Chrome extension. On an enabled application website it loads your selected profile, attaches the selected original PDF, waits for observable upload/parsing signals, fills recognized fields and screening questions, and highlights items requiring review. Final submission is always yours.
+JobFiller is a local-first Manifest V3 Chrome extension. On an enabled application website it loads your selected profile, attaches the selected original PDF, waits for observable upload/parsing signals, fills recognized fields and screening questions, and highlights items requiring review. Final submission is always yours.
 
 ## Install or update
 
 1. Open `chrome://extensions`, enable Developer mode, and load this project's **extension** folder. For an existing installation, click **Reload**.
-2. Open ApplyKit → **Manage profiles & resumes**. Import a PDF, review its extracted draft, correct it, and save. Select the profile and original PDF in the popup once.
+2. Open JobFiller → **Manage profiles & resumes**. Import a PDF, review its extracted draft, correct it, and save. Select the profile and original PDF in the popup once.
 3. Open **Automatic autofill preferences & answer bank**. Review the provided Canadian defaults and configure other facts such as compensation, disclosure, availability and technology experience.
 4. Click **Enable automatic access on the seven core ATS sites** once. Alternatively, the popup's **Enable on this website** grants access to just the current hostname, including a custom employer domain. Chrome displays its permission prompt.
 5. Reload an already-open application page once. Afterwards, opening an enabled application starts filling automatically. **No Autofill button click is required.** Review all fields and the site's attachment confirmation, then manually submit.
@@ -168,17 +168,17 @@ Pre-existing values are preserved conservatively. Trusted user changes, includin
 
 ## Applications dashboard
 
-**Settings → Applications** (`applications.html`) tracks every job ApplyKit fills. When an application page opens, ApplyKit records the company, job title, job link (the posting URL, without the `/apply` steps), platform, location, profile and resume as **In progress**. When the site shows its confirmation ("Application submitted", "Thank you for applying", …), the entry becomes **Submitted** with today's date. Once an entry is submitted, it keeps the profile and resume that were actually sent. Tracking also works when you fill from the popup: on sites without automatic access, or with automatic filling off, that tab can report its application for two hours. A popup fill pauses automatic filling but keeps watching for the confirmation. A submission counts when the site shows its confirmation text, a platform success container (Ashby's counts even with a custom message), or a confirmation URL such as `/thanks` once the form is gone. Each job URL has a single entry.
+**Settings → Applications** (`applications.html`) tracks every job JobFiller fills. When an application page opens, JobFiller records the company, job title, job link (the posting URL, without the `/apply` steps), platform, location, profile and resume as **In progress**. When the site shows its confirmation ("Application submitted", "Thank you for applying", …), the entry becomes **Submitted** with today's date. Once an entry is submitted, it keeps the profile and resume that were actually sent. Tracking also works when you fill from the popup: on sites without automatic access, or with automatic filling off, that tab can report its application for two hours. A popup fill pauses automatic filling but keeps watching for the confirmation. A submission counts when the site shows its confirmation text, a platform success container (Ashby's counts even with a custom message), or a confirmation URL such as `/thanks` once the form is gone. Each job URL has a single entry.
 
 The dashboard shows counts (applied, this week, in progress, interviews), a 12-week chart, and a searchable, sortable table with status and profile filters. You can change the status inline (In progress, Submitted, Interview, Offer, Rejected, Withdrawn), edit or delete entries, add jobs you applied to elsewhere, and export the filtered list to CSV. The data stays in `chrome.storage.local` on this device.
 
 ## Workday sign-in and account creation
 
-ApplyKit only runs on Workday sites it has been allowed to open. Under **Settings → Workday account**, choose **Allow all Workday sites** (`*.myworkdayjobs.com`, `*.myworkdaysite.com`). Otherwise sign-in works only on the companies you allowed one at a time. ApplyKit handles tenants that first show **Sign in with email**, Workday's hidden submit buttons, and **Apply Manually** pages that open on Create Account (it tries Sign In first). It remembers only failed attempts, so signing out or applying again in the same tab still signs in.
+JobFiller only runs on Workday sites it has been allowed to open. Under **Settings → Workday account**, choose **Allow all Workday sites** (`*.myworkdayjobs.com`, `*.myworkdaysite.com`). Otherwise sign-in works only on the companies you allowed one at a time. JobFiller handles tenants that first show **Sign in with email**, Workday's hidden submit buttons, and **Apply Manually** pages that open on Create Account (it tries Sign In first). It remembers only failed attempts, so signing out or applying again in the same tab still signs in.
 
-Each company's Workday site has its own candidate login. Save one Workday email and password under **Profiles & resumes → Workday account**. If the email is blank, ApplyKit uses the selected profile's email. When a Workday **Sign In** page opens, ApplyKit signs in with those details. If Workday rejects the login and automatic account creation is on, ApplyKit opens **Create Account**: it fills the email and both password fields, ticks the terms checkbox, and creates the account. A Create Account page that says the email already exists switches to Sign In.
+Each company's Workday site has its own candidate login. Save one Workday email and password under **Profiles & resumes → Workday account**. If the email is blank, JobFiller uses the selected profile's email. When a Workday **Sign In** page opens, JobFiller signs in with those details. If Workday rejects the login and automatic account creation is on, JobFiller opens **Create Account**: it fills the email and both password fields, ticks the terms checkbox, and creates the account. A Create Account page that says the email already exists switches to Sign In.
 
-ApplyKit makes at most one sign-in and one create attempt per site in each tab, so a wrong password can't lock the account. After that it stops and explains what to do. **Fill this page** on the floating ball allows another try. When a site asks for email verification, ApplyKit says so and waits. The login only goes to `*.myworkdayjobs.com` / `*.myworkdaysite.com` pages and is never included with profile data. It is stored unencrypted in this browser's local extension storage.
+JobFiller makes at most one sign-in and one create attempt per site in each tab, so a wrong password can't lock the account. After that it stops and explains what to do. **Fill this page** on the floating ball allows another try. When a site asks for email verification, JobFiller says so and waits. The login only goes to `*.myworkdayjobs.com` / `*.myworkdaysite.com` pages and is never included with profile data. It is stored unencrypted in this browser's local extension storage.
 
 ## Facts and answer policies
 
@@ -206,7 +206,7 @@ PDF extraction now uses the bundled official **PDF.js 6.5.438**, with local work
 
 Original resume bytes are stored in extension-origin IndexedDB (losslessly encoded for Chrome messaging). Extraction metadata, raw text, layout and initial structured output are retained with the file. Profiles and editable preferences use `chrome.storage.local`. Re-extraction creates a new unsaved draft, preserving existing manually corrected profiles. Review the extraction before saving. Multiple profile versions retain independent default PDFs and application preferences; selecting a different profile never silently recommends/switches to another one.
 
-**Optional AI extraction.** Under **Import from resume → AI extraction**, choose a provider (Groq, Google Gemini, ChatGPT/OpenAI or Claude/Anthropic) and enter your own API key for it. Drafts then show **Extract with AI**, and you can turn it on for every import. ApplyKit sends the on-device PDF text straight to that provider and asks for JSON in the provider's structured or JSON mode. The model infers the name and contact details, work experience, project experience, skills, years of experience, education and summary. Screening-question answers are never inferred by AI; they come from the defaults, the profile's answer fields, preferences and the answer bank. It checks the reply against a fixed profile schema: unknown fields are dropped, types are coerced, dates become `YYYY-MM`, and URLs become `https://`. Values the model leaves empty keep the on-device result. If the request fails, the on-device extraction is kept, and the draft stays unsaved until you review it. Only the extracted text is sent, never the PDF file. Keys are stored unencrypted in this browser's extension storage, one per provider. Chrome asks once for permission to contact the chosen provider. Default models (`llama-3.3-70b-versatile`, `gemini-2.5-flash`, `gpt-4.1-mini`, `claude-opus-5-5`) can be changed per provider.
+**Optional AI extraction.** Under **Import from resume → AI extraction**, choose a provider (Groq, Google Gemini, ChatGPT/OpenAI or Claude/Anthropic) and enter your own API key for it. Drafts then show **Extract with AI**, and you can turn it on for every import. JobFiller sends the on-device PDF text straight to that provider and asks for JSON in the provider's structured or JSON mode. The model infers the name and contact details, work experience, project experience, skills, years of experience, education and summary. Screening-question answers are never inferred by AI; they come from the defaults, the profile's answer fields, preferences and the answer bank. It checks the reply against a fixed profile schema: unknown fields are dropped, types are coerced, dates become `YYYY-MM`, and URLs become `https://`. Values the model leaves empty keep the on-device result. If the request fails, the on-device extraction is kept, and the draft stays unsaved until you review it. Only the extracted text is sent, never the PDF file. Keys are stored unencrypted in this browser's extension storage, one per provider. Chrome asks once for permission to contact the chosen provider. Default models (`llama-3.3-70b-versatile`, `gemini-2.5-flash`, `gpt-4.1-mini`, `claude-opus-5-5`) can be changed per provider.
 
 Scanned/image-only PDFs report the missing text layer and retain the original file. Use a locally OCR-processed PDF, a DOCX export, or pasted text; **built-in OCR is not implemented**. Encrypted, malformed and oversized PDFs produce recovery errors. Imports are limited to 8 MB, 50 pages and bounded expanded text. DOCX/paste extraction remains available. Fonts, tables, unusual section structures and complex Canva/mixed-column layouts can still need manual correction. No parser can guarantee every PDF generator/layout.
 

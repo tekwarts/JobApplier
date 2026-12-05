@@ -1,5 +1,5 @@
 /* The first-run lesson (learn.html): a coach on the left, a practice browser on the right. The practice page follows a
-   real Greenhouse job board; the dock, side panel and window follow ApplyKit's own (ui/src). Light only. */
+   real Greenhouse job board; the dock, side panel and window follow JobFiller's own (ui/src). Light only. */
 :root{--bg:#fbfbfd;--fg:#1d1d1f;--fg-2:#6e6e73;--fg-3:#86868b;--fill:rgba(118,118,128,.12);--accent:#0071e3;--accent-wash:rgba(0,113,227,.08);
   --blue:#3366F0;--line:#E6E8EC;--spring:linear(0,.06 3%,.22 7%,.5 13%,.75 20%,.9 27%,.98 35%,1.01 43%,1.012 50%,1.004 62%,1);color-scheme:light}
 *{box-sizing:border-box}

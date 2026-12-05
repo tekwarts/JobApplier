@@ -1,4 +1,4 @@
-// The optional account: PKCE sign-in URL, hosted-AI routing, the ApplyKit AI provider and the first-sync merge.
+// The optional account: PKCE sign-in URL, hosted-AI routing, the JobFiller AI provider and the first-sync merge.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
@@ -11,7 +11,7 @@ function memoryStore(initial = {}) {
     async remove(keys) { for (const k of [].concat(keys)) delete data[k]; },
   } };
 }
-globalThis.ApplyKitConfig = { supabaseUrl: 'https://ref.supabase.co', supabaseAnonKey: 'anon', siteUrl: 'https://applykit.app', };
+globalThis.ApplyKitConfig = { supabaseUrl: 'https://ref.supabase.co', supabaseAnonKey: 'anon', siteUrl: 'https://jobfiller.app', };
 require('../extension/plans.js');
 const store = memoryStore();
 globalThis.chrome = { storage: { local: store.local } };
@@ -45,7 +45,7 @@ test('hosted AI is used only when signed in and without an own key', async () =>
   assert.ok(await Account.hostedSettings({ provider: 'openai', keys: { openai: '' } }), 'empty key does not count');
 });
 
-test('ApplyKit AI provider posts the prompt to the server and maps the plan limit', async () => {
+test('JobFiller AI provider posts the prompt to the server and maps the plan limit', async () => {
   const calls = [];
   globalThis.fetch = async (url, init) => { calls.push({ url: String(url), init }); return { ok: true, status: 200, json: async () => ({ content: '{"answers":[{"id":"q1","answer":"Yes"}]}', usage: { prompt_tokens: 900, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 512 } } }) }; };
   const settings = { provider: 'applykit', keys: { applykit: 'tok' }, models: {} };
@@ -65,7 +65,7 @@ test('ApplyKit AI provider posts the prompt to the server and maps the plan limi
   globalThis.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: 'plan' }) });
   await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /part of Pro and the Sprint Pass/);
   globalThis.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: 'limit' }) });
-  await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /used the ApplyKit AI applications on your plan.*Upgrade/);
+  await assert.rejects(AI.answer(settings, { profile: {}, questions: [{ id: 'q1', question: 'Why us?', kind: 'essay' }] }), /used the JobFiller AI applications on your plan.*Upgrade/);
 });
 
 test('first sync unites lists by id (this device wins) and keeps local settings', () => {

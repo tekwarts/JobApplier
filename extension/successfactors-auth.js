@@ -94,27 +94,27 @@
     const current = form(); if (!current) return '';
     if (!(current.mode === 'signin' && signedOutLanding() && !state.signin)) note(`run on ${current.mode} page; state ${JSON.stringify(state)}`);
     const login = await request({ type: 'application:site-credentials' });
-    if (!login?.password || !login.email) return 'SuccessFactors sign-in: save your job-site email and password in ApplyKit → Profiles & resumes → Job-site account to sign in or register automatically.';
+    if (!login?.password || !login.email) return 'SuccessFactors sign-in: save your job-site email and password in JobFiller → Profiles & resumes → Job-site account to sign in or register automatically.';
 
     if (current.mode === 'signin') {
       if (signedOutLanding() && !state.signin) { if (!signedOutNoted) { signedOutNoted = true; note('signed-out page: not signing back in'); } return ''; }
       // A server-side reload after a failed sign-in shows the form again with the error: report it once, never retry.
       if (state.signin) {
-        // SuccessFactors reloads the page after a failed sign-in. Still on the sign-in form after ApplyKit's one attempt
+        // SuccessFactors reloads the page after a failed sign-in. Still on the sign-in form after JobFiller's one attempt
         // means the login was not accepted: with auto-create on, an unknown account is created next (once).
         const message = error() || 'The site did not accept the saved email and password.';
         if (login.autoCreate && !state.create && !state.createTried && createLink() && !/locked|too many|disabled|suspended/i.test(message)) { state.createTried = true; save(state); note('sign-in page again (' + message + ') → Create an account'); createLink().click(); return ''; }
-        state.stopped = `SuccessFactors sign-in failed: ${message} Finish signing in yourself. ApplyKit won't try again on this site in this tab.`; save(state); return state.stopped; }
+        state.stopped = `SuccessFactors sign-in failed: ${message} Finish signing in yourself. JobFiller won't try again on this site in this tab.`; save(state); return state.stopped; }
       state.signin = true; save(state); onStatus('WORKDAY_SIGNING_IN');
       setValue(current.email, login.email); setValue(current.password, login.password);
       await wait(250);
-      if (!current.submit) { state.stopped = 'ApplyKit filled your login but could not find the Sign In button. Click it yourself.'; save(state); return state.stopped; }
+      if (!current.submit) { state.stopped = 'JobFiller filled your login but could not find the Sign In button. Click it yourself.'; save(state); return state.stopped; }
       note('sign-in submitted'); current.submit.click();
       const result = await outcome('signin'); note('sign-in result: ' + JSON.stringify(result));
       if (result.done) { save({ ...load(), signedIn: true }); return ''; }
       const unknown = /incorrect|invalid|not (?:found|recogni[sz]ed|registered|exist)|doesn.t exist|no account|unknown/i.test(result.error);
       if (login.autoCreate && !state.create && !state.createTried && unknown && createLink()) { state.createTried = true; save(state); createLink().click(); return ''; }
-      state.stopped = `SuccessFactors sign-in failed: ${result.error} Finish signing in yourself. ApplyKit won't try again on this site in this tab.`; save(state); return state.stopped;
+      state.stopped = `SuccessFactors sign-in failed: ${result.error} Finish signing in yourself. JobFiller won't try again on this site in this tab.`; save(state); return state.stopped;
     }
 
     if (state.create) return '';
@@ -140,17 +140,17 @@
       else notes.push('read and accept the data privacy statement');
     }
     if (!login.autoCreate || notes.length) {
-      state.stopped = `SuccessFactors account form filled${notes.length ? ': ' + notes.join(', ') + ',' : '.'} then click Create Account.${!login.autoCreate ? ' (Automatic account creation is off in ApplyKit.)' : ''}`;
+      state.stopped = `SuccessFactors account form filled${notes.length ? ': ' + notes.join(', ') + ',' : '.'} then click Create Account.${!login.autoCreate ? ' (Automatic account creation is off in JobFiller.)' : ''}`;
       save(state); return state.stopped;
     }
     await wait(300);
-    if (!current.submit) { state.stopped = 'ApplyKit filled the account form but could not find Create Account. Click it yourself.'; save(state); return state.stopped; }
+    if (!current.submit) { state.stopped = 'JobFiller filled the account form but could not find Create Account. Click it yourself.'; save(state); return state.stopped; }
     note('Create Account clicked'); current.submit.click();
     const result = await outcome('create'); note('create result: ' + JSON.stringify(result));
     if (result.done) { save({ created: true }); return /verify|activation|confirm your/i.test(document.body.innerText || '') ? 'SuccessFactors account created. Open the confirmation email if the site asks, then continue.' : ''; }
     const exists = /already|exists|in use|registered/i.test(result.error);
     state.stopped = exists ? 'This site already has an account for your email, but the saved password was not accepted. Sign in or reset the password yourself.'
-      : `SuccessFactors account creation failed: ${result.error} Fix it on the page (for example, a password that meets the site's rules). ApplyKit won't try again on this site in this tab.`;
+      : `SuccessFactors account creation failed: ${result.error} Fix it on the page (for example, a password that meets the site's rules). JobFiller won't try again on this site in this tab.`;
     save(state); return state.stopped;
   }
   function reset() { try { sessionStorage.removeItem(KEY); } catch {} }

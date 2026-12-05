@@ -1,5 +1,5 @@
 {
-  "about": "Job postings the user sent for live testing in ego lite. Test ApplyKit on every one of these after changes; never submit an application. Add each new site the user sends.",
+  "about": "Job postings the user sent for live testing in ego lite. Test JobFiller on every one of these after changes; never submit an application. Add each new site the user sends.",
   "sites": [
     {
       "platform": "Workday",

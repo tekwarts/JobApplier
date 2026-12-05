@@ -1,4 +1,4 @@
-// ApplyKit's plans and what each one includes. One place for the extension (background, window, onboarding); the
+// JobFiller's plans and what each one includes. One place for the extension (background, window, onboarding); the
 // server keeps the same numbers in its environment (FREE_AI_APPS…, see docs/accounts-setup.md) and is what enforces
 // the AI allowance. The website shows them from website/src/config.js.
 //

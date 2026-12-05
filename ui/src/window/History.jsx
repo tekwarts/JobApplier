@@ -18,7 +18,7 @@ function Drawer({ a, act, move, close }) {
   if (['Interview', 'Offer'].includes(a.status)) tl.push(['chat', 'violet', 'Interviewing', a.updatedAt]);
   if (ended) tl.push(['x', 'gray', PL().label(a.status), a.updatedAt]);
   if (PL().followUpDue(a)) tl.push(['bell', 'orange', `No reply for ${PL().daysSince([a.appliedAt, a.followedUpAt].filter(Boolean).sort().pop())} days`, '']);
-  tl.push(a.appliedAt ? ['send', 'blue', a.source === 'manual' ? 'Added by you' : 'Sent with ApplyKit', a.appliedAt] : ['doc', 'gray', 'Started, not sent yet', a.startedAt]);
+  tl.push(a.appliedAt ? ['send', 'blue', a.source === 'manual' ? 'Added by you' : 'Sent with JobFiller', a.appliedAt] : ['doc', 'gray', 'Started, not sent yet', a.startedAt]);
   return <aside aria-label="Application details" className="grid min-w-0 animate-slide grid-cols-[minmax(0,1fr)] gap-4 overflow-hidden rounded-[20px] bg-white p-[18px] shadow-[0_0_0_1px_#ECEDF0,0_10px_30px_rgba(16,24,40,.06)]" style={{ '--ac': '#6B4CD6', '--acs': '#F2EFFF', '--ring': 'rgba(107,76,214,.14)' }}>
     <div className="flex items-start gap-3"><Logo name={a.company} size={48} /><div className="flex min-w-0 flex-1 flex-col"><b className="text-base leading-snug">{a.jobTitle || 'Application'}</b><span className="text-[13px] text-ink-3">{[a.company, a.location].filter(Boolean).join(' · ')}</span></div>
       <IconButton icon="x" label="Close details" onClick={close} /></div>
@@ -53,7 +53,7 @@ const RUNWAY = [
   { id: 'started', status: 'In progress', label: 'Started', sub: 'Drafts & saved roles', icon: 'doc', dot: 'bg-slate-400', node: 'bg-slate-50 border-slate-200/80', on: 'ring-2 ring-slate-400 bg-white', wrap: 'bg-slate-200/70 text-slate-600',
     col: 'bg-slate-100/70 border-slate-200/70', next: 'Submitted', nextLabel: 'Mark applied', empty: ['No saved drafts', 'Applications you start but don’t send wait here.'] },
   { id: 'applied', status: 'Submitted', label: 'Applied', sub: 'Submitted · awaiting reply', icon: 'send', dot: 'bg-blue-500', node: 'bg-blue-50/50 border-blue-200/70', on: 'ring-2 ring-blue-500 bg-white', wrap: 'bg-blue-100 text-blue-600',
-    col: 'bg-slate-100/80 border-slate-200/80', next: 'Interview', nextLabel: 'Got an interview', empty: ['Nothing sent yet', 'Everything ApplyKit submits lands here.'] },
+    col: 'bg-slate-100/80 border-slate-200/80', next: 'Interview', nextLabel: 'Got an interview', empty: ['Nothing sent yet', 'Everything JobFiller submits lands here.'] },
   { id: 'interviewing', status: 'Interview', label: 'Interviewing', sub: 'Active rounds · prep zone', icon: 'chat', dot: 'bg-indigo-600', node: 'bg-indigo-50/70 border-indigo-200', on: 'ring-2 ring-indigo-500 bg-white', wrap: 'bg-indigo-100 text-indigo-600',
     col: 'bg-indigo-50/45 border-indigo-200/90 shadow-sm', next: 'Offer', nextLabel: 'Move to offer', empty: ['Your first interview lands here', 'Rounds and the next date appear on each card.'] },
   { id: 'offer', status: 'Offer', label: 'Offer', sub: 'Finish line · compare & accept', icon: 'trophy', dot: 'bg-emerald-500', node: 'bg-emerald-50/80 border-emerald-300/90 shadow-sm', on: 'ring-2 ring-emerald-500 bg-white', wrap: 'bg-emerald-100 text-emerald-700',
@@ -150,7 +150,7 @@ export function History({ S, act, route }) {
   const exportCsv = () => {
     const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`, rows = [['Company', 'Role', 'Stage', 'Applied', 'Platform', 'Location', 'Round', 'Next step', 'Offer', 'Link', 'Notes'],
       ...all.map(a => [a.company, a.jobTitle, PL().label(a.status), a.appliedAt, a.platform, a.location, a.status === 'Interview' ? a.round || 1 : '', a.nextStep, a.offer, a.url, a.notes])];
-    const url = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' })), el = document.createElement('a'); el.href = url; el.download = `applykit-applications-${todayKey()}.csv`; el.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const url = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' })), el = document.createElement('a'); el.href = url; el.download = `jobfiller-applications-${todayKey()}.csv`; el.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
   const close = () => { setSel(''); if (location.hash.startsWith('#application/')) history.replaceState(null, '', '#history'); };
   const pct = Math.round(c.week / goal * 100), active = Math.max(1, RUNWAY.reduce((t, s) => t + n[s.id], 0));
@@ -189,7 +189,7 @@ export function History({ S, act, route }) {
       <div className="mt-3.5 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">{[['started', 'bg-slate-400'], ['applied', 'bg-blue-500'], ['interviewing', 'bg-indigo-500'], ['offer', 'bg-emerald-500']].map(([k, cl]) =>
         <span key={k} className={cx('h-full transition-all duration-500', cl)} style={{ width: `${n[k] / active * 100}%` }} />)}</div></section>
 
-    {!all.length ? <div className="rounded-2xl bg-white p-8 text-center text-sm text-ink-3 shadow-card">No applications yet. Each application you submit with ApplyKit appears here, with exactly what you sent.</div>
+    {!all.length ? <div className="rounded-2xl bg-white p-8 text-center text-sm text-ink-3 shadow-card">No applications yet. Each application you submit with JobFiller appears here, with exactly what you sent.</div>
       : <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4">{RUNWAY.filter(s => !filter || filter === s.id).map(s => {
         const list = all.filter(a => a.status === s.status && match(a)).sort((x, y) => String(day(y)).localeCompare(String(day(x))));
         return <section key={s.id} aria-label={s.label} onDragOver={e => { e.preventDefault(); setOver(s.id); }} onDragLeave={() => setOver(o => o === s.id ? '' : o)} onDrop={e => drop(e, s)}

@@ -28,7 +28,7 @@ export function WritesVisual() {
   return <div ref={ref} className="vis vis-writes">
     <p className="vis-co">Northwind Labs · Operations Manager, Fulfillment</p>
     {shown.map(([q, a]) => <div key={q} className="sf sf-ai"><label>{q}</label><div className="sf-in big"><span>{a}</span></div></div>)}
-    <Dock className="inline" glyph={done ? <Check /> : <span className="kd-glyph kd-logo">A</span>} main={done ? 'Ready to submit' : 'Filling…'} sub={done ? 'Operations Manager · Northwind Labs' : 'Writing answers from Sam’s résumé…'}
+    <Dock className="inline" glyph={done ? <Check /> : <span className="kd-glyph kd-logo">J</span>} main={done ? 'Ready to submit' : 'Filling…'} sub={done ? 'Operations Manager · Northwind Labs' : 'Writing answers from Sam’s résumé…'}
       sheet={done ? <Review company="Northwind Labs" rows={ESSAYS.map(([q, a]) => [q, a, true])} /> : null} />
   </div>;
 }
@@ -55,7 +55,7 @@ export function SwitchVisual() {
   </Reveal>;
 }
 
-// History: every application ApplyKit sends lands here, with its status.
+// History: every application JobFiller sends lands here, with its status.
 const HISTORY = [
   ['Northwind Labs', 'Operations Manager, Fulfillment', 'Today', 'Submitted', true],
   ['Harbor & Pine', 'Supply Chain Manager', 'Yesterday', 'Interview'],
@@ -89,7 +89,7 @@ export function TrySubmit() {
     : finalDock({ t, company: 'Northwind Labs', job, profile: PROFILES[0], rows: TRY_ROWS });
   return <div ref={ref} className={`try2${sent ? ' sent' : ''}`}>
     <div className="try-stage"><Dock {...dock} className="inline" /></div>
-    <div className="try-ctl">{sent ? <><p>Sent. That’s the whole application.</p><StoreButton>Add ApplyKit to Chrome</StoreButton></>
+    <div className="try-ctl">{sent ? <><p>Sent. That’s the whole application.</p><StoreButton>Add JobFiller to Chrome</StoreButton></>
       : stopped ? <><p className="hint">You stopped it. Nothing was sent.</p><button type="button" className="submit" onClick={() => setNow(true)}>Submit application</button></>
       : <><p className="hint">It submits when the countdown ends. Changed your mind?</p><div className="try-btns"><button type="button" className="ghost" onClick={() => setStopped(true)}>Stop</button><button type="button" className="submit" onClick={() => setNow(true)}>Submit now</button></div></>}</div>
   </div>;

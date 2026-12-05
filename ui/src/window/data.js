@@ -123,7 +123,7 @@ export const actions = toast => ({
       if (target) { const ap = target.applicationPreferences ||= {}; ap.answers = [...(ap.answers || []).filter(r => !(r.question === a.question && (r.country || '') === (a.country || ''))), { question: a.question, answer: a.answer, ...(a.country ? { country: a.country } : {}), learnedFrom: a.learnedFrom || '', savedAt: new Date().toISOString() }].slice(-100); }
       await put({ pendingAnswers: next, profiles });
     } else await put({ pendingAnswers: next });
-    toast(keep ? 'Kept. ApplyKit fills it next time.' : 'Discarded', () => put(keep ? { pendingAnswers, profiles: beforeProfiles } : { pendingAnswers }));
+    toast(keep ? 'Kept. JobFiller fills it next time.' : 'Discarded', () => put(keep ? { pendingAnswers, profiles: beforeProfiles } : { pendingAnswers }));
   },
   async editAnswer(a, value) {
     const v = String(value || '').trim(); if (!v || v === a.answer) return;

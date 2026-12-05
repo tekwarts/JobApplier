@@ -1,4 +1,4 @@
-// Chooses the résumé version (profile) for a job, and says why. ApplyKit 3.1.
+// Chooses the résumé version (profile) for a job, and says why. JobFiller 3.1.
 //
 // Order of decision (first that applies wins):
 //   1. picked    — you chose a version for this job (in the Capsule, the side panel, or the ⋯ menu)

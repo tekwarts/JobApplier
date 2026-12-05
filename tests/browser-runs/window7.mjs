@@ -15,7 +15,7 @@ async function open(hash) {
   ({ identifier: scriptId } = await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__errs=[];addEventListener('error',e=>__errs.push(String(e.message)));addEventListener('unhandledrejection',e=>__errs.push(String(e.reason)));" + stub(st, {}) }));
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await page.goto("about:blank"); await page.goto("http://127.0.0.1:4173/app/window.html#" + hash); await page.waitForTimeout(1500);
-  // The installed ApplyKit also shows its dock on local pages; it is not part of this page.
+  // The installed JobFiller also shows its dock on local pages; it is not part of this page.
   await page.evaluate(() => { const kill = () => document.querySelectorAll("[data-applykit-ui]").forEach(n => n.remove()); kill(); new MutationObserver(kill).observe(document.documentElement, { childList: true, subtree: true }); });
 }
 const res = [], ok = (c, m, x) => res.push((c ? "PASS " : "FAIL ") + m + (x !== undefined ? " " + JSON.stringify(x).slice(0, 240) : ""));
@@ -23,7 +23,7 @@ const errs = () => page.evaluate(() => window.__errs);
 const shot = n => page.screenshot({ path: out + "w7-" + n + ".png" });
 
 await open("profiles");
-const nav = await page.evaluate(() => [...document.querySelectorAll("nav[aria-label=ApplyKit] > a")].map(a => a.textContent.trim()));
+const nav = await page.evaluate(() => [...document.querySelectorAll("nav[aria-label=JobFiller] > a")].map(a => a.textContent.trim()));
 ok(/Profiles/.test(nav[0]) && /Common/.test(nav[1]) && /Learned/.test(nav[2]) && /Accounts/.test(nav[3]) && /history/.test(nav[4]), "Sidebar order, history last", nav);
 ok(!(await errs()).length && await page.evaluate(() => document.querySelectorAll("main [data-sec]").length >= 6 && !document.querySelector("main select")), "Profile renders sections, no native selects", await errs());
 await shot("profile");

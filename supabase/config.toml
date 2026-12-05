@@ -1,3 +1,3 @@
-# Only the settings ApplyKit relies on; `supabase init` fills in the rest if you link a local project.
+# Only the settings JobFiller relies on; `supabase init` fills in the rest if you link a local project.
 [functions.stripe-webhook]
 verify_jwt = false

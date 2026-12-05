@@ -1,5 +1,5 @@
 // Run with: ego-browser nodejs < tests/browser-runs/ashby-klue-live.mjs  (needs an existing TaskSpace in the "Default"
-// ego profile, which has no ApplyKit installed: create it with taskSpace(name, { profileId: "Default" }) and set the id below).
+// ego profile, which has no JobFiller installed: create it with taskSpace(name, { profileId: "Default" }) and set the id below).
 // Injects the current extension scripts into the live Klue Ashby form with a mock profile and no resume. Never submits.
 const fs = await import("node:fs/promises");
 const root = "/Users/lixiong/Desktop/JobApplyAssistant/extension/", S = "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/8ef0b98a-2214-4053-ac2b-477b3c1ed34b/scratchpad/";
@@ -39,5 +39,5 @@ console.log(state.join('\n'));
 console.log('sent', [...new Set(await page.evaluate(() => __sent))]);
 await page.screenshot({ path: S + "ashby1.png" });
 const vw = await page.evaluate(() => ({ w: document.documentElement.clientWidth, h: innerHeight }));
-await page.mouse.click(vw.w - 16 - 28, Math.round(vw.h * .5) - 28, { label: 'open ApplyKit sheet' });
+await page.mouse.click(vw.w - 16 - 28, Math.round(vw.h * .5) - 28, { label: 'open JobFiller sheet' });
 await page.waitForTimeout(900); await page.screenshot({ path: S + "ashby2.png" });

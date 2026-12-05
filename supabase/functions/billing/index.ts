@@ -5,7 +5,7 @@ import Stripe from 'npm:stripe@17.7.0';
 import { admin, cors, json, userOf } from '../_shared/common.ts';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!);
-const SITE = Deno.env.get('SITE_URL') || 'https://applykit.app';
+const SITE = Deno.env.get('SITE_URL') || 'https://jobfiller.app';
 const PRICES = {
   month: Deno.env.get('STRIPE_PRICE_PRO_MONTH') || Deno.env.get('STRIPE_PRICE_PRO'),
   year: Deno.env.get('STRIPE_PRICE_PRO_YEAR'),
@@ -15,7 +15,7 @@ const PRICES = {
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const user = await userOf(req);
-  if (!user) return json({ error: 'Sign in to ApplyKit again.' }, 401);
+  if (!user) return json({ error: 'Sign in to JobFiller again.' }, 401);
   const { action, plan = 'pro', interval = 'month' } = await req.json().catch(() => ({}));
   const { data: account } = await admin.from('accounts').select('*').eq('user_id', user.id).single();
   let customer = account?.stripe_customer_id;

@@ -1,5 +1,5 @@
 // The practice candidate: a made-up Operations Manager used only on the onboarding's practice application
-// (practice.html), so a first-time user sees ApplyKit work before giving it their own résumé. Never stored with
+// (practice.html), so a first-time user sees JobFiller work before giving it their own résumé. Never stored with
 // the user's profiles. The résumé file is practice/Sam-Rivera-Resume.pdf (same facts).
 (() => {
   const profile = {

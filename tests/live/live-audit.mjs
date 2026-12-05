@@ -1,6 +1,6 @@
 // Run with: ego-browser nodejs < tests/live/live-audit.mjs
-// Live audit on real job sites with the installed (reloaded) ApplyKit in the default ego profile. It opens each
-// application, waits for ApplyKit to fill it, then records ApplyKit's own status and every visible field's label and
+// Live audit on real job sites with the installed (reloaded) JobFiller in the default ego profile. It opens each
+// application, waits for JobFiller to fill it, then records JobFiller's own status and every visible field's label and
 // value. Nothing is clicked or submitted. Output: tests/live/live-audit.json (contains the user's own data; local only).
 const fs = await import("node:fs/promises");
 const ONLY = globalThis.__only || null;
@@ -54,7 +54,7 @@ for (const url of URLS) {
       const [tab] = await chrome.tabs.query({ url: target.split('#')[0].replace(/\?.*$/, '') + '*' });
       const all = tab ? [tab] : (await chrome.tabs.query({})).filter(t => t.url && new URL(t.url).hostname === new URL(target).hostname);
       if (!all[0]) return { error: 'tab not found' };
-      try { const s = await chrome.tabs.sendMessage(all[0].id, { type: 'applykit:auto-status' }); return s ? { phase: s.phase, filled: s.filled, kept: s.kept, resume: s.resume, questions: s.questions, review: (s.review || []).map(r => (r.required ? '*' : '') + r.label.slice(0, 80)), upload: s.upload, profile: s.profile?.name, country: s.country, company: s.company, jobTitle: s.jobTitle } : { error: 'no status (ApplyKit not running here?)' }; }
+      try { const s = await chrome.tabs.sendMessage(all[0].id, { type: 'applykit:auto-status' }); return s ? { phase: s.phase, filled: s.filled, kept: s.kept, resume: s.resume, questions: s.questions, review: (s.review || []).map(r => (r.required ? '*' : '') + r.label.slice(0, 80)), upload: s.upload, profile: s.profile?.name, country: s.country, company: s.company, jobTitle: s.jobTitle } : { error: 'no status (JobFiller not running here?)' }; }
       catch (e) { return { error: e.message }; }
     }, url);
   } catch (e) { row.error = e.message.slice(0, 200); }

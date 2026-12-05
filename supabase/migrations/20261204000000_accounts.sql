@@ -1,4 +1,4 @@
--- ApplyKit accounts: Google sign-in (Supabase Auth), plan and AI allowance, synced settings and résumé backups.
+-- JobFiller accounts: Google sign-in (Supabase Auth), plan and AI allowance, synced settings and résumé backups.
 -- Every table is readable only by its owner. Plans and credits change only through the edge functions (service role).
 
 create table public.accounts (

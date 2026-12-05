@@ -76,11 +76,11 @@ export function Panel() {
   const head = searching
     ? <div className="flex items-center gap-2 p-3"><SearchField size="sm" autoFocus value={query} onChange={setQuery} placeholder="Copy a detail, answer or link…" className="flex-1" /><Button variant="quiet" size="sm" onClick={() => { setSearching(false); setQuery(''); }}>Cancel</Button></div>
     : <div className="flex items-center gap-2.5 px-4 py-3">
-      {s && web ? <Favicon url={tab?.favIconUrl} company={company} /> : <Tile tone="blue" size={34}>A</Tile>}
-      <div className="flex min-w-0 flex-1 flex-col"><b className="truncate text-sm font-semibold">{s && web ? company : 'ApplyKit'}</b>
+      {s && web ? <Favicon url={tab?.favIconUrl} company={company} /> : <Tile tone="blue" size={34}>J</Tile>}
+      <div className="flex min-w-0 flex-1 flex-col"><b className="truncate text-sm font-semibold">{s && web ? company : 'JobFiller'}</b>
         <span className="truncate text-xs text-ink-3">{s && web ? [s.jobTitle, s.platform && s.platform !== 'Standard form' ? s.platform : ''].filter(Boolean).join(' · ') || P.host(tab.url) : 'Filling progress'}</span></div>
       <IconButton icon="search" label="Search details and answers" onClick={() => setSearching(true)} />
-      <IconButton icon="panel" label="Open ApplyKit" onClick={() => openWindow('')} /></div>;
+      <IconButton icon="panel" label="Open JobFiller" onClick={() => openWindow('')} /></div>;
 
   let body;
   if (searching) body = query.trim() ? (results.length ? <List>{results.map((r, i) => <Row key={i} title={r.label} desc={String(r.value).slice(0, 140)} onClick={() => r.open ? openWindow('applications') : copy(r.value, r.label)}>

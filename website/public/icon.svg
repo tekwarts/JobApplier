@@ -1,40 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- ApplyKit: an application form being filled (checked rows) with an autofill bolt. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
   <defs>
-    <linearGradient id="bg" x1="14" y1="10" x2="114" y2="118" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#4f8bff"/><stop offset=".55" stop-color="#5b5cf6"/><stop offset="1" stop-color="#7c4dff"/>
+    <!-- Apple Light Porcelain Surface -->
+    <linearGradient id="appleBase" x1="64" y1="4" x2="64" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#F5F5F7" />
+      <stop offset="100%" stop-color="#E8E8ED" />
     </linearGradient>
-    <radialGradient id="shine" cx="36" cy="18" r="78" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+
+    <!-- Subtle top-down outer rim -->
+    <linearGradient id="appleRim" x1="64" y1="4" x2="64" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E5E5EA" />
+      <stop offset="100%" stop-color="#C7C7CC" />
+    </linearGradient>
+
+    <!-- Pure elevated paper surface -->
+    <linearGradient id="paperGrad" x1="64" y1="22" x2="64" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FAFAFC" />
+    </linearGradient>
+
+    <!-- Apple System Green to Deep Emerald -->
+    <linearGradient id="emeraldGrad" x1="69" y1="69" x2="107" y2="107" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34C759" />
+      <stop offset="55%" stop-color="#28B84C" />
+      <stop offset="100%" stop-color="#188C3B" />
+    </linearGradient>
+
+    <!-- Active auto-filled pill gradient -->
+    <linearGradient id="pillGrad" x1="42" y1="40" x2="68" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34C759" />
+      <stop offset="100%" stop-color="#1FA144" />
+    </linearGradient>
+
+    <!-- Top-down specular sheen on the emerald seal -->
+    <radialGradient id="sealSheen" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(88 76) rotate(90) scale(18)">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.38" />
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="bolt" x1="78" y1="64" x2="106" y2="112" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffd76a"/><stop offset="1" stop-color="#ff8f3d"/>
-    </linearGradient>
-    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#1b1464" flood-opacity=".35"/>
+
+    <!-- Two-stage Apple ambient + directional shadow for the document -->
+    <filter id="paperShadow" x="20" y="16" width="88" height="106" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.06" />
+      <feDropShadow dx="0" dy="8" stdDeviation="6.5" flood-color="#1D1D1F" flood-opacity="0.09" />
+    </filter>
+
+    <!-- Tinted shadow beneath the emerald seal -->
+    <filter id="sealShadow" x="62" y="64" width="52" height="54" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#15803D" flood-opacity="0.26" />
     </filter>
   </defs>
-  <rect x="8" y="8" width="112" height="112" rx="30" fill="url(#bg)"/>
-  <rect x="8" y="8" width="112" height="112" rx="30" fill="url(#shine)"/>
-  <rect x="8.75" y="8.75" width="110.5" height="110.5" rx="29.25" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1.5"/>
-  <!-- form card -->
-  <g filter="url(#lift)">
-    <rect x="30" y="26" width="58" height="72" rx="12" fill="#fff"/>
+
+  <!-- Continuous-Curvature Apple Squircle -->
+  <path d="M64 4C96 4 109 4 116.5 11.5C124 19 124 32 124 64C124 96 124 109 116.5 116.5C109 124 96 124 64 124C32 124 19 124 11.5 116.5C4 109 4 96 4 64C4 32 4 19 11.5 11.5C19 4 32 4 64 4Z" fill="url(#appleBase)" stroke="url(#appleRim)" stroke-width="1" />
+
+  <!-- Subtle Inner Top Catchlight -->
+  <path d="M64 5.2C95.5 5.2 108.2 5.2 115.6 12.4C122.8 19.8 122.8 32.5 122.8 64C122.8 95.5 122.8 108.2 115.6 115.6C108.2 122.8 95.5 122.8 64 122.8C32.5 122.8 19.8 122.8 12.4 115.6C5.2 108.2 5.2 95.5 5.2 64C5.2 32.5 5.2 19.8 12.4 12.4C19.8 5.2 32.5 5.2 64 5.2Z" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="1" />
+
+  <!-- Elevated Porcelain Application Card -->
+  <g filter="url(#paperShadow)">
+    <rect x="31" y="22" width="64" height="82" rx="14" fill="url(#paperGrad)" stroke="#E5E5EA" stroke-width="1" />
+
+    <!-- Auto-Filled Primary Field -->
+    <rect x="42" y="37" width="26" height="6" rx="3" fill="url(#pillGrad)" />
+
+    <!-- Subtle Auto-Fill Sparkle in Header -->
+    <path d="M79 34.5C79 38.2 80.3 39.5 84 39.5C80.3 39.5 79 40.8 79 44.5C79 40.8 77.7 39.5 74 39.5C77.7 39.5 79 38.2 79 34.5Z" fill="#28B84C" />
+
+    <!-- Precision Form Lines -->
+    <rect x="42" y="52" width="42" height="5" rx="2.5" fill="#E5E5EA" />
+    <rect x="42" y="64" width="30" height="5" rx="2.5" fill="#E5E5EA" />
   </g>
-  <g stroke-linecap="round">
-    <circle cx="43" cy="44" r="5" fill="#1fbf75"/>
-    <path d="m40.6 44.1 1.7 1.7 3.2-3.5" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/>
-    <path d="M54 44h22" stroke="#c9ccff" stroke-width="5"/>
-    <circle cx="43" cy="60" r="5" fill="#1fbf75"/>
-    <path d="m40.6 60.1 1.7 1.7 3.2-3.5" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/>
-    <path d="M54 60h16" stroke="#c9ccff" stroke-width="5"/>
-    <circle cx="43" cy="76" r="5" fill="none" stroke="#c9ccff" stroke-width="2.2"/>
-    <path d="M54 76h12" stroke="#e4e6ff" stroke-width="5"/>
+
+  <!-- Dimensional Emerald Seal -->
+  <g filter="url(#sealShadow)">
+    <circle cx="88" cy="88" r="18.5" fill="url(#emeraldGrad)" stroke="#FFFFFF" stroke-width="2.5" />
+    <circle cx="88" cy="88" r="17.25" fill="url(#sealSheen)" />
+    <path d="M80.5 88.5L85.5 93.5L96 82.5" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
   </g>
-  <!-- autofill bolt badge -->
-  <g filter="url(#lift)">
-    <circle cx="90" cy="90" r="21" fill="url(#bolt)"/>
-  </g>
-  <circle cx="90" cy="90" r="21" fill="none" stroke="#fff" stroke-width="3.5"/>
-  <path d="M93.5 76.5 81.5 92h8.2l-2.8 12.5 12.6-16.3h-8.4z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
 </svg>

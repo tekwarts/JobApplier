@@ -7,7 +7,7 @@ export function StoreButton({ children = 'Add to Chrome', variant = 'primary', c
 
 export function Nav({ sections = false }) {
   return <header className="nav"><div className="wrap">
-    <a className="brand" href="/"><img src="/icon.svg" alt="" />ApplyKit</a>
+    <a className="brand" href="/"><img src="/icon.svg" alt="" />JobFiller</a>
     <nav aria-label="Sections">{sections ? <>
       <a href="#story">How it works</a><a href="#privacy">Privacy</a><a href="#pricing">Pricing</a></> : null}</nav>
     <StoreButton className="btn-sm" />
@@ -16,8 +16,8 @@ export function Nav({ sections = false }) {
 
 export function Footer() {
   return <footer><div className="wrap">
-    <a className="brand small" href="/"><img src="/icon.svg" alt="" />ApplyKit</a>
-    <span>© {new Date().getFullYear()} ApplyKit</span>
+    <a className="brand small" href="/"><img src="/icon.svg" alt="" />JobFiller</a>
+    <span>© {new Date().getFullYear()} JobFiller</span>
     <div className="links"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href={`mailto:${SUPPORT}`}>Contact</a></div>
   </div></footer>;
 }

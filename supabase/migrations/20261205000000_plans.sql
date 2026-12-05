@@ -1,15 +1,15 @@
 -- Plans v2: Free, Pro (monthly or yearly) and the Sprint Pass (30 days, one payment, never renews).
--- ApplyKit AI is counted per application, not per request: every question on one application (all of a Workday
--- flow's steps) counts once. Résumé reads by ApplyKit AI are a paid-plan feature with a fair-use cap.
+-- JobFiller AI is counted per application, not per request: every question on one application (all of a Workday
+-- flow's steps) counts once. Résumé reads by JobFiller AI are a paid-plan feature with a fair-use cap.
 
 alter table public.accounts drop constraint if exists accounts_plan_check;
 alter table public.accounts add constraint accounts_plan_check check (plan in ('free', 'pro', 'pass'));
 alter table public.accounts add column if not exists pass_ends_at timestamptz;      -- Sprint Pass: when it ends
 alter table public.accounts add column if not exists plan_interval text;            -- Pro: 'month' or 'year'
 alter table public.accounts add column if not exists cv_used integer not null default 0;
-comment on column public.accounts.ai_used is 'Applications answered with ApplyKit AI in the current period';
+comment on column public.accounts.ai_used is 'Applications answered with JobFiller AI in the current period';
 
--- One row per application answered with ApplyKit AI in a period. app_key is a hash of the page address made by the
+-- One row per application answered with JobFiller AI in a period. app_key is a hash of the page address made by the
 -- extension; the address itself never reaches the server.
 create table if not exists public.ai_apps (
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -44,7 +44,7 @@ begin
 end $$;
 revoke all on function public.plan_now from public, anon, authenticated;
 
--- Takes one ApplyKit AI request. task 'answers' counts the application `app` once per period (later requests for it are
+-- Takes one JobFiller AI request. task 'answers' counts the application `app` once per period (later requests for it are
 -- free, up to per_app, so an application is never cut off halfway); task 'cv' needs a paid plan and counts against
 -- cv_limit. Returns 'ok', 'limit' (allowance used up) or 'plan' (not on this plan). Service role only.
 create or replace function public.use_ai_app(uid uuid, task text, app text, free_apps integer, pro_apps integer, pass_apps integer, cv_limit integer, per_app integer)

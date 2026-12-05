@@ -39,9 +39,9 @@ async function take(file) {
   try {
     const result = await ApplyKitResumeImport.read(file);
     const resume = result.resume; draft = result.draft;
-    // Signed in: ApplyKit AI reads it too, and its reading wins where it has a value.
+    // Signed in: JobFiller AI reads it too, and its reading wins where it has a value.
     if (signedIn && resume?.extraction?.text && globalThis.ApplyKitAI) {
-      $('drop-sub').textContent = 'ApplyKit AI is reading it…';
+      $('drop-sub').textContent = 'JobFiller AI is reading it…';
       try { const { profile } = await ApplyKitClient.request({ type: 'account:ai-extract', text: resume.extraction.text, file: file.name });
         const merged = ApplyKitAI.merge(draft, profile).profile; draft = { ...merged, id: draft.id, resumeId: draft.resumeId, name: merged.jobTitle || draft.name, updatedAt: Date.now() }; } catch {}
     }
@@ -125,7 +125,7 @@ $('countries-next').onclick = async () => {
 if (OB.accounts) {
   $('privacy').href = `${CFG.siteUrl}/privacy.html`;
   const FREE = globalThis.ApplyKitPlans?.PLANS.free;
-  if (FREE) $('backup-note').firstChild.textContent = `Optional. Sync across computers, plus ${FREE.aiApps} applications a month with ApplyKit AI, free. `;
+  if (FREE) $('backup-note').firstChild.textContent = `Optional. Sync across computers, plus ${FREE.aiApps} applications a month with JobFiller AI, free. `;
   ApplyKitClient.request({ type: 'account:state' }).then(s => { signedIn = Boolean(s?.account); $('backup').hidden = signedIn; }).catch(() => { $('backup').hidden = false; });
   $('google').onclick = async () => {
     $('google').disabled = true; $('google-label').textContent = 'Opening Google…'; $('auth-error').hidden = true;

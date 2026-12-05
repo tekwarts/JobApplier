@@ -1,4 +1,4 @@
-// Common questions & answers: what ApplyKit answers the same way on every application. Each starts from a sensible
+// Common questions & answers: what JobFiller answers the same way on every application. Each starts from a sensible
 // default (ApplyKitPolicy.defaults) and can be changed; a changed answer says so and resets in one click. "Ask me" leaves
 // the question for you in the dock. Your own questions sit under "Your questions".
 import { useMemo, useState } from 'react';
@@ -96,7 +96,7 @@ export function Common({ S, act }) {
 
   return <div className="grid gap-5">
     <PageTitle title="Common questions & answers"><Chip tone="blue">{changedN} changed by you</Chip></PageTitle>
-    <p className="-mt-3 mb-0 max-w-[720px] text-sm text-ink-3">ApplyKit answers these the same way on every application. Each starts with a sensible default; change any of them. “Ask me” leaves the question for you in the dock.</p>
+    <p className="-mt-3 mb-0 max-w-[720px] text-sm text-ink-3">JobFiller answers these the same way on every application. Each starts with a sensible default; change any of them. “Ask me” leaves the question for you in the dock.</p>
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)] max-lg:gap-4">
       <nav aria-label="Topics" className="sticky top-4 grid min-w-0 gap-0.5 max-lg:static max-lg:grid-flow-col max-lg:justify-start max-lg:overflow-x-auto max-lg:pb-1 max-lg:[scrollbar-width:none] max-md:-mx-4 max-md:px-4">
         {cats.map(c => <button key={c.id} type="button" aria-pressed={c.id === cur.id && !query} onClick={() => { setCat(c.id); setQ(''); }}

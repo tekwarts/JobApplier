@@ -1,8 +1,8 @@
-// Shared by the ApplyKit edge functions: CORS, JSON replies, the signed-in user and plan limits.
+// Shared by the JobFiller edge functions: CORS, JSON replies, the signed-in user and plan limits.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 export const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-// ApplyKit AI allowances (keep in step with extension/plans.js and website/src/config.js). Applications per period
+// JobFiller AI allowances (keep in step with extension/plans.js and website/src/config.js). Applications per period
 // (calendar month; a Sprint Pass's own 30 days), résumé reads per period on paid plans, and a per-application cap on
 // requests so one application can't be stretched without end.
 const n = (name: string, fallback: number) => Number(Deno.env.get(name) || fallback);

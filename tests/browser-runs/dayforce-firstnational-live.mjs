@@ -1,5 +1,5 @@
 // Run with: ego-browser nodejs < tests/browser-runs/dayforce-firstnational-live.mjs  (TaskSpace named "applykit dayforce firstnational" in the
-// "Default" ego profile, which has no ApplyKit). Injects the extension with a mock profile, no resume; never submits.
+// "Default" ego profile, which has no JobFiller). Injects the extension with a mock profile, no resume; never submits.
 const fs = await import("node:fs/promises");
 const root = "/Users/lixiong/Desktop/JobApplyAssistant/extension/";
 const names = ['react-select-bridge','rules','history-rules','adapters','application-policy','question-engine','page-context','language-model','history-platforms','form-engine','upload-manager','workday-auth','application-tracker','auto-bootstrap'];

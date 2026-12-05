@@ -1,4 +1,4 @@
-// ApplyKit 4.0 fill model: the pure rules behind the Fill panel and the Résumé workspace. No DOM, no Chrome APIs.
+// JobFiller 4.0 fill model: the pure rules behind the Fill panel and the Résumé workspace. No DOM, no Chrome APIs.
 //
 //   chip(source)            → where a filled value came from: résumé · profile · rule · guess · you · missing
 //   ledger(status)          → a page's fields grouped for the Fill panel (needs you, check, then by source)

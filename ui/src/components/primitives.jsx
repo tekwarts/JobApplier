@@ -1,4 +1,4 @@
-// The smallest building blocks. Everything visible in ApplyKit is built from these, never from bare HTML controls.
+// The smallest building blocks. Everything visible in JobFiller is built from these, never from bare HTML controls.
 import { ICONS, TONES, toneRing } from '../lib/icons.js';
 import { SHAPES, flagCode } from '../lib/flags.js';
 import { cx } from '../lib/cx.js';

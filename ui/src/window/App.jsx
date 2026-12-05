@@ -1,4 +1,4 @@
-// The ApplyKit window: a quiet sidebar — Profiles (each one listed), Common Q&A, Learned Q&A, Accounts, LLM API,
+// The JobFiller window: a quiet sidebar — Profiles (each one listed), Common Q&A, Learned Q&A, Accounts, LLM API,
 // and, set apart below, Application history. There are no settings: every job site is supported by default.
 // Routes: #profiles[/<id>|/new] #common #learned #accounts #llm #history[/<stage>] #application/<id>. Older links
 // (#about #resumes #resume/<id> #answers #applications #settings #sites …) land on the matching section.
@@ -27,7 +27,7 @@ function parse(hash) {
   return { pane: PANE_OF[head] || 'profiles' };
 }
 export const go = hash => { if (location.hash.slice(1) === hash) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
-const TITLES = { profiles: 'Profiles', common: 'Common Q&A', learned: 'Learned Q&A', accounts: 'Job-site logins', llm: 'LLM API', history: 'Application history', account: 'ApplyKit account' };
+const TITLES = { profiles: 'Profiles', common: 'Common Q&A', learned: 'Learned Q&A', accounts: 'Job-site logins', llm: 'LLM API', history: 'Application history', account: 'JobFiller account' };
 
 export function App() {
   const { S, files } = useData(), toast = useToast(), act = actions(toast);
@@ -36,7 +36,7 @@ export function App() {
   useEffect(() => { setMenu(false); }, [route]);
   useEffect(() => { if (!menu) return; const k = e => { if (e.key === 'Escape') setMenu(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [menu]);
   useEffect(() => { const on = () => { const r = parse(location.hash); setRoute(r); if (r.add) { setAdding(true); history.replaceState(null, '', '#profiles'); } }; on(); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
-  useEffect(() => { document.title = TITLES[route.pane] + ' · ApplyKit'; }, [route.pane]);
+  useEffect(() => { document.title = TITLES[route.pane] + ' · JobFiller'; }, [route.pane]);
   if (!S) return <div className="min-h-screen bg-canvas" />;
   const curProfile = S.profiles.find(p => p.id === route.profile) || S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0];
   const link = (pane, label, icon, count, attn) => <a href={'#' + pane} aria-current={route.pane === pane ? 'page' : undefined}
@@ -48,10 +48,10 @@ export function App() {
   return <div className="grid h-screen grid-cols-[232px_minmax(0,1fr)] bg-canvas text-ink max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)]">
     <header className="flex h-14 items-center gap-2 border-b border-[#ECECE9] bg-side px-2 md:hidden">
       <IconButton icon="menu" label="Menu" size={40} aria-expanded={menu} onClick={() => setMenu(true)} />
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-semibold"><Tile tone="blue" size={24}>A</Tile><span className="truncate">{TITLES[route.pane]}</span></span></header>
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-semibold"><Tile tone="blue" size={24}>J</Tile><span className="truncate">{TITLES[route.pane]}</span></span></header>
     {menu ? <div aria-hidden="true" className="fixed inset-0 z-40 bg-[rgba(20,24,32,.25)] md:hidden" onClick={() => setMenu(false)} /> : null}
-    <nav aria-label="ApplyKit" className={cx('flex h-screen flex-col gap-0.5 overflow-auto border-r border-[#ECECE9] bg-side px-3 py-[18px] max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[272px] max-md:max-w-[85vw] max-md:shadow-pop max-md:transition-transform', !menu && 'max-md:-translate-x-full max-md:invisible')}>
-      <div className="flex items-center gap-2.5 px-2.5 pb-[18px] pt-1 text-[15px] font-bold"><Tile tone="blue" size={26}>A</Tile><span className="flex-1">ApplyKit</span><IconButton icon="x" label="Close menu" className="md:hidden" onClick={() => setMenu(false)} /></div>
+    <nav aria-label="JobFiller" className={cx('flex h-screen flex-col gap-0.5 overflow-auto border-r border-[#ECECE9] bg-side px-3 py-[18px] max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[272px] max-md:max-w-[85vw] max-md:shadow-pop max-md:transition-transform', !menu && 'max-md:-translate-x-full max-md:invisible')}>
+      <div className="flex items-center gap-2.5 px-2.5 pb-[18px] pt-1 text-[15px] font-bold"><Tile tone="blue" size={26}>J</Tile><span className="flex-1">JobFiller</span><IconButton icon="x" label="Close menu" className="md:hidden" onClick={() => setMenu(false)} /></div>
       {accountsOn() ? <a href="#account" aria-current={route.pane === 'account' ? 'page' : undefined}
         className={cx('mb-3 flex h-12 items-center gap-2.5 rounded-xl px-2.5 text-sm no-underline transition', route.pane === 'account' ? 'bg-white shadow-[0_0_0_1px_#E8E8E5,0_1px_3px_rgba(16,24,40,.05)]' : 'hover:bg-[#EFEFEC]')}>
         {S.account?.avatar ? <img src={S.account.avatar} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full" /> : <Tile icon="user" tone="blue" size={28} round />}

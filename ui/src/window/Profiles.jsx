@@ -146,9 +146,9 @@ function Entry({ kind, e, i, folded, onFold, commit, remove, draft }) {
 export function AddProfile({ open, onClose, S, act, go, toast }) {
   const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [over, setOver] = useState(false), base = S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0];
   const ai = S.aiSettings || {}, own = aiReady(ai, 'cv') && ai.auto !== false;
-  // Signed in on Pro or a Sprint Pass without a key of their own: ApplyKit AI reads the CV.
+  // Signed in on Pro or a Sprint Pass without a key of their own: JobFiller AI reads the CV.
   const ent = entOf(S), full = !globalThis.ApplyKitPlans?.canAddProfile(ent, S.profiles.length) && Number.isFinite(ent.profiles);
-  const hosted = !own && Boolean(S.account) && ent.aiResume && ai.hosted !== false && ai.auto !== false, useAI = own || hosted, who = own ? aiLabel(ai) : 'ApplyKit AI';
+  const hosted = !own && Boolean(S.account) && ent.aiResume && ai.hosted !== false && ai.auto !== false, useAI = own || hosted, who = own ? aiLabel(ai) : 'JobFiller AI';
   const add = async p => { const id = await act.addProfile(p); onClose(); go('profiles/' + encodeURIComponent(id)); };
   // The built-in reader always runs; with an LLM API set up, the model's reading wins where it has a value.
   const read = async file => { if (!file) return; setErr(''); setBusy(`Reading ${file.name}…`);
@@ -189,7 +189,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
   useEffect(() => { setPending(null); setDrafts({}); setConfirm(false); setRenaming(false); setActive('contact'); if (mid.current) mid.current.scrollTop = 0; }, [p?.id]);
   useEffect(() => { document.getElementById('pv-' + active)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [active]);
   if (!p) return <div className="grid h-full place-items-center p-10"><div className="grid max-w-sm justify-items-center gap-3 text-center"><Tile icon="user" tone="blue" size={52} round />
-    <h1 className="m-0 text-2xl font-bold">Create your first profile</h1><p className="m-0 text-sm text-ink-3">Drop your CV and ApplyKit learns your story in under a minute.</p><Button icon="upload" onClick={() => go('profiles/new')}>New profile</Button></div></div>;
+    <h1 className="m-0 text-2xl font-bold">Create your first profile</h1><p className="m-0 text-sm text-ink-3">Drop your CV and JobFiller learns your story in under a minute.</p><Button icon="upload" onClick={() => go('profiles/new')}>New profile</Button></div></div>;
 
   const file = fileFor(S, files, p), isPdf = file && /\.pdf$/i.test(file.name), mode = isPdf ? left : 'preview';
   const work = Array.isArray(p.workHistory) ? p.workHistory : [], edu = Array.isArray(p.education) ? p.education : [], skills = skillsOf(p), others = S.profiles.filter(o => o.id !== p.id);

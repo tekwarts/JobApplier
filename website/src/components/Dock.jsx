@@ -1,4 +1,4 @@
-// A picture of ApplyKit's dock, drawn to match the real one (ui/src/dock/Dock.jsx): one white card at the bottom of the
+// A picture of JobFiller's dock, drawn to match the real one (ui/src/dock/Dock.jsx): one white card at the bottom of the
 // page with a bar (progress ring or check · what's happening · "Filling as" profile chip · one button · fold · more) and,
 // above it in the same card, an optional sheet (the profile picker, what the employer will receive…).
 import { useEffect, useRef, useState } from 'react';
@@ -14,7 +14,7 @@ const C = 2 * Math.PI * 12;
 export const Ring = ({ p = 0 }) => <svg className="kd-glyph" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12" fill="none" stroke="#E6ECFB" strokeWidth="3.5" />
   <circle cx="15" cy="15" r="12" fill="none" stroke="#3366F0" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.max(0, Math.min(1, p)))} transform="rotate(-90 15 15)" style={{ transition: 'stroke-dashoffset .25s linear' }} /></svg>;
 export const Check = () => <span className="kd-glyph kd-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>;
-export const Logo = () => <span className="kd-glyph kd-logo" aria-hidden="true">A</span>;
+export const Logo = () => <span className="kd-glyph kd-logo" aria-hidden="true">J</span>;
 export const Avatar = ({ size = 32 }) => <span className="kd-av" style={{ width: size, height: size, fontSize: Math.round(size * .36) }} aria-hidden="true">SR</span>;
 
 export function ProfileChip({ profile, onClick, open, pulse }) {
@@ -34,7 +34,7 @@ export function Picker({ value, onPick }) {
     <p className="kd-note">Switching updates the fields that come from your profile. Anything you typed stays.</p></>;
 }
 
-// The real dock marks an answer ApplyKit's AI wrote with this pill, in its review sheet (never on the page itself).
+// The real dock marks an answer JobFiller's AI wrote with this pill, in its review sheet (never on the page itself).
 export const AiMark = () => <span className="kd-ai" title="Written by AI. Check it before you submit."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>AI</span>;
 
 // "What <company> will receive": the sheet the real dock shows on the last page. During the automatic Submit
@@ -44,7 +44,7 @@ export function Review({ company, rows, profile, button = 'Submit', progress = n
   useEffect(() => { const el = list.current; if (el && progress !== null) el.scrollTop = (el.scrollHeight - el.clientHeight) * progress; }, [progress]);
   return <><div className="kd-sheet-h kd-rh"><b>What {company} will receive</b>{profile ? <ProfileChip profile={profile} /> : null}</div>
     <dl ref={list} className={`kd-review${progress !== null ? ' tall' : ''}`}>{rows.map(([k, v, ai], i) => <div key={k + i}><dt>{ai ? <><AiMark /> </> : null}{k}</dt><dd>{v}</dd></div>)}</dl>
-    <p className="kd-note">{progress !== null ? 'Touch this list, or anywhere on the page, to stop and check it yourself. ' : ''}ApplyKit presses {company}’s own “{button}” button, nothing else.</p></>;
+    <p className="kd-note">{progress !== null ? 'Touch this list, or anywhere on the page, to stop and check it yourself. ' : ''}JobFiller presses {company}’s own “{button}” button, nothing else.</p></>;
 }
 
 // The success check after Submit, as in the real dock.

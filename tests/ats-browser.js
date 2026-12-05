@@ -40,5 +40,5 @@
     assert(fixture.querySelectorAll('input[name="company"]').length === 2, 'History rows were not created'); assert(fixture.querySelectorAll('input[name="company"]')[1].value === 'Maple', 'Second entry missing'); assert(!submitted, 'Application submitted');
   });
   window.testResults = results;
-  document.title = results.every(r => r.pass) ? 'PASS — ApplyKit browser checks' : 'FAIL — ApplyKit browser checks';
+  document.title = results.every(r => r.pass) ? 'PASS — JobFiller browser checks' : 'FAIL — JobFiller browser checks';
 })();

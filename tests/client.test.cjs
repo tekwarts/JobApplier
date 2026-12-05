@@ -17,6 +17,6 @@ test('resume file operations bypass the worker completely', async () => {
 });
 test('empty worker responses and worker exceptions have actionable errors', async()=>{
   await assert.rejects(()=>client().request({type:'application:fill'}),/background worker did not reply.*Reload/);
-  await assert.rejects(()=>client(async()=>{throw new Error('Extension context invalidated');}).request({type:'application:fill'}),/Reload ApplyKit.*Extension context invalidated/);
+  await assert.rejects(()=>client(async()=>{throw new Error('Extension context invalidated');}).request({type:'application:fill'}),/Reload JobFiller.*Extension context invalidated/);
   await assert.rejects(()=>client(async()=>({ok:false,error:'Choose a profile'})).request({type:'application:fill'}),/Choose a profile/);
 });

@@ -1,4 +1,4 @@
-// Your ApplyKit account (optional): Google sign-in, the plan and its ApplyKit AI allowance, cloud sync, and deleting
+// Your JobFiller account (optional): Google sign-in, the plan and its JobFiller AI allowance, cloud sync, and deleting
 // it all. The background worker holds the session (extension/account.js, extension/sync.js); this page only sends
 // account:* requests and shows chrome.storage.local `account`, `accountPrefs` and `syncMeta`.
 import { useEffect, useState } from 'react';
@@ -22,12 +22,12 @@ function SignedOut({ toast }) {
   const [busy, setBusy] = useState(false);
   const signIn = async () => { setBusy(true); try { await ask({ type: 'account:sign-in' }); toast('Signed in. Your data is syncing.'); } catch (e) { toast(e.message); } finally { setBusy(false); } };
   const P = globalThis.ApplyKitPlans?.PLANS || {};
-  const perks = [['spark', 'AI answers without an API key', `${P.free?.aiApps} applications a month with ApplyKit AI, free. ${P.pro?.aiApps} on Pro.`],
+  const perks = [['spark', 'AI answers without an API key', `${P.free?.aiApps} applications a month with JobFiller AI, free. ${P.pro?.aiApps} on Pro.`],
     ['upload', 'Back up and sync', 'Profiles, résumés, answers and history, on every computer you sign in on.'],
     ['lock', 'Still private', 'Job-site passwords and API keys never leave this browser.']];
   return <section className="grid max-w-[640px] gap-6 rounded-[26px] bg-white p-8 shadow-card max-sm:p-5">
-    <div className="grid gap-2"><h2 className="m-0 text-[22px] font-bold tracking-[-.015em]">Sign in to ApplyKit</h2>
-      <p className="m-0 text-sm text-ink-3">Optional. ApplyKit fills applications without an account; signing in adds these.</p></div>
+    <div className="grid gap-2"><h2 className="m-0 text-[22px] font-bold tracking-[-.015em]">Sign in to JobFiller</h2>
+      <p className="m-0 text-sm text-ink-3">Optional. JobFiller fills applications without an account; signing in adds these.</p></div>
     <ul className="m-0 grid list-none gap-4 p-0">{perks.map(([icon, title, sub]) => <li key={title} className="flex gap-3.5"><Tile icon={icon} tone="blue" size={34} />
       <div><b className="block text-[14.5px] font-semibold">{title}</b><span className="text-[13px] text-ink-3">{sub}</span></div></li>)}</ul>
     <GoogleButton onClick={signIn} busy={busy} className="justify-self-start" />
@@ -35,8 +35,8 @@ function SignedOut({ toast }) {
   </section>;
 }
 
-// The plan card: what this plan includes, its ApplyKit AI allowance (counted per application), the switches for
-// ApplyKit AI, and the way up: Pro (monthly or yearly) or a Sprint Pass.
+// The plan card: what this plan includes, its JobFiller AI allowance (counted per application), the switches for
+// JobFiller AI, and the way up: Pro (monthly or yearly) or a Sprint Pass.
 const PL = () => globalThis.ApplyKitPlans;
 export const entOf = S => PL()?.entitlements(S.account, accountsOn()) || { id: 'local', profiles: Infinity, aiResume: true };
 function Offer({ busy, bill, pass }) {
@@ -47,7 +47,7 @@ function Offer({ busy, bill, pass }) {
         <span className="text-[12.5px] text-ink-2">{year ? `${P.pro.price.year} a year (${P.pro.price.yearPerMonth}/month)` : `${P.pro.price.month} a month`} · cancel anytime</span></div>
         <div role="group" aria-label="Billing period" className="flex rounded-full bg-white p-0.5 text-[12.5px] font-semibold shadow-field">
           {[['Yearly', true], ['Monthly', false]].map(([l, v]) => <button key={l} type="button" aria-pressed={year === v} onClick={() => setYear(v)} className={cx('rounded-full px-3 py-1', year === v ? 'bg-accent text-white' : 'text-ink-2')}>{l}</button>)}</div></div>
-      <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px] text-ink-2">{[`${P.pro.aiApps} applications with ApplyKit AI a month`, 'Unlimited profiles', 'ApplyKit AI reads your résumé'].map(x =>
+      <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px] text-ink-2">{[`${P.pro.aiApps} applications with JobFiller AI a month`, 'Unlimited profiles', 'JobFiller AI reads your résumé'].map(x =>
         <li key={x} className="flex items-center gap-2"><Icon name="check" size={13} className="text-accent" />{x}</li>)}</ul>
       <Button icon="zap" className="justify-self-start" disabled={!!busy} onClick={() => bill('checkout', { plan: 'pro', interval: year ? 'year' : 'month' })}>{busy === 'pro' ? 'Opening…' : 'Upgrade to Pro'}</Button></div>
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-tint p-4"><div className="min-w-0 flex-1"><b className="block text-[14.5px]">{pass ? 'Add 30 days' : 'Sprint Pass'} · {P.pass.price}</b>
@@ -60,23 +60,23 @@ function Plan({ S, toast }) {
   const own = Boolean(ai.provider && String(ai.keys?.[ai.provider] || '').trim());
   const [busy, setBusy] = useState('');
   const bill = async (action, opts = {}) => { setBusy(opts.plan || action); try { await ask({ type: 'account:billing', action, ...opts }); } catch (e) { toast(e.message); } finally { setBusy(''); } };
-  const hosted = v => chrome.storage.local.set({ aiSettings: { ...ai, hosted: v } }).then(() => toast(v ? 'ApplyKit AI answers when you have no API key' : 'ApplyKit AI is off'));
+  const hosted = v => chrome.storage.local.set({ aiSettings: { ...ai, hosted: v } }).then(() => toast(v ? 'JobFiller AI answers when you have no API key' : 'JobFiller AI is off'));
   const status = ent.id === 'pro' ? <Chip tone="good" icon="check">{a.renews ? `Renews ${prettyDay(a.renews)}` : 'Active'}{a.interval === 'year' ? ' · yearly' : a.interval === 'month' ? ' · monthly' : ''}</Chip>
     : ent.id === 'pass' ? <Chip tone="good" icon="clock">Ends {prettyDay(a.passEnds)}</Chip> : null;
-  return <Card tone={paid ? 'green' : 'blue'} icon="spark" title={ent.id === 'pro' ? 'ApplyKit Pro' : ent.id === 'pass' ? 'Sprint Pass' : 'Free plan'} action={status}>
+  return <Card tone={paid ? 'green' : 'blue'} icon="spark" title={ent.id === 'pro' ? 'JobFiller Pro' : ent.id === 'pass' ? 'Sprint Pass' : 'Free plan'} action={status}>
     <div className="grid gap-4">
-      <div className="grid gap-2"><div className="flex items-baseline justify-between text-sm"><span className="text-ink-2">Applications with ApplyKit AI {ent.id === 'pass' ? 'on this pass' : 'this month'}</span><b className="tabular-nums">{used} / {limit}</b></div>
+      <div className="grid gap-2"><div className="flex items-baseline justify-between text-sm"><span className="text-ink-2">Applications with JobFiller AI {ent.id === 'pass' ? 'on this pass' : 'this month'}</span><b className="tabular-nums">{used} / {limit}</b></div>
         <div className="h-2 overflow-hidden rounded-full bg-[#ECEDEF]"><div className={cx('h-2 rounded-full transition-all', used >= limit ? 'bg-bad' : used >= limit * .8 ? 'bg-warn-dot' : 'bg-accent')} style={{ width: `${limit ? Math.max(2, used / limit * 100) : 0}%` }} /></div>
         <span className="text-[12.5px] text-ink-3">{own ? 'You use your own API key: free and unlimited, nothing is counted.' : `Every question on one application counts once, however many there are. ${ent.id === 'pass' ? 'Lasts until the pass ends.' : 'Resets on the 1st.'}`}</span></div>
       <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px]">
         {[['Autofill on every site', true, 'Unlimited, on every plan'], ['Profiles', true, Number.isFinite(ent.profiles) ? `Up to ${ent.profiles} (${S.profiles.length} used)` : 'Unlimited'],
-          ['ApplyKit AI reads your résumé', ent.aiResume, ent.aiResume ? 'Included' : 'Pro and Sprint Pass. The built-in reader is free.'],
+          ['JobFiller AI reads your résumé', ent.aiResume, ent.aiResume ? 'Included' : 'Pro and Sprint Pass. The built-in reader is free.'],
           ['Continues pages and submits for you', true, 'Every plan, and you can always stop it'],
           ['Backup, sync and history', true, 'Every plan']].map(([t, on, d]) =>
           <li key={t} className="flex items-start gap-2"><Icon name={on ? 'check' : 'lock'} size={13} className={cx('mt-1', on ? 'text-good' : 'text-ink-4')} /><span><b className="font-medium">{t}</b> <span className="text-ink-3">· {d}</span></span></li>)}</ul>
       <div className="grid gap-3 border-t border-[#F1F2F4] pt-3">
-        <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><b className="block text-sm font-medium">Answer with ApplyKit AI</b><span className="text-[12.5px] text-ink-3">When you have no API key of your own</span></div>
-          <Switch checked={ai.hosted !== false} label="Answer with ApplyKit AI" onChange={hosted} /></div>
+        <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><b className="block text-sm font-medium">Answer with JobFiller AI</b><span className="text-[12.5px] text-ink-3">When you have no API key of your own</span></div>
+          <Switch checked={ai.hosted !== false} label="Answer with JobFiller AI" onChange={hosted} /></div>
 </div>
       {ent.id === 'pro' ? <Button variant="tint" icon="settings" className="justify-self-start" disabled={!!busy} onClick={() => bill('portal')}>{busy ? 'Opening…' : 'Manage billing'}</Button>
         : <Offer busy={busy} bill={bill} pass={ent.id === 'pass'} />}
@@ -87,7 +87,7 @@ function Sync({ S, toast }) {
   const on = S.accountPrefs?.sync !== false, m = S.syncMeta || {}, [busy, setBusy] = useState(false), [wipe, setWipe] = useState(false);
   const toggle = async v => { await chrome.storage.local.set({ accountPrefs: { ...S.accountPrefs, sync: v } }); toast(v ? 'Sync is on' : 'Sync is off. Your cloud copy stays until you delete it.'); if (v) ask({ type: 'account:sync' }).catch(e => toast(e.message)); };
   const now = async () => { setBusy(true); try { await ask({ type: 'account:sync' }); toast('Synced'); } catch (e) { toast(e.message); } finally { setBusy(false); } };
-  const doWipe = async () => { setWipe(false); try { await ask({ type: 'account:wipe-sync' }); toast('Your synced data was deleted from ApplyKit’s servers. This computer keeps its copy.'); } catch (e) { toast(e.message); } };
+  const doWipe = async () => { setWipe(false); try { await ask({ type: 'account:wipe-sync' }); toast('Your synced data was deleted from JobFiller’s servers. This computer keeps its copy.'); } catch (e) { toast(e.message); } };
   return <Card tone="blue" icon="upload" title="Backup & sync" action={<Switch checked={on} label="Sync" onChange={toggle} />}>
     <div className="grid gap-3 text-sm">
       <p className="m-0 text-ink-2">Profiles, résumés, Q&A answers, preferences and application history.</p>
@@ -98,7 +98,7 @@ function Sync({ S, toast }) {
       <Button variant="quiet" size="sm" className="justify-self-start" onClick={() => setWipe(true)}>Delete synced data…</Button>
     </div>
     <Dialog open={wipe} onClose={() => setWipe(false)} title="Delete synced data?">
-      <p className="m-0 text-sm text-ink-2">Removes your profiles, résumés and answers from ApplyKit’s servers and turns sync off. This computer keeps its copy.</p>
+      <p className="m-0 text-sm text-ink-2">Removes your profiles, résumés and answers from JobFiller’s servers and turns sync off. This computer keeps its copy.</p>
       <div className="flex justify-end gap-2"><Button variant="tint" onClick={() => setWipe(false)}>Cancel</Button><Button variant="danger" onClick={doWipe}>Delete</Button></div></Dialog>
   </Card>;
 }
@@ -108,10 +108,10 @@ export function Account({ S, toast }) {
   // Fresh plan usage and a sync round whenever this page opens.
   useEffect(() => { if (a && accountsOn()) ask({ type: 'account:refresh' }).catch(() => {}); }, [Boolean(a)]);
   const out = async () => { await ask({ type: 'account:sign-out' }); toast('Signed out. Everything on this computer stays.'); };
-  const remove = async () => { setDel(false); try { await ask({ type: 'account:delete' }); toast('Your ApplyKit account and its cloud data were deleted.'); } catch (e) { toast(e.message); } };
+  const remove = async () => { setDel(false); try { await ask({ type: 'account:delete' }); toast('Your JobFiller account and its cloud data were deleted.'); } catch (e) { toast(e.message); } };
   return <div className="grid gap-5">
-    <PageTitle title="ApplyKit account" />
-    {!accountsOn() ? <p className="m-0 max-w-[640px] rounded-2xl bg-white p-5 text-sm text-ink-3 shadow-card">This copy of ApplyKit runs without accounts. Everything stays on this computer.</p>
+    <PageTitle title="JobFiller account" />
+    {!accountsOn() ? <p className="m-0 max-w-[640px] rounded-2xl bg-white p-5 text-sm text-ink-3 shadow-card">This copy of JobFiller runs without accounts. Everything stays on this computer.</p>
       : !a ? <SignedOut toast={toast} />
       : <>
         <section className="flex flex-wrap items-center gap-4 rounded-[22px] bg-white p-[18px] shadow-card">
@@ -119,8 +119,8 @@ export function Account({ S, toast }) {
           <div className="min-w-0 flex-1"><b className="block truncate text-[16px] font-semibold">{a.name || a.email}</b><span className="block truncate text-[13px] text-ink-3">{a.email} · Google</span></div>
           <Button variant="tint" onClick={out}>Sign out</Button></section>
         <div className="grid items-start gap-[18px] lg:grid-cols-2"><Plan S={S} toast={toast} /><Sync S={S} toast={toast} /></div>
-        <button type="button" onClick={() => setDel(true)} className="justify-self-start text-[13px] text-bad hover:underline">Delete my ApplyKit account…</button>
-        <Dialog open={del} onClose={() => setDel(false)} title="Delete your ApplyKit account?">
+        <button type="button" onClick={() => setDel(true)} className="justify-self-start text-[13px] text-bad hover:underline">Delete my JobFiller account…</button>
+        <Dialog open={del} onClose={() => setDel(false)} title="Delete your JobFiller account?">
           <p className="m-0 text-sm text-ink-2">Cancels any subscription and permanently deletes your account and everything synced to it. Profiles on this computer stay.</p>
           <div className="flex justify-end gap-2"><Button variant="tint" onClick={() => setDel(false)}>Cancel</Button><Button variant="danger" onClick={remove}>Delete account</Button></div></Dialog>
       </>}

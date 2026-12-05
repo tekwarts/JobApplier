@@ -1,5 +1,5 @@
 // Run with: ego-browser nodejs < tests/browser-runs/companion3.mjs (serve extension/ on 127.0.0.1:4173 first).
-// ApplyKit 3.0 Companion and pipeline board, with stubbed storage and mock data only.
+// JobFiller 3.0 Companion and pipeline board, with stubbed storage and mock data only.
 const { seed, stub } = await import("/Users/lixiong/Desktop/JobApplyAssistant/tests/browser-runs/pages-lib.mjs");
 const out = "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/32ec83df-b987-442e-88b8-8f6390415683/scratchpad/shots/";
 const SCHEME = globalThis.SCHEME_OVERRIDE || "light";

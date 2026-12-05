@@ -95,7 +95,7 @@
   const problem = /\b(?:error|fail|failed|invalid|not allowed|too large|mandatory|required|please)\b/i;
   window.alert = function (message) {
     const text = String(message ?? '');
-    if (success.test(text) && !problem.test(text)) { console.info('[ApplyKit] skipped the site\'s upload notice:', text); return undefined; }
+    if (success.test(text) && !problem.test(text)) { console.info('[JobFiller] skipped the site\'s upload notice:', text); return undefined; }
     return original.apply(this, arguments);
   };
 })();

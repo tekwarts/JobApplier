@@ -15,7 +15,7 @@
   }
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(() => { if (running) { pending = true; return; } run(true).catch(error => console.warn('ApplyKit:', error.message)); }, 250);
+    timer = setTimeout(() => { if (running) { pending = true; return; } run(true).catch(error => console.warn('JobFiller:', error.message)); }, 250);
   }
   function watchRoots() {
     const config = { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class', 'aria-hidden', 'disabled'] };
@@ -35,7 +35,7 @@
     if (message.type !== 'applykit:fill') return;
     // Keep the automatic runner tracking this application; only its filling pauses.
     if (globalThis.__applyKitAutomatic?.pause) globalThis.__applyKitAutomatic.pause(); else globalThis.__applyKitAutomatic?.stop();
-    if (running) { respond({ error: 'ApplyKit is already filling this form. Wait for it to finish.' }); return; }
+    if (running) { respond({ error: 'JobFiller is already filling this form. Wait for it to finish.' }); return; }
     state.cancelled = false; state.touched = new WeakSet(); state.added = new WeakSet();
     session = message; expiresAt = Math.min(message.expiresAt || Infinity, Date.now() + 15 * 60 * 1000);
     clearTimeout(expiryTimer); expiryTimer = setTimeout(stop, Math.max(0, expiresAt - Date.now()));
