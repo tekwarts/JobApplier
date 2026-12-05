@@ -1,13 +1,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 function harness({enabled=true,granted=true}={}){
- const listeners=[],registrations=[];
+ const listeners=[],registrations=[],external=[];
  const state={applicationPreferences:{automatic:{enabled}},profiles:[{id:'java',name:'Java',resumeId:'java-pdf'},{id:'python',name:'Python',resumeId:'python-pdf'}],selectedProfile:'java',resumeSelections:{java:'alternate-pdf'}};
- const chrome={runtime:{id:'fixture',getURL:p=>'chrome-extension://fixture/'+p,onMessage:{addListener:fn=>listeners.push(fn)}},storage:{local:{setAccessLevel:async()=>{},get:async()=>state,set:async update=>Object.assign(state,update)}},permissions:{getAll:async()=>({origins:granted?['https://jobs.ashbyhq.com/*']:[]}),contains:async()=>granted},scripting:{getRegisteredContentScripts:async()=>[],unregisterContentScripts:async()=>{},registerContentScripts:async values=>registrations.push(...values)},tabs:{onUpdated:{addListener(){}},onRemoved:{addListener(){}},query:async()=>[],sendMessage:async()=>{}}};
+ const chrome={runtime:{id:'fixture',getURL:p=>'chrome-extension://fixture/'+p,onMessage:{addListener:fn=>listeners.push(fn)},onMessageExternal:{addListener:fn=>external.push(fn)},getManifest:()=>({version:'4.0.0'})},storage:{local:{setAccessLevel:async()=>{},get:async()=>state,set:async update=>Object.assign(state,update)}},permissions:{getAll:async()=>({origins:granted?['https://jobs.ashbyhq.com/*']:[]}),contains:async()=>granted},scripting:{getRegisteredContentScripts:async()=>[],unregisterContentScripts:async()=>{},registerContentScripts:async values=>registrations.push(...values)},tabs:{onUpdated:{addListener(){}},onRemoved:{addListener(){}},query:async()=>[],sendMessage:async()=>{}}};
  const session={};chrome.storage.session={get:async key=>({[key]:session[key]}),set:async update=>Object.assign(session,update),remove:async keys=>[].concat(keys).forEach(k=>delete session[k])};
  const context=vm.createContext({chrome,console,URL,crypto:globalThis.crypto});context.importScripts=(...names)=>names.forEach(n=>vm.runInContext(fs.readFileSync('extension/'+n,'utf8'),context));vm.runInContext(fs.readFileSync('extension/background.js','utf8'),context);
  context.ApplyKitResumeStore.get=async id=>({id,name:id+'.pdf',type:'application/pdf',size:3,data:'YWJj'});
  const sender={id:'fixture',tab:{id:7},url:'https://jobs.ashbyhq.com/example/application'};
- const request=(message,from=sender)=>new Promise(resolve=>{let pending=false;for(const l of listeners)if(l(message,from,resolve)===true)pending=true;if(!pending)resolve();});context.ApplyKitResumeStore.list=async()=>[{id:'java-pdf',name:'java-pdf.pdf'}];return{state,registrations,request,sender,session};
+ const request=(message,from=sender)=>new Promise(resolve=>{let pending=false;for(const l of listeners)if(l(message,from,resolve)===true)pending=true;if(!pending)resolve();});context.ApplyKitResumeStore.list=async()=>[{id:'java-pdf',name:'java-pdf.pdf'}];const ext=(message,from)=>new Promise(resolve=>{let pending=false;for(const l of external)if(l(message,from,resolve)===true)pending=true;if(!pending)resolve();});return{state,registrations,request,sender,session,ext,chrome};
 }
 test('persistent automatic content scripts register only for explicitly granted sites',async()=>{
  const h=harness();await h.request({type:'application:sync-auto'},{id:'fixture',url:'chrome-extension://fixture/you.html'});
@@ -107,4 +107,13 @@ test('with two or more profiles a new application asks which profile; once chose
  const withSample=harness();await new Promise(r=>setTimeout(r,50));withSample.state.profiles=withSample.state.profiles.filter(x=>x.id!=='python');
  assert.ok(withSample.state.profiles.length>=2,'own profile plus the bundled sample');
  assert.equal((await withSample.request({type:'application:auto-profile',key:'Ashby'})).result.ask,false,'the bundled sample profile does not count');
+});
+test('the website may only ask whether JobFiller is installed and open a few JobFiller pages',async()=>{
+ const h=harness();h.chrome.tabs={...(h.chrome.tabs||{}),query:async()=>[],create:async t=>{h.opened=t.url;},update:async()=>{}};h.chrome.windows={update:async()=>{}};
+ const site={origin:'https://jobfiller.app',url:'https://jobfiller.app/welcome'};
+ const ping=await h.ext({type:'site:ping'},site);assert.equal(ping.ok,true);assert.equal(ping.version,'4.0.0');assert.equal(typeof ping.hasProfile,'boolean');assert.equal(ping.profiles,undefined);
+ assert.equal((await h.ext({type:'site:open',page:'profiles/new'},site)).ok,true);assert.match(h.opened,/app\/window\.html#profiles\/new$/);
+ assert.equal((await h.ext({type:'site:open',page:'../../evil'},site)).ok,false,'only listed pages');
+ assert.equal((await h.ext({type:'site:ping'},{origin:'https://evil.example',url:'https://evil.example/'})).ok,false,'other sites are refused');
+ assert.equal((await h.ext({type:'application:auto-profile'},site)).ok,false,'nothing else is reachable from the site');
 });

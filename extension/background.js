@@ -459,8 +459,39 @@ async function onlyOpenAI(){
   if(JSON.stringify(next)!==JSON.stringify(ai))await chrome.storage.local.set({aiSettings:next});
 }
 chrome.runtime.onInstalled?.addListener(details=>{panelOnClick();syncAutomaticScripts().catch(console.error);onlyOpenAI().catch(console.error);
-  // A new install opens the one-minute welcome: drop a résumé, confirm it, where you can work, privacy.
-  if(details?.reason==='install')chrome.tabs.create({url:chrome.runtime.getURL('learn.html')}).catch(()=>{});});
+  // A new install opens the welcome page on the website (jobfiller.app/welcome), so onboarding can change without a store
+  // release. It gets this extension's id, which lets the page talk to it (see onMessageExternal). No site: the built-in one.
+  if(details?.reason==='install')chrome.tabs.create({url:welcomeUrl()}).catch(()=>{});});
+function welcomeUrl(){
+  const site=String(globalThis.ApplyKitConfig?.siteUrl||'').replace(/\/+$/,'');
+  if(!/^https:\/\//.test(site))return chrome.runtime.getURL('learn.html');
+  return `${site}/welcome?ext=${encodeURIComponent(chrome.runtime.id)}&v=${encodeURIComponent(chrome.runtime.getManifest().version)}`;
+}
+// The website (jobfiller.app, and localhost while developing it) may ask two things, nothing else: whether JobFiller is
+// installed (version, and whether a profile of your own exists; no profile data) and to open one of a few JobFiller pages.
+const SITE_PAGES={'profiles/new':'profiles/new',profiles:'profiles',common:'common',accounts:'accounts'};
+function fromSite(sender){
+  let origin='';try{origin=new URL(sender.origin||sender.url).origin;}catch{return false;}
+  let site='';try{site=new URL(globalThis.ApplyKitConfig?.siteUrl||'').origin;}catch{}
+  return origin===site||/^http:\/\/localhost(?::\d+)?$/.test(origin);
+}
+async function openWindow(section){
+  const base=chrome.runtime.getURL('app/window.html'),url=base+'#'+section,[open]=await chrome.tabs.query({url:base+'*'}).catch(()=>[]);
+  if(open){await chrome.tabs.update(open.id,{url,active:true});await chrome.windows.update(open.windowId,{focused:true}).catch(()=>{});}else await chrome.tabs.create({url});
+}
+chrome.runtime.onMessageExternal?.addListener((message,sender,respond)=>{
+  if(!fromSite(sender)){respond({ok:false,error:'Not allowed.'});return;}
+  if(message?.type==='site:ping'){
+    const sample=new Set((globalThis.ApplyKitDefaultProfile?.profiles||[]).map(p=>p.id));
+    chrome.storage.local.get('profiles').then(({profiles=[]})=>respond({ok:true,version:chrome.runtime.getManifest().version,hasProfile:profiles.some(p=>!sample.has(p.id))}),()=>respond({ok:false}));
+    return true;
+  }
+  if(message?.type==='site:open'){
+    const page=SITE_PAGES[message.page];if(!page){respond({ok:false,error:'Unknown page.'});return;}
+    openWindow(page).then(()=>respond({ok:true}),e=>respond({ok:false,error:e.message}));return true;
+  }
+  respond({ok:false,error:'Unknown request.'});
+});
 chrome.runtime.onStartup?.addListener(()=>{syncAutomaticScripts().catch(console.error);ApplyKitSync.now().catch(()=>{});});
 chrome.storage.onChanged?.addListener((changes,area)=>ApplyKitSync.onChanged(changes,area));
 chrome.permissions?.onAdded?.addListener(()=>syncAutomaticScripts().catch(console.error));

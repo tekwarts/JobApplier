@@ -5,12 +5,12 @@ export function StoreButton({ children = 'Add to Chrome', variant = 'primary', c
   return <a className={`btn btn-${variant} ${className}`} href={STORE_URL} target="_blank" rel="noopener">{children}</a>;
 }
 
-export function Nav({ sections = false }) {
+export function Nav({ sections = false, cta = true }) {
   return <header className="nav"><div className="wrap">
     <a className="brand" href="/"><img src="/icon.svg" alt="" />JobFiller</a>
     <nav aria-label="Sections">{sections ? <>
       <a href="#story">How it works</a><a href="#privacy">Privacy</a><a href="#pricing">Pricing</a></> : null}</nav>
-    <StoreButton className="btn-sm" />
+    {cta ? <StoreButton className="btn-sm" /> : null}
   </div></header>;
 }
 
@@ -22,6 +22,6 @@ export function Footer() {
   </div></footer>;
 }
 
-export function Page({ sections, children }) {
-  return <><Nav sections={sections} /><main>{children}</main><Footer /></>;
+export function Page({ sections, cta = true, children }) {
+  return <><Nav sections={sections} cta={cta} /><main>{children}</main><Footer /></>;
 }

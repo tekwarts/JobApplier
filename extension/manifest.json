@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "JobFiller — Job Application Autofill",
   "version": "4.0.0",
+  "externally_connectable": { "matches": ["https://jobfiller.app/*", "http://localhost/*"] },
   "description": "Fill job applications on Workday, Greenhouse, Ashby, Lever and more from your résumé. AI answers. Every page, up to Submit.",
   "icons": {
     "16": "icons/icon16.png",

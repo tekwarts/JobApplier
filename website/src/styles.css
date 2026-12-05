@@ -477,3 +477,25 @@ p.center.note{margin-top:22px}
 .try2 .kd-review.tall{max-height:240px}
 .kd{z-index:5}
 @media (max-width:860px){.plans3.two .cards{grid-template-columns:minmax(0,1fr)}}
+
+/* Welcome (onboarding right after install) */
+.welcome{max-width:760px;padding:64px 0 96px}
+.welcome header h1{font-size:clamp(34px,5vw,48px);line-height:1.06;letter-spacing:-.03em}
+.welcome header .cta{margin-top:24px}
+.wl-steps{list-style:none;margin:44px 0 0;padding:0;display:grid;gap:16px}
+.wl-step{display:flex;gap:18px;background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 26px}
+.wl-step .num{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--accent-wash);color:var(--accent);font-weight:750;font-size:15px}
+.wl-step.is-done .num{background:var(--good-wash);color:var(--good)}
+.wl-step .num svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.wl-step h2{font-size:19px;letter-spacing:-.01em;margin:5px 0 6px;display:flex;align-items:center;gap:6px}
+.wl-step h2 .tag{margin-left:4px;color:var(--good);background:var(--good-wash)}
+.wl-step p{margin:0;color:var(--ink-2);font-size:15.5px}
+.wl-step .wl-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+.wl-step .wl-actions .btn{height:44px;font-size:15px}
+.wl-step .wl-actions .btn:disabled{opacity:.6}
+.wl-step .wl-hint{color:var(--ink-3);font-size:14px}
+.chips.left{justify-content:flex-start;margin-top:14px}
+.chips.left span{font-size:13px;padding:6px 12px}
+.privacy-note{margin:32px 0 0;color:var(--ink-3);font-size:14px}
+.privacy-note a{color:var(--accent)}
+@media (max-width:640px){.wl-step{padding:20px 18px;gap:14px}}

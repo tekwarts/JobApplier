@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const pages = ['index', 'privacy', 'terms', 'thanks', 'account'];
+const pages = ['index', 'privacy', 'terms', 'thanks', 'account', 'welcome'];
 export default defineConfig({
   plugins: [react()],
   build: { outDir: 'dist', rollupOptions: { input: Object.fromEntries(pages.map(p => [p, resolve(import.meta.dirname, `${p}.html`)])) } },
