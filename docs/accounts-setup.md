@@ -31,7 +31,7 @@ Total setup time is about 30 minutes.
 ## 2. Google sign-in
 
 1. In Google Cloud Console, go to **APIs & Services → OAuth consent screen**. Set it to External, then add:
-   - the app name ApplyKit and the logo (`site/icon128.png`);
+   - the app name ApplyKit and the logo (`website/public/icon128.png`);
    - the support email;
    - the homepage `https://applykit.app`;
    - the privacy policy `https://applykit.app/privacy.html`;
@@ -54,7 +54,7 @@ Total setup time is about 30 minutes.
    Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
 3. Go to **Settings → Billing → Customer portal** and turn on cancellations and payment-method updates.
 
-If you change the price or limits, also update `plans` in `extension/config.js` and the Pricing section in `site/index.html`.
+If you change the price or limits, also update `plans` in `extension/config.js` and `PLANS` in `website/src/config.js`.
 
 ## 4. The extension
 
@@ -64,14 +64,16 @@ Fill in `extension/config.js`:
 - `siteUrl`
 - `storeUrl`, once the listing is live
 
-Also put `storeUrl` in `site/site.js`. Then run `npm run build` and reload the extension. The ApplyKit window shows **Sign in** at the top of the sidebar, and a fresh install opens onboarding with **Continue with Google**.
+Also put the store URL in `website/src/config.js`. Then run `npm run build` and reload the extension. The ApplyKit window shows **Sign in** at the top of the sidebar, and a fresh install opens onboarding with **Continue with Google**.
 
-## 5. The site
+## 5. The website
 
-`site/` is plain static HTML with no build step. Deploy it to any static host on your domain, for example:
-- Cloudflare Pages: set the output directory to `site`;
-- Vercel or Netlify: set the root to `site`;
-- GitHub Pages.
+`website/` is the product website: a separate React (Vite) project with its own `package.json`, never packaged with the extension.
+```sh
+cd website && npm install && npm run dev     # local preview
+npm run build                                 # static files in website/dist
+```
+Deploy `website/dist` to any static host on your domain. On Vercel, Netlify or Cloudflare Pages, set the root directory to `website`, the build command to `npm run build` and the output to `dist`. Each URL is its own HTML file, so no rewrites are needed.
 
 It needs the following pages:
 - `/`

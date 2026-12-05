@@ -1,5 +1,5 @@
 // UI pages are authenticated by their extension URL, including when opened in a tab.
-importScripts('resume-store.js', 'resume-text.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js', 'ai-extract.js', 'config.js', 'account.js', 'sync.js');
+importScripts('resume-store.js', 'resume-text.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js', 'ai-extract.js', 'config.js', 'account.js', 'sync.js', 'practice-candidate.js');
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(error => console.error('ApplyKit storage:', error.message));
 const scripts = ['rules.js', 'history-rules.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'page-context.js', 'language-model.js', 'history-platforms.js', 'form-engine.js', 'application-tracker.js', 'content.js'];
 // A popup fill lets that tab report its application to the dashboard for a while, even without automatic access.
@@ -218,14 +218,37 @@ async function chooseProfile(sender,job,saved){
   return ApplyKitProfileMatch.decide({profiles:saved.profiles||[],defaultId:saved.selectedProfile,title:job?.title||'',jobKey:job?.key||'',pick:await tabPick(sender,job),
     applications:saved.applications||[],picks:saved.profilePicks||[],automatic:preferences.automatic.chooseResume!==false});
 }
+// The onboarding's practice application (practice.html) runs the real automatic scripts inside the extension. It fills
+// with the user's profile like any site, but nothing there is tracked, learned, remembered or sent (see the handler).
+const isPractice=sender=>sender?.id===chrome.runtime.id&&String(sender.url||'').split(/[?#]/)[0]===chrome.runtime.getURL('practice.html');
+const PRACTICE_NOOP={'application:track':{status:'Practice'},'application:queue-answers':{queued:0},'application:save-answer':{saved:false,practice:true},'application:past-salary':null,
+  'application:disable-site':{disabled:false},'application:enable-site':{enabled:true},'application:capsule-detent':{detent:'right'},'application:close-tab':{closed:false},
+  'application:fill-accepted':{key:'practice',auto:true,accepts:1,asked:true},'application:fill-trust':{key:'practice',auto:true,accepts:1,asked:true}};
+// The practice page fills as the made-up candidate (practice-candidate.js) with the default preferences: the user's own
+// profiles, résumés and settings never reach it.
+let practiceFile=null;
+async function practiceResume(){
+  if(practiceFile)return practiceFile;
+  const meta=ApplyKitPracticeCandidate.resume,bytes=new Uint8Array(await (await fetch(chrome.runtime.getURL(meta.path))).arrayBuffer());
+  let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  practiceFile={id:meta.id,name:meta.name,type:meta.type,size:bytes.length,data:btoa(binary),updatedAt:0};return practiceFile;
+}
+async function practiceContext(){
+  const profile=ApplyKitPracticeCandidate.profile,preferences=ApplyKitPolicy.effective(ApplyKitPolicy.defaults(),profile);
+  return {enabled:true,auto:true,policy:{key:'practice',auto:true,accepts:1,asked:true},profile:{...profile},resume:await practiceResume(),preferences,choice:{reason:'practice',detail:'',defaultId:profile.id}};
+}
 async function automaticContext(sender,key,message={}) {
-  if(sender.id!==chrome.runtime.id||!sender.tab?.id||!/^https?:/.test(sender.url||''))throw Error('Untrusted automatic-fill request.');
-  const origin=new URL(sender.url).origin;
-  if(!await chrome.permissions?.contains({origins:[origin+'/*']}))throw Error('Enable ApplyKit access for this application website first.');
+  const practice=isPractice(sender);
+  if(practice&&sender.tab?.id)return practiceContext();
+  if(sender.id!==chrome.runtime.id||!sender.tab?.id||!practice&&!/^https?:/.test(sender.url||''))throw Error('Untrusted automatic-fill request.');
   const saved=await chrome.storage.local.get(['profiles','selectedProfile','applicationPreferences','resumeSelections','applications','profilePicks']);
   const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);
-  // A paused site shows the Capsule's Paused state; "Fill automatically" off means every site asks first.
-  if((preferences.automatic.disabledSites||[]).includes(new URL(sender.url).hostname))return {enabled:false,reason:'site'};
+  if(!practice){
+    const origin=new URL(sender.url).origin;
+    if(!await chrome.permissions?.contains({origins:[origin+'/*']}))throw Error('Enable ApplyKit access for this application website first.');
+    // A paused site shows the Capsule's Paused state; "Fill automatically" off means every site asks first.
+    if((preferences.automatic.disabledSites||[]).includes(new URL(sender.url).hostname))return {enabled:false,reason:'site'};
+  }
   const job=await tabJob(sender,message.job||null);
   const choice=(saved.profiles||[]).length?await chooseProfile(sender,job,saved):{profile:null};
   const profile=choice.profile;
@@ -236,7 +259,7 @@ async function automaticContext(sender,key,message={}) {
   const resumeId=saved.resumeSelections?.[profile.id]??profile.resumeId;
   const resume=resumeId?await ApplyKitResumeStore.get(resumeId):null;
   // Only the selected profile/file is disclosed to an enabled application context.
-  const policy=await fillPolicy(trustKeyFor(sender,key),preferences);
+  const policy=practice?{key:'practice',auto:true,accepts:1,asked:true}:await fillPolicy(trustKeyFor(sender,key),preferences);
   return {enabled:true,auto:policy.auto,policy,profile:selected,resume,preferences:effective,choice:{reason:choice.reason,detail:choice.detail,defaultId:saved.selectedProfile||''}};
 }
 // Tap to fill: each ATS platform (or, for company sites, each host) asks first. After three accepted fills the Capsule
@@ -282,6 +305,9 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     updateTrust(key,t=>{t.auto=message.auto===true;t.asked=true;}).then(t=>respond({ok:true,result:{key,auto:t.auto,accepts:t.accepts,asked:t.asked}}),e=>respond({ok:false,error:e.message}));return true;}
   if(!allowed.includes(message.type)||!sender.tab)return;
   (async()=>{
+    if(isPractice(sender)&&message.type in PRACTICE_NOOP)return PRACTICE_NOOP[message.type];
+    if(isPractice(sender)&&(message.type==='application:profiles'||message.type==='application:select-profile')){const p=ApplyKitPracticeCandidate.profile;
+      return message.type==='application:select-profile'?{selected:p.id}:{profiles:[{id:p.id,name:p.name,displayName:p.displayName,jobTitle:p.jobTitle,firstName:p.firstName,preferredName:p.preferredName,lastName:p.lastName,email:p.email,city:p.city,country:p.country}],selected:p.id};}
     // Dashboard tracking also works after a popup fill, on sites without automatic access or with automatic filling off.
     // Resuming a paused site has to work while the site is paused.
     if(message.type==='application:enable-site'){const saved=await chrome.storage.local.get('applicationPreferences');const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);const host=new URL(sender.url).hostname;

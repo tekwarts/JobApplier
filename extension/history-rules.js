@@ -16,12 +16,14 @@
     if (values.some(s => /\b(company|employer|organization)\b/.test(s)) && (values.some(s => /\b(title|position)\b/.test(s)) || /work|employ|experience|position/.test(heading))) return 'work';
     return null;
   }
-  function classify(label, type) {
+  // control 'text': a box you type into. "Current or most recent employer" there is the company, not the
+  // "I currently work here" switch, which is always a checkbox, radio or dropdown.
+  function classify(label, type, control = '') {
     const text = normalize(label);
     if (/\b(why|how|salary|reason|reference|authorization|sponsorship|consent|agree|birth|contact|phone|email|website)\b/.test(text)) return null;
-    if (/\b(current(?:ly)?|present)\b/.test(text) && /work|employ|job|study|studying|attend|enroll|current position|currently here/.test(text)) return 'current';
+    if (control !== 'text' && /\b(current(?:ly)?|present)\b/.test(text) && /work|employ|job|study|studying|attend|enroll|current position|currently here/.test(text)) return 'current';
     // "Still Student?" (Ashby), "Still working here?"
-    if (/\bstill\b/.test(text) && /student|study|studying|enrolled|attend|work|employ|here/.test(text)) return 'current';
+    if (control !== 'text' && /\bstill\b/.test(text) && /student|study|studying|enrolled|attend|work|employ|here/.test(text)) return 'current';
     const start = /\b(start|from|begin|commencement)\b/.test(text), end = /\b(end|to|graduation|completion)\b/.test(text);
     if (start || end) {
       const key = start ? 'startDate' : 'endDate';

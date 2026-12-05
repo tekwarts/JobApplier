@@ -85,7 +85,9 @@
     return '';
   }
   function label(el) {
-    const explicit = [...(el.labels || [])].map(text).filter(Boolean).join(' ');
+    // A <label> that wraps its control would otherwise read the control's own text too: a dropdown's every option.
+    const ownText = l => { if (!l.querySelector?.('select,textarea,input,option')) return text(l); const c = l.cloneNode(true); c.querySelectorAll('select,textarea,input,option,datalist').forEach(n => n.remove()); return text(c); };
+    const explicit = [...(el.labels || [])].map(ownText).filter(Boolean).join(' ');
     const labelled = (el.getAttribute?.('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(id => text(byId(el, id))).join(' ');
     const wrapper = el.closest?.(wrapperSelector);
     // A placeholder-like aria-label ("Select", "Search", "textbox" on Rippling) names the control, not the question.
@@ -121,7 +123,7 @@
       const title = text(parent.querySelector(':scope > legend, :scope > h2, :scope > h3, :scope > h4')) || parent.getAttribute?.('aria-label') || parent.getAttribute?.('data-automation-id') || '';
       const kind = H.kind(inputs.map(label), title); if (!kind) { if (boundary || lastLevel) break; continue; }
       const primary = kind === 'work' ? 'company' : 'school';
-      const matches = inputs.filter(node => H.classify(label(node), kind) === primary);
+      const matches = inputs.filter(node => H.classify(label(node), kind, node.tagName === 'TEXTAREA' || node.tagName === 'INPUT' && ['text', 'search', ''].includes(node.type) && node.getAttribute?.('role') !== 'combobox' ? 'text' : '') === primary);
       return { element: parent, type: kind, ambiguous: matches.length > 1 };
     } return null;
   }
@@ -442,7 +444,8 @@
     if (/^\s*(?:select one|select|choose one)(?: required)?\s*$/i.test(primary)) primary = questionFor(el) || primary;
     if (context) {
       if (context.ambiguous) return { label: primary };
-      const key = H.classify(primary, context.type);
+      const typed = el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' && ['text', 'search', ''].includes(el.type) && el.getAttribute?.('role') !== 'combobox';
+      const key = H.classify(primary, context.type, typed ? 'text' : '');
       const entries = context.type === 'work' ? profile.workHistory : profile.education;
       let index = groups[context.type].get(context.element);
       // Oracle edits one entry at a time in a small form under the saved ones: fill it with the first entry not saved yet.

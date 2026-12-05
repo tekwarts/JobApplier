@@ -30,3 +30,11 @@ test('visa screening text does not make an application a work-history group', ()
   assert.equal(rules.kind(['Name', 'Current Company', 'Current Job Title', 'Will you require a visa to travel to the US?']), null);
   assert.equal(rules.kind(['First name', 'Email', 'Company', 'Job title', 'Start date']), null);
 });
+
+test('"Current or most recent employer" text box is the company, not the currently-work-here switch', () => {
+  const H = require('../extension/history-rules.js');
+  assert.equal(H.classify('Current or most recent employer', 'work', 'text'), 'company');
+  assert.equal(H.classify('Current or most recent job title', 'work', 'text'), 'title');
+  assert.equal(H.classify('I currently work here', 'work', ''), 'current');
+  assert.equal(H.classify('Still working here?', 'work', ''), 'current');
+});

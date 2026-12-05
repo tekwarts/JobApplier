@@ -1,18 +1,12 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Privacy Policy · ApplyKit</title>
-<meta name="description" content="What ApplyKit stores, where it goes, and how to delete it.">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<header class="nav"><div class="wrap"><a class="brand" href="./"><img src="icon.svg" alt="">ApplyKit</a><nav aria-label="Sections"></nav><a class="btn btn-primary" data-store href="#">Add to Chrome</a></div></header>
-<main class="wrap"><article class="doc">
+// The privacy policy the Chrome Web Store links to (https://applykit.app/privacy.html). Keep it true to the code:
+// extension/account.js, extension/sync.js, supabase/functions/*. Have it reviewed before launch.
+import { PRIVACY } from '../config.js';
+import { Page } from '../components/Layout.jsx';
+
+export function Privacy() {
+  return <Page><div className="wrap"><article className="doc">
 <h1>Privacy Policy</h1>
-<p class="updated">Effective December 4, 2026</p>
+<p className="updated">Effective December 4, 2026</p>
 
 <p>ApplyKit is a Chrome extension that fills job applications from your résumé. It is built to keep your information on your own computer. This policy explains what ApplyKit handles, where it goes, and the choices you have. “We” means the ApplyKit team.</p>
 
@@ -45,6 +39,7 @@
 
 <h2>AI answers</h2>
 <p>When a form asks something your profile doesn’t answer, ApplyKit can draft an answer with an AI model. To do this it sends the questions, a trimmed copy of the job posting, and the profile and résumé text you are applying with. Questions about gender, race, ethnicity, sexual orientation, disability or veteran status, and consent or signature questions, are never sent to AI.</p>
+<p><b>Consent boxes.</b> By default ApplyKit ticks standard acknowledgements such as “I certify that this information is true”. Signatures, and consent to interview recording or biometric analysis, are always left for you.</p>
 <ul>
   <li><b>With your own API key</b>, requests go directly from your browser to the provider you choose (OpenAI, Google, Anthropic, Groq or NVIDIA), under that provider’s terms. We receive nothing.</li>
   <li><b>With ApplyKit AI</b> (signed in, no key of your own), requests pass through our server to OpenAI’s API. Our server does not store the text of requests or answers. We keep only the date, model and token counts, to apply plan limits. OpenAI does not use API data to train its models; see OpenAI’s API data policy.</li>
@@ -54,7 +49,7 @@
 <p>Pro subscriptions are processed by Stripe. We never see or store your card details. We store your Stripe customer ID, your plan and its renewal date.</p>
 
 <h2>Service providers</h2>
-<div class="table"><table>
+<div className="table"><table>
   <tr><th>Provider</th><th>Purpose</th><th>Data</th></tr>
   <tr><td>Supabase</td><td>Account sign-in, database and file storage</td><td>Account details, synced data, résumé backups, AI token counts</td></tr>
   <tr><td>Google</td><td>Sign-in</td><td>Your Google account ID, name, email and photo</td></tr>
@@ -93,9 +88,6 @@
 <p>If we change this policy, we will update the date above. If the changes are significant, we will also tell you in the extension.</p>
 
 <h2>Contact</h2>
-<p>Questions or requests: <a href="mailto:privacy@applykit.app">privacy@applykit.app</a></p>
-</article></main>
-<footer><div class="wrap"><span>© <span data-year></span> ApplyKit</span><div class="links"><a href="./">Home</a><a href="terms.html">Terms</a><a href="mailto:support@applykit.app">Contact</a></div></div></footer>
-<script src="site.js"></script>
-</body>
-</html>
+<p>Questions or requests: <a href={`mailto:${PRIVACY}`}>{PRIVACY}</a></p>
+</article></div></Page>;
+}

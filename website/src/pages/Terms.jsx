@@ -1,17 +1,11 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Terms of Service · ApplyKit</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<header class="nav"><div class="wrap"><a class="brand" href="./"><img src="icon.svg" alt="">ApplyKit</a><nav aria-label="Sections"></nav><a class="btn btn-primary" data-store href="#">Add to Chrome</a></div></header>
-<main class="wrap"><article class="doc">
+// Terms of service (https://applykit.app/terms.html). Have them reviewed before launch.
+import { SUPPORT } from '../config.js';
+import { Page } from '../components/Layout.jsx';
+
+export function Terms() {
+  return <Page><div className="wrap"><article className="doc">
 <h1>Terms of Service</h1>
-<p class="updated">Effective December 4, 2026</p>
+<p className="updated">Effective December 4, 2026</p>
 <p>These terms cover your use of the ApplyKit browser extension, website and optional account (together, “ApplyKit”). By installing or using ApplyKit you agree to them.</p>
 
 <h2>What ApplyKit does</h2>
@@ -38,7 +32,7 @@
 <p>ApplyKit works on job sites run by other companies, and can use AI providers you choose. We don’t control those sites or services and aren’t responsible for them, their availability, or whether an employer receives or considers your application.</p>
 
 <h2>Your content</h2>
-<p>You own your résumé, profiles and answers. You give us permission to store and process them only as needed to provide ApplyKit, as described in the <a href="privacy.html">Privacy Policy</a>.</p>
+<p>You own your résumé, profiles and answers. You give us permission to store and process them only as needed to provide ApplyKit, as described in the <a href="/privacy.html">Privacy Policy</a>.</p>
 
 <h2>Disclaimers</h2>
 <p>ApplyKit is provided “as is” and “as available”, without warranties of any kind, to the extent the law allows. We don’t guarantee that it will fill every form correctly, work on every site, or help you get a job.</p>
@@ -53,9 +47,6 @@
 <p>We may update these terms. If the changes are significant, we’ll tell you in the extension before they take effect. Continuing to use ApplyKit after that means you accept them.</p>
 
 <h2>Contact</h2>
-<p><a href="mailto:support@applykit.app">support@applykit.app</a></p>
-</article></main>
-<footer><div class="wrap"><span>© <span data-year></span> ApplyKit</span><div class="links"><a href="./">Home</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div></div></footer>
-<script src="site.js"></script>
-</body>
-</html>
+<p><a href={`mailto:${SUPPORT}`}>{SUPPORT}</a></p>
+</article></div></Page>;
+}

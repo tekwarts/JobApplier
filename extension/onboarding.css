@@ -1,0 +1,29 @@
+/* Onboarding flow, shared by welcome.html and practice.html: the stage bar and the screen transitions. */
+@view-transition{navigation:auto}
+.stages{position:sticky;top:0;z-index:3;background:rgba(245,245,247,.86);backdrop-filter:saturate(1.6) blur(14px);padding:14px 16px 12px;view-transition-name:stages}
+.stages ol{list-style:none;margin:0 auto;padding:0 0 10px;max-width:640px;display:flex;justify-content:space-between;gap:6px;position:relative}
+.stages ol::before,.stages ol::after{content:"";position:absolute;left:0;bottom:0;height:3px;border-radius:3px;background:var(--fill)}
+.stages ol::before{right:0}
+.stages ol::after{width:calc(var(--progress,0) * 100%);background:var(--accent);transition:width .6s var(--spring)}
+.stages li{font-size:12.5px;font-weight:600;color:var(--fg-3);display:flex;align-items:center;gap:6px;transition:color .3s}
+.stages li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--fill);transition:background .3s,transform .4s var(--spring)}
+.stages li.done{color:var(--fg-2)}.stages li.done::before{background:var(--accent)}
+.stages li.now{color:var(--fg)}.stages li.now::before{background:var(--accent);transform:scale(1.5);box-shadow:0 0 0 4px var(--accent-wash)}
+@media (max-width:480px){.stages li:not(.now){font-size:0;gap:0}}
+.col{padding-top:8vh}
+.pane{view-transition-name:pane}
+.link{justify-self:center;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;cursor:pointer;text-decoration:none;padding:6px}
+.mark{width:64px;height:64px;border-radius:16px}
+.big-check{width:60px;height:60px;border-radius:50%;background:#34c759;color:#fff;display:grid;place-items:center;font-size:30px;font-weight:800;animation:pop .55s var(--spring)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+/* Screens slide: forward pushes left, back pushes right. The card morphs across pages (welcome ↔ practice). */
+::view-transition-old(pane){animation:pane-out .26s ease-in both}
+::view-transition-new(pane){animation:pane-in .5s var(--spring) both}
+html[data-dir=back]::view-transition-old(pane){animation-name:pane-out-back}
+html[data-dir=back]::view-transition-new(pane){animation-name:pane-in-back}
+::view-transition-group(stages){animation-duration:.5s}
+@keyframes pane-out{to{opacity:0;transform:translateX(-48px)}}
+@keyframes pane-in{from{opacity:0;transform:translateX(64px)}}
+@keyframes pane-out-back{to{opacity:0;transform:translateX(48px)}}
+@keyframes pane-in-back{from{opacity:0;transform:translateX(-64px)}}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

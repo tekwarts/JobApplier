@@ -3,7 +3,7 @@
 ## Before uploading
 
 - [ ] Finish `docs/accounts-setup.md`, or leave `extension/config.js` empty to ship local-only.
-- [ ] Deploy `site/` to its domain. The privacy policy URL must load.
+- [ ] Deploy the website (`website/`, see `docs/accounts-setup.md`) to its domain. The privacy policy URL must load.
 - [ ] Run `npm test`, then `npm run build`.
 - [ ] Bump `version` in `extension/manifest.json`.
 - [ ] Zip the extension folder's contents (not the folder itself):
@@ -11,7 +11,7 @@
   cd extension && zip -r ../applykit-$(node -p "require('./manifest.json').version").zip . -x '*.DS_Store'
   ```
 - [ ] Pay the $5 developer registration fee once at https://chrome.google.com/webstore/devconsole and verify the contact email.
-- [ ] After the first upload, add `https://<new-id>.chromiumapp.org/auth` to Supabase's Redirect URLs. Then set `storeUrl` in `extension/config.js` and `site/site.js`.
+- [ ] After the first upload, add `https://<new-id>.chromiumapp.org/auth` to Supabase's Redirect URLs. Then set `storeUrl` in `extension/config.js` and `STORE_URL` in `website/src/config.js`.
 
 ## Store listing
 
@@ -37,7 +37,7 @@ FEATURES
 • Creates and signs in to Workday candidate accounts for you
 • AI answers for custom questions, marked "AI" for review
 • Several résumé versions; picks the right one for each job
-• Demographic questions default to "Prefer not to say"; consent boxes are never ticked for you
+• Demographic questions default to "Prefer not to say"; signatures and consent to interview recording are always left to you
 • Application history, tracked automatically
 
 PRIVATE BY DEFAULT
@@ -55,7 +55,7 @@ Pro ($9/month): 1,000 ApplyKit AI requests a month.
 | Store icon | 128×128 PNG | `extension/icons/icon128.png` |
 | Screenshots (1–5) | 1280×800 | 1. The dock filling a Workday form. 2. The review sheet with AI marks. 3. Profiles. 4. Application history. 5. Onboarding. Use the mock profile, never real data. |
 | Small promo tile | 440×280 | Logo with "Apply in minutes, not hours." |
-| Marquee (optional) | 1400×560 | Hero from `site/index.html` |
+| Marquee (optional) | 1400×560 | Hero from the website's home page |
 
 ## Privacy tab
 
