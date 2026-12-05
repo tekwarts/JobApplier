@@ -48,7 +48,7 @@
   // Later passes only report new fields, so answers are kept per field for the whole page.
   const allResolutions=()=>[...resolutionsById.values()];
   const phases={LOADING_PROFILE:'Loading your profile…',UPLOADING_RESUME:'Attaching your résumé…',WAITING_FOR_RESUME_PARSING:'Waiting for the site to read your résumé…',VALIDATING:'Checking the page…',WORKDAY_SIGNING_IN:'Signing in…',WORKDAY_CREATING_ACCOUNT:'Creating your account…',WORKDAY_SIGNED_IN:'Signed in'};
-  function friendly(phase){if(/^READY_FOR_REVIEW/.test(phase))return 'Ready for your review — you submit.';if(/^SCANNING/.test(phase))return 'Filling…';return phases[phase]||phase;}
+  function friendly(phase){if(/^READY_FOR_REVIEW/.test(phase))return 'Ready for your review.';if(/^SCANNING/.test(phase))return 'Filling…';return phases[phase]||phase;}
   const role=p=>String(p?.name||'').replace(/\.(pdf|docx?)$/i,'').split(/\s*[-–—|·:(]\s*/)[0].trim()||'Profile';
   // The résumé version shown in "Fill with Alex · Backend": a short code in parentheses, else the role part of the profile name.
   const versionName=p=>globalThis.ApplyKitProfileMatch?.label?ApplyKitProfileMatch.label(p):legacyName(p);
@@ -91,6 +91,8 @@
     const items=[{label:'Fill again',run:()=>fillNow()}];
     if(selection?.resume)items.push({label:'Attach résumé again',run:()=>{state.uploadedResumeId=null;upload=null;state.forceUpload=true;schedule();}});
     if(profileList.length>1){items.push('-',{heading:'Fill as'});for(const p of profileList)items.push({label:versionName(p),checked:p.id===activeProfile,run:()=>{if(p.id!==activeProfile)useProfile(p.id);}});}
+    const prefs=autoPrefs(),toggle=(key,on)=>send({type:'application:set-automatic',key,value:on}).then(r=>{if(context?.preferences)context.preferences.automatic={...context.preferences.automatic,[key]:on};if(!on)stayOnStep();}).catch(showError);
+    items.push('-',{label:'Continue pages for me',checked:prefs.continueSteps!==false,run:()=>toggle('continueSteps',prefs.continueSteps===false)},{label:'Submit for me after the review',checked:prefs.submitForMe!==false,run:()=>toggle('submitForMe',prefs.submitForMe===false)});
     items.push('-',{label:'Show filling progress',run:()=>send({type:'application:open-panel'}).catch(()=>{})},{label:'Answers & settings…',run:()=>send({type:'application:open-preferences'}).catch(showError)},
       {label:'Pause on this site',run:()=>send({type:'application:disable-site'}).then(()=>{stop();paused=true;capsule().set({kind:'paused'});}).catch(showError)});
     return items;
@@ -368,9 +370,18 @@
     return {el,label,final,verb:/apply/i.test(label)?'Apply':/send/i.test(label)?'Send':/finish/i.test(label)?'Finish':'Submit'};
   }
   let pressTimer=0;
+  // What earlier pages of this application were filled with (kept for this tab while the flow goes on), for the
+  // review before Submit. Cleared once the application is submitted.
+  const EARLIER='applykit:earlier-fields';
+  function earlierFields(){try{const v=JSON.parse(sessionStorage.getItem(EARLIER)||'null');return v&&v.job===(tracked()?.key||location.hostname)?v.fields:[];}catch{return [];}}
+  function rememberPage(){
+    try{const step=stepInfo()?.name||location.pathname,items=answeredItems().map(i=>({label:i.label.slice(0,160),value:String(i.value||'').slice(0,300),...(i.ai?{ai:i.ai}:{}),step})).filter(f=>f.label&&f.value);
+      const keep=earlierFields().filter(f=>f.step!==step);sessionStorage.setItem(EARLIER,JSON.stringify({job:tracked()?.key||location.hostname,fields:[...keep,...items].slice(-200)}));}catch{}
+  }
   function pressPrimary(){
     const p=primaryAction();
     if(!p||reviewModel().length){showReview();return;}
+    if(p.final){try{sessionStorage.removeItem(EARLIER);}catch{}}else rememberPage();
     if(p.final){const job=tracked();capsule().set({kind:'submitting',company:job?.company||context?.company||'',jobTitle:job?.jobTitle||context?.jobTitle||''});}
     else capsule().set({kind:'filling',text:'Continuing…',done:0,total:0});
     p.el.click();
@@ -410,7 +421,10 @@
     if(salary)rows.push(['Salary',salary.value]);
     if(priv)rows.push(['Private',`${priv} × Prefer not to say`]);
     // Every field and the answer that goes with it, as the employer will see it.
-    const fields=items.map(i=>({label:i.label.slice(0,160),value:String(i.value||'').slice(0,300),...(i.ai?{ai:i.ai}:{})})).filter(f=>f.label&&f.value).slice(0,150);
+    // Pages filled earlier in a multi-page flow come first, so the review shows the whole application.
+    const here=items.map(i=>({label:i.label.slice(0,160),value:String(i.value||'').slice(0,300),...(i.ai?{ai:i.ai}:{})})).filter(f=>f.label&&f.value);
+    const seen=new Set(here.map(f=>f.label+'\u0000'+f.value));
+    const fields=[...earlierFields().filter(f=>!seen.has(f.label+'\u0000'+f.value)),...here].slice(0,200);
     return {company,rows:rows.filter(([,v])=>v),fields,warn:pastNote};
   }
   // Toolbar badge: how many things need you on this tab, or a check when ready.
@@ -441,32 +455,41 @@
     const items=fieldItems(),filled=items.filter(i=>i.status==='filled').length;
     const p=primaryAction(),step=stepInfo();
     if(!p&&platformName()==='Standard form'&&!/apply|application|career|job/i.test(location.hostname))c.set({kind:'best-effort',filled});
-    else{const auto=everyStepKey(p,step,filled);
-      c.set({kind:'ready',filled,step,primary:p?{label:p.label,final:p.final,verb:p.verb}:null,canGo:!p&&submitCandidates().length>0,summary:p?.final?sendSummary():null,auto:Boolean(auto)});
-      fillEveryStep(auto);}
+    else{const auto=autoKey(p,step,filled),wait=auto?(p.final?submitDelay():CONTINUE_DELAY):0;
+      c.set({kind:'ready',filled,step,primary:p?{label:p.label,final:p.final,verb:p.verb}:null,canGo:!p&&submitCandidates().length>0,summary:p?.final?sendSummary():null,
+        auto:auto?(p.final?'submit':'continue'):'',since:Date.now(),deadline:auto?Date.now()+wait:0});
+      autoGo(auto,wait);}
   }
-  // Fill every step (Pro and Sprint Pass, Workday): once a step is filled with nothing left for the user, ApplyKit
-  // presses the step's own Continue after a short pause, so the whole flow fills itself up to Review. It never presses
-  // a final Submit, never presses twice on the same step (a step the site sends back to stays for the user), and
-  // "Stay here" in the dock stops it for that step.
-  let planInfo=null,everyStepTimer=0;const everyStepDone=new Set();
-  send({type:'application:plan'}).then(r=>{planInfo=r;}).catch(()=>{});
-  function everyStepKey(p,step,filled){
-    if(!p||p.final||!planInfo?.everyStep||platformName()!=='Workday'||!step||step.total<2||!filled)return '';
-    const key=`${location.pathname}|${step.index}|${step.name}`;
-    return everyStepDone.has(key)?'':key;
+  // Hands-free: once a page is filled with nothing left for the user, ApplyKit presses the page's own Continue after a
+  // short pause, and on the last page shows everything the employer will receive (the dock grows and scrolls through
+  // it), then presses Submit when the countdown ends. Any click or key on the page, or "Stop" in the dock, stops it
+  // there and leaves the button to the user. Never twice on the same page (one the site sends back to stays for the
+  // user). Settings: automatic.continueSteps and automatic.submitForMe (both on by default).
+  const CONTINUE_DELAY=1500;let autoTimer=0;const autoDone=new Set();
+  const autoPrefs=()=>context?.preferences?.automatic||selection?.preferences?.automatic||{};
+  const pageKey=(p,step)=>`${location.pathname}|${step?.index??''}|${step?.name||''}|${p?.label||''}|${p?.final?'submit':'continue'}`;
+  function autoKey(p,step,filled){
+    if(!p||!(filled||lastReport||autoDone.size))return '';
+    const prefs=autoPrefs();if(p.final?prefs.submitForMe===false:prefs.continueSteps===false)return '';
+    if(p.final&&reviewModel().length)return '';
+    const key=pageKey(p,step);return autoDone.has(key)?'':key;
   }
-  function fillEveryStep(key){
-    clearTimeout(everyStepTimer);if(!key)return;
-    everyStepTimer=setTimeout(()=>{
-      if(ui?.state.kind!=='ready'||!ui.state.auto||!ui.state.primary||ui.state.primary.final||everyStepDone.has(key))return;
-      everyStepDone.add(key);pressPrimary();
-    },1800);
+  // Time to read the review before Submit: longer for longer applications.
+  function submitDelay(){const n=(sendSummary()?.fields||[]).length;return Math.min(15000,6000+n*300);}
+  function autoGo(key,wait){
+    clearTimeout(autoTimer);if(!key)return;
+    autoTimer=setTimeout(()=>{
+      if(ui?.state.kind!=='ready'||!ui.state.auto||!ui.state.primary||autoDone.has(key))return;
+      autoDone.add(key);pressPrimary();
+    },wait);
   }
   function stayOnStep(){
-    clearTimeout(everyStepTimer);const s=ui?.state.step;if(s)everyStepDone.add(`${location.pathname}|${s.index}|${s.name}`);
-    if(ui?.state.kind==='ready')ui.set({...ui.state,auto:false});
+    clearTimeout(autoTimer);
+    if(ui?.state.kind==='ready'&&ui.state.auto){autoDone.add(pageKey(ui.state.primary,ui.state.step));ui.set({...ui.state,auto:'',deadline:0});}
   }
+  // A click or key press on the page itself (not in the dock) means the user is taking over.
+  const interrupt=e=>{if(!ui?.state.auto||!e.isTrusted)return;if(e.composedPath().some(n=>n?.hasAttribute?.('data-applykit-ui')))return;stayOnStep();};
+  document.addEventListener('pointerdown',interrupt,true);document.addEventListener('keydown',interrupt,true);
   // Progress ring while the engine fills, and a soft green halo on each field as it is filled.
   function startProgress(){
     if(progressTimer)return;
@@ -776,7 +799,7 @@
       status('VALIDATING');validate(report);
       if(await aiAnswer(currentGeneration))validate(report);
       if(state.cancelled||currentGeneration!==generation)return;
-      status('READY_FOR_REVIEW · Final submission is manual',report);
+      status('READY_FOR_REVIEW',report);
     }catch(error){showError(error);}
     finally{running=false;if(pending){pending=false;schedule();}}
   }

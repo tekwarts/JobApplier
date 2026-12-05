@@ -140,3 +140,8 @@ button{font:inherit;color:inherit}
 @media (max-width:900px){.learn{grid-template-columns:minmax(0,1fr);height:auto}.stage{height:720px}.window{grid-template-columns:minmax(0,1fr)}.w-side{display:none}}
 @media (max-width:560px){.d-who,.d-icon{display:none}.d-chip{padding:0 5px}.top{padding:0 16px}.learn{padding:8px 16px 20px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* The automatic Submit countdown: the review grows; Stop sits beside Submit now */
+.d-review.tall{max-height:min(320px,44vh)}
+.d-btn.tint{background:#F2F4F7;color:var(--fg)}.d-btn.tint:hover{background:#E8EBEF}
+.d-text small.ok{color:#12895A;font-weight:500}

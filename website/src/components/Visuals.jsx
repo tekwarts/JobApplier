@@ -2,7 +2,7 @@
 // onboarding): reading the résumé, writing the answers, switching profiles, the application history, and the
 // hands-on Submit. Each plays when it scrolls into view.
 import { useRef, useState } from 'react';
-import { AiMark, Check, Dock, EMAIL, Picker, PROFILES, ProfileChip, Review, useLoop, useTicks } from './Dock.jsx';
+import { COUNT, Check, Dock, EMAIL, Picker, PROFILES, ProfileChip, Review, Sent, finalDock, useLoop, useTicks } from './Dock.jsx';
 import { StoreButton } from './Layout.jsx';
 import { Reveal, useInView } from './Reveal.jsx';
 
@@ -75,18 +75,22 @@ export function HistoryVisual() {
   </div>;
 }
 
-// "One more thing": the visitor presses Submit on Sam's application; it's sent and lands in the history.
+// "One more thing": Sam's application on its last page. When it scrolls into view the dock counts down and submits;
+// the visitor can press Stop (then Submit is theirs) or Submit now.
+const TRY_ROWS = [['Resume/CV', 'Sam-Rivera-Operations.pdf'], ['Full name', 'Sam Rivera'], ['Email', EMAIL], ['Phone', '+1 416 555 0187'], ['Current company', 'Harbor Fresh Distribution'],
+  ['Are you legally authorized to work in Canada?', 'Yes'], ['Will you require sponsorship?', 'No'], ['Years of operations management experience', '8+ years'],
+  ['Tell us about an improvement you led', 'I redesigned pick paths and rolled out a new WMS, cutting order cycle time 32%.', true], ['Gender', 'Prefer not to say']];
 export function TrySubmit() {
-  const [sent, setSent] = useState(false);
-  return <div className={`try${sent ? ' sent' : ''}`}>
-    <div className="review">
-      <div className="review-h"><h4>What Northwind Labs will receive</h4><ProfileChip profile={PROFILES[0]} /></div>
-      {[['Résumé', 'Sam-Rivera-Operations.pdf'], ['Name', 'Sam Rivera'], ['Employer', 'Harbor Fresh Distribution'], ['Authorized in Canada', 'Yes'], ['Improvement you led', 'I redesigned pick paths and rolled out a new WMS…', true]].map(([k, v, ai]) =>
-        <div key={k} className="row on"><small>{ai ? <><AiMark /> </> : null}{k}</small><span>{v}</span></div>)}
-      <div className="bar"><span className="ok">✓</span><span className="st"><b>Ready to submit</b><small>Operations Manager · Northwind Labs</small></span>
-        <button type="button" className="submit" onClick={() => setSent(true)} disabled={sent}>Submit application</button></div>
-      <div className="done" aria-live="polite">{sent ? <><span className="check">✓</span><b>Application sent.</b><small>Saved to your history · about a minute, start to finish.</small></> : null}</div>
-    </div>
-    <div className="after">{sent ? <><p>Now do it with your résumé.</p><StoreButton>Add ApplyKit to Chrome</StoreButton></> : <p className="hint">Go ahead. Press <b>Submit</b>.</p>}</div>
+  const ref = useRef(null), seen = useInView(ref, .5), [stopped, setStopped] = useState(false), [now, setNow] = useState(false);
+  const t = useTicks(seen && !stopped, COUNT + 8), sent = now || (!stopped && t >= COUNT + 4);
+  const job = 'Operations Manager · Northwind Labs';
+  const dock = sent ? { noBar: true, sheet: <Sent title={job} /> }
+    : stopped ? { glyph: <Check />, main: 'Ready to submit', sub: 'Stopped. Submit is yours.', sheet: <Review company="Northwind Labs" profile={PROFILES[0]} button="Submit application" rows={TRY_ROWS} /> }
+    : finalDock({ t, company: 'Northwind Labs', job, profile: PROFILES[0], rows: TRY_ROWS });
+  return <div ref={ref} className={`try2${sent ? ' sent' : ''}`}>
+    <div className="try-stage"><Dock {...dock} className="inline" /></div>
+    <div className="try-ctl">{sent ? <><p>Sent. That’s the whole application.</p><StoreButton>Add ApplyKit to Chrome</StoreButton></>
+      : stopped ? <><p className="hint">You stopped it. Nothing was sent.</p><button type="button" className="submit" onClick={() => setNow(true)}>Submit application</button></>
+      : <><p className="hint">It submits when the countdown ends. Changed your mind?</p><div className="try-btns"><button type="button" className="ghost" onClick={() => setStopped(true)}>Stop</button><button type="button" className="submit" onClick={() => setNow(true)}>Submit now</button></div></>}</div>
   </div>;
 }

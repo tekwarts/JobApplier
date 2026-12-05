@@ -51,8 +51,7 @@ export const actions = toast => ({
         if (legacy && legacy in p) delete p[legacy];
       }
     }
-    global.finalSubmission = 'manual';
-    await put({ applicationPreferences: global, profiles });
+      await put({ applicationPreferences: global, profiles });
     toast(label, () => put({ applicationPreferences: before.applicationPreferences ?? POL().defaults(), profiles: before.profiles || [] }));
   },
   // Contact facts update every résumé that still had the old value (a résumé with its own value keeps it).

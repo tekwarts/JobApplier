@@ -7,7 +7,7 @@ export function Thanks() {
   return <Page><div className="wrap simple"><div className="card">
     <img src="/icon.svg" alt="" /><h1>{pass ? 'Your Sprint Pass is on.' : 'You’re on Pro.'}</h1>
     <p>{pass ? `Thanks. For the next ${PLANS.pass.days} days you have everything in Pro and ${PLANS.pass.aiApps} applications with ApplyKit AI. It never renews.`
-      : `Thanks for upgrading. You now have ${PLANS.pro.aiApps} applications a month with ApplyKit AI, unlimited profiles, and ApplyKit fills every Workday step.`} Go back to ApplyKit; your plan updates there within a few seconds.</p>
+      : `Thanks for upgrading. You now have ${PLANS.pro.aiApps} applications a month with ApplyKit AI, unlimited profiles, and ApplyKit AI reads your résumé.`} Go back to ApplyKit; your plan updates there within a few seconds.</p>
     <a className="btn btn-primary" href="/">Back to ApplyKit</a>
   </div></div></Page>;
 }

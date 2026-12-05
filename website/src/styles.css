@@ -456,3 +456,22 @@ p.center.note{margin-top:22px}
 .p3 .btn{width:100%}
 .p3-foot{margin:4px auto 0;max-width:640px;font-size:13.5px;color:var(--ink-4)}
 @media (max-width:860px){.plans3 .cards{grid-template-columns:minmax(0,1fr)}}
+
+/* Hands-free: the review grows and scrolls during the Submit countdown; the success check */
+.kd-review.tall{max-height:260px}
+.kd-btn.tint{background:#F2F4F7;color:var(--ink)}
+.kd-sheet.only{border-bottom:0}
+.kd-sent{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px 6px;text-align:center}.kd-sent b{font-size:17px}.kd-sent small{font-size:13px;color:var(--ink-3)}
+.kd-ring{stroke-dasharray:226.2;stroke-dashoffset:226.2;animation:kdraw .5s ease-out .1s forwards}.kd-tick{stroke-dasharray:46;stroke-dashoffset:46;animation:kdraw .3s cubic-bezier(.3,.8,.4,1) .55s forwards}
+@keyframes kdraw{to{stroke-dashoffset:0}}
+.try2{max-width:620px;margin:44px auto 0;text-align:left}
+.try-stage{border-radius:28px;padding:22px;background:linear-gradient(180deg,#fff,#F6F8FF);box-shadow:0 30px 70px -24px rgba(16,24,40,.3)}
+.try-stage .kd.inline{margin-top:0}
+.try-ctl{margin-top:26px;text-align:center;min-height:110px}.try-ctl p{margin:0 0 16px;font-size:22px;font-weight:700;letter-spacing:-.02em}.try-ctl .hint{font-size:18px;font-weight:500;color:var(--ink-3)}
+.try-btns{display:flex;justify-content:center;gap:12px}
+.try-ctl .ghost{border:0;border-radius:12px;background:#fff;box-shadow:0 0 0 1px var(--line);font:inherit;font-weight:650;font-size:16px;padding:12px 24px;cursor:pointer}
+.try-ctl .submit{animation:none}
+.kd .kd-sheet{max-height:none;overflow:hidden}
+.kd-review.tall{max-height:210px}
+.try2 .kd-review.tall{max-height:240px}
+.kd{z-index:5}

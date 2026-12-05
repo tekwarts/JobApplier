@@ -223,7 +223,7 @@ async function chooseProfile(sender,job,saved){
 const isPractice=sender=>sender?.id===chrome.runtime.id&&String(sender.url||'').split(/[?#]/)[0]===chrome.runtime.getURL('practice.html');
 const PRACTICE_NOOP={'application:track':{status:'Practice'},'application:queue-answers':{queued:0},'application:save-answer':{saved:false,practice:true},'application:past-salary':null,
   'application:disable-site':{disabled:false},'application:enable-site':{enabled:true},'application:capsule-detent':{detent:'right'},'application:close-tab':{closed:false},
-  'application:fill-accepted':{key:'practice',auto:true,accepts:1,asked:true},'application:fill-trust':{key:'practice',auto:true,accepts:1,asked:true}};
+  'application:set-automatic':{practice:true},'application:fill-accepted':{key:'practice',auto:true,accepts:1,asked:true},'application:fill-trust':{key:'practice',auto:true,accepts:1,asked:true}};
 // The practice page fills as the made-up candidate (practice-candidate.js) with the default preferences: the user's own
 // profiles, résumés and settings never reach it.
 let practiceFile=null;
@@ -294,7 +294,7 @@ async function resumeTextOf(resume){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
-  const allowed=['application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:plan'];
+  const allowed=['application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:set-automatic'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
@@ -372,8 +372,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       return result;
     }
     if(message.type==='application:track')return trackApplication(message.job,current);
-    // What the plan includes, for the page's dock (Workday's "fill every step" is on Pro and the Sprint Pass).
-    if(message.type==='application:plan'){const ent=await ApplyKitAccount.entitlements(),{accountPrefs={}}=await chrome.storage.local.get('accountPrefs');return {...ent,profiles:Number.isFinite(ent.profiles)?ent.profiles:null,everyStep:ent.everyStep&&accountPrefs.everyStep!==false};}
+
     // The job-site login goes only to a Workday or SuccessFactors host's own content script, never with profile data.
     // The same saved job-site login serves SuccessFactors career sites (career*.sapsf.com/.eu).
     if(message.type==='application:workday-credentials'||message.type==='application:site-credentials'){
@@ -386,6 +385,12 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       // One You window: reuse the open tab instead of piling up new ones.
       if(open){await chrome.tabs.update(open.id,{url,active:true});await chrome.windows.update(open.windowId,{focused:true}).catch(()=>{});}else await chrome.tabs.create({url});return {opened:true};}
     const saved=await chrome.storage.local.get(['profiles','applicationPreferences']);
+    // The dock's "Continue pages for me" / "Submit for me after the review" switches.
+    if(message.type==='application:set-automatic'){
+      if(!['continueSteps','submitForMe'].includes(message.key))throw Error('Unknown setting.');
+      const prefs=JSON.parse(JSON.stringify(saved.applicationPreferences||ApplyKitPolicy.defaults()));prefs.automatic={...(prefs.automatic||{}),[message.key]:message.value!==false};
+      await chrome.storage.local.set({applicationPreferences:prefs});return {[message.key]:message.value!==false};
+    }
     if(message.type==='application:disable-site'){
       const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);preferences.automatic.disabledSites=[...new Set([...(preferences.automatic.disabledSites||[]),new URL(sender.url).hostname])];await chrome.storage.local.set({applicationPreferences:preferences});return {disabled:true};
     }

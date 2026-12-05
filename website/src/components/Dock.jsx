@@ -1,7 +1,7 @@
 // A picture of ApplyKit's dock, drawn to match the real one (ui/src/dock/Dock.jsx): one white card at the bottom of the
 // page with a bar (progress ring or check · what's happening · "Filling as" profile chip · one button · fold · more) and,
 // above it in the same card, an optional sheet (the profile picker, what the employer will receive…).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // Sam Rivera, the practice candidate, keeps two profiles: one per kind of job (same as the extension's onboarding).
 export const PROFILES = [
@@ -37,21 +37,45 @@ export function Picker({ value, onPick }) {
 // The real dock marks an answer ApplyKit's AI wrote with this pill, in its review sheet (never on the page itself).
 export const AiMark = () => <span className="kd-ai" title="Written by AI. Check it before you submit."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>AI</span>;
 
-// "What <company> will receive": the sheet the real dock shows when the form is ready to submit.
-export function Review({ company, rows, profile, button = 'Submit' }) {
+// "What <company> will receive": the sheet the real dock shows on the last page. During the automatic Submit
+// countdown it is taller and scrolls through every field (`progress` 0…1).
+export function Review({ company, rows, profile, button = 'Submit', progress = null }) {
+  const list = useRef(null);
+  useEffect(() => { const el = list.current; if (el && progress !== null) el.scrollTop = (el.scrollHeight - el.clientHeight) * progress; }, [progress]);
   return <><div className="kd-sheet-h kd-rh"><b>What {company} will receive</b>{profile ? <ProfileChip profile={profile} /> : null}</div>
-    <dl className="kd-review">{rows.map(([k, v, ai]) => <div key={k}><dt>{ai ? <><AiMark /> </> : null}{k}</dt><dd>{v}</dd></div>)}</dl>
-    <p className="kd-note">ApplyKit presses {company}’s own “{button}” button, nothing else.</p></>;
+    <dl ref={list} className={`kd-review${progress !== null ? ' tall' : ''}`}>{rows.map(([k, v, ai], i) => <div key={k + i}><dt>{ai ? <><AiMark /> </> : null}{k}</dt><dd>{v}</dd></div>)}</dl>
+    <p className="kd-note">{progress !== null ? 'Touch this list, or anywhere on the page, to stop and check it yourself. ' : ''}ApplyKit presses {company}’s own “{button}” button, nothing else.</p></>;
 }
 
-export function Dock({ glyph, main, sub, tone, chip, button, sheet, className = '' }) {
+// The success check after Submit, as in the real dock.
+export const Sent = ({ title }) => <div className="kd-sent" role="status"><svg viewBox="0 0 84 84" width="76" height="76" aria-hidden="true"><circle cx="42" cy="42" r="36" fill="#EEFAF4" />
+  <circle className="kd-ring" cx="42" cy="42" r="36" fill="none" stroke="#1FA971" strokeWidth="5" strokeLinecap="round" transform="rotate(-90 42 42)" />
+  <path className="kd-tick" d="M28 43l10 10 19-21" fill="none" stroke="#1FA971" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg><b>Application sent</b><small>{title} · saved to your history</small></div>;
+
+const Btn = ({ b }) => <span className={`kd-btn${b.tint ? ' tint' : ''}${b.off ? ' off' : ''}${b.press ? ' press' : ''}`}><span className="full">{b.label}</span><span className="short">{b.short || b.label}</span>{b.kbd ? <kbd>⌘↩</kbd> : null}{b.cursor ? <i className="kd-cursor" aria-hidden="true" /> : null}{b.yours ? <i className="kd-yours">Your turn</i> : null}</span>;
+
+export function Dock({ glyph, main, sub, tone, chip, button, buttons, sheet, noBar = false, className = '' }) {
+  const list = buttons || (button ? [button] : []);
   return <div className={`kd ${className}`} aria-hidden={sheet || chip?.props?.onClick ? undefined : 'true'}>
-    {sheet ? <div className="kd-sheet">{sheet}</div> : null}
-    <div className="kd-bar">{glyph}<span className="kd-text"><b>{main}</b>{sub ? <small className={tone || ''}>{sub}</small> : null}</span>{chip}
-      {button ? <span className={`kd-btn${button.off ? ' off' : ''}${button.press ? ' press' : ''}`}><span className="full">{button.label}</span><span className="short">{button.short || button.label}</span>{button.kbd ? <kbd>⌘↩</kbd> : null}{button.cursor ? <i className="kd-cursor" aria-hidden="true" /> : null}{button.yours ? <i className="kd-yours">Your turn</i> : null}</span> : null}
+    {sheet ? <div className={`kd-sheet${noBar ? ' only' : ''}`}>{sheet}</div> : null}
+    {noBar ? null : <div className="kd-bar">{glyph}<span className="kd-text"><b>{main}</b>{sub ? <small className={tone || ''}>{sub}</small> : null}</span>{chip}
+      {list.map(b => <Btn key={b.label} b={b} />)}
       <svg className="kd-icon fold" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       <svg className="kd-icon more" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
-    </div></div>;
+    </div>}</div>;
+}
+
+// The dock's last page, hands-free: the review counts down (ring, "Submitting in 5s", Stop / Submit now) while the
+// list scrolls, then the success check. `t` ticks since the page was ready; COUNT ticks to count down.
+export const COUNT = 64;
+export function finalDock({ t: raw, company, job, rows, profile }) {
+  const t = Math.max(0, raw);
+  if (t >= COUNT + 4) return { noBar: true, sheet: <Sent title={job} /> };
+  if (t >= COUNT) return { glyph: <Ring p={1} />, main: 'Submitting…', sub: 'Pressing the site’s own Submit button' };
+  const left = Math.ceil((COUNT - t) * 0.11);
+  return { glyph: <Ring p={t / COUNT} />, main: `Submitting in ${left}s`, sub: 'Check what will be sent', tone: 'ok',
+    buttons: [{ label: 'Stop', tint: true }, { label: 'Submit now', short: 'Submit' }],
+    sheet: <Review company={company} profile={profile} button="Submit application" rows={rows} progress={Math.min(1, Math.max(0, (t - 6) / (COUNT - 16)))} /> };
 }
 
 // A clock in ticks (default 110 ms) that runs from 0 to `end` while `run` is true and starts over each time it turns on.

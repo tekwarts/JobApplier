@@ -126,17 +126,30 @@ function QuestionSheet({ ctl }) {
 function Choice({ on, children, ...rest }) {
   return <button type="button" {...rest} className={cx('h-[38px] max-w-full truncate rounded-full px-4 text-[13.5px] transition', on ? 'bg-accent-wash font-semibold text-accent-deep shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white font-medium shadow-[inset_0_0_0_1px_#DADCE1] hover:shadow-[inset_0_0_0_1px_#B9BEC8]')}>{children}</button>;
 }
+// "What <company> will receive". Before an automatic Submit the list grows and scrolls through every field by itself
+// during the countdown; touching or scrolling it stops the countdown, so the user can read at their own pace.
 function ReviewSheet({ st, ctl }) {
-  const m = st.summary || {}, fields = m.fields || [];
+  const m = st.summary || {}, fields = m.fields || [], list = useRef(null), counting = st.auto === 'submit' && st.deadline > Date.now();
+  useEffect(() => {
+    const el = list.current; if (!el || !counting) return;
+    el.scrollTop = 0;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const start = performance.now() + 600, span = Math.max(1000, st.deadline - Date.now() - 1600);
+    let raf = 0; const step = now => { const t = Math.min(1, Math.max(0, (now - start) / span)); el.scrollTop = (el.scrollHeight - el.clientHeight) * (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); if (t < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    const stop = () => { cancelAnimationFrame(raf); ctl.handlers.stayHere?.(); };
+    el.addEventListener('wheel', stop, { passive: true }); el.addEventListener('pointerdown', stop); el.addEventListener('touchstart', stop, { passive: true });
+    return () => { cancelAnimationFrame(raf); el.removeEventListener('wheel', stop); el.removeEventListener('pointerdown', stop); el.removeEventListener('touchstart', stop); };
+  }, [counting, st.deadline]); // eslint-disable-line
   return <>
     <div className="flex flex-wrap items-center gap-2.5"><h2 className="m-0 min-w-0 flex-1 text-[15px] font-semibold">What {m.company || 'the employer'} will receive</h2><ProfileChip ctl={ctl} enabled /></div>
-    {fields.length ? <dl aria-label="Fields and answers" tabIndex={0} className="m-0 max-h-[min(300px,40vh)] overflow-auto overscroll-contain rounded-xl bg-[#FAFBFC] shadow-[0_0_0_1px_#EEF0F3]">
+    {fields.length ? <dl ref={list} aria-label="Fields and answers" tabIndex={0} className={cx('m-0 overflow-auto overscroll-contain rounded-xl bg-[#FAFBFC] shadow-[0_0_0_1px_#EEF0F3]', counting ? 'max-h-[min(380px,48vh)]' : 'max-h-[min(300px,40vh)]')}>
       {fields.map((f, i) => <div key={i} className="flex gap-3 border-b border-line-2 px-3 py-2 text-[13px] last:border-b-0">
         <dt className="w-[45%] min-w-0 flex-none text-ink-3" title={f.label}><span className="line-clamp-2">{f.ai ? <><AiMark by={f.ai} /> </> : null}{f.label}</span></dt>
         <dd className="m-0 min-w-0 flex-1 font-medium" title={f.value}><span className="line-clamp-3 break-words">{f.value}</span></dd></div>)}</dl>
       : <p className="m-0 text-[13px] text-ink-3">Your answers are listed on this page. Check them there before you submit.</p>}
     {m.warn ? <p className="m-0 text-xs font-medium text-warn">{m.warn}</p> : null}
-    <p className="m-0 text-xs text-ink-3">ApplyKit presses {m.company ? `${m.company}’s` : 'the page’s'} own “{st.primary?.label || 'Submit'}” button, nothing else.</p></>;
+    <p className="m-0 text-xs text-ink-3">{counting ? 'Touch this list, or anywhere on the page, to stop and check it yourself. ' : ''}ApplyKit presses {m.company ? `${m.company}’s` : 'the page’s'} own “{st.primary?.label || 'Submit'}” button, nothing else.</p></>;
 }
 function SubmittingSheet({ company }) {
   return <div className="flex flex-col items-center gap-2.5 px-2 pb-1.5 pt-3.5 text-center">
@@ -167,8 +180,10 @@ export function Dock({ ctl }) {
   const { store, handlers } = ctl;
   useSyncExternalStore(store.subscribe, () => store.v);
   const st = store.state, ui = store.ui, kind = st.kind;
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(false), [, tick] = useState(0);
   useEffect(() => { ctl.redraw(); }, [ui.qCur, ui.qOpen]); // eslint-disable-line
+  // The automatic Submit countdown redraws a few times a second.
+  useEffect(() => { if (st.auto !== 'submit' || !st.deadline) return; const id = setInterval(() => tick(x => x + 1), 250); return () => clearInterval(id); }, [st.auto, st.deadline]);
   useEffect(() => { if (!menu) return; const away = e => { if (!e.composedPath().some(n => n?.dataset?.dockRoot)) setMenu(false); }; document.addEventListener('pointerdown', away, true); return () => document.removeEventListener('pointerdown', away, true); }, [menu]);
   if (ui.hidden) return null;
   const ji = handlers.job?.() || {}, job = [st.jobTitle || ji.jobTitle, st.company || ji.company].filter(Boolean).join(' · ');
@@ -183,9 +198,13 @@ export function Dock({ ctl }) {
     if (ui.qOpen && !ui.picker) sheet = <QuestionSheet ctl={ctl} />;
   } else if (kind === 'ready') {
     const p = st.primary, step = stepOf(st);
-    if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || job || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
-    // With "fill every step" (Pro), ApplyKit goes on by itself in a moment; "Stay here" keeps the user on this step.
-    else if (p && st.auto) { glyph = <Glyph kind="ring" spin />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = 'Going on to the next step…'; subTone = 'ok'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Stay here', () => handlers.stayHere?.(), 'tint')]; }
+    // Automatic Submit: the review grows and scrolls; the ring counts down; Stop leaves Submit to the user.
+    if (p && p.final && st.auto === 'submit') { const left = Math.max(0, st.deadline - Date.now()), total = Math.max(1, st.deadline - (st.since || st.deadline - 8000));
+      glyph = <Glyph kind="ring" p={1 - left / total} />; main = left > 400 ? `Submitting in ${Math.ceil(left / 1000)}s` : 'Submitting…'; sub = 'Check what will be sent'; subTone = 'ok';
+      buttons = [btn('Stop', () => handlers.stayHere?.(), 'tint'), btn('Submit now', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
+    else if (p && p.final) { glyph = <Glyph kind="check" />; main = 'Ready to submit'; sub = step || job || 'Everything is filled'; buttons = [btn(p.label && !/^submit$/i.test(p.label) ? p.label : 'Submit application', () => handlers.press?.())]; if (!ui.picker) sheet = <ReviewSheet st={st} ctl={ctl} />; }
+    // Hands-free: ApplyKit presses this page's Continue in a moment; "Stay here" keeps the user on this page.
+    else if (p && st.auto === 'continue') { glyph = <Glyph kind="ring" spin />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = 'Going on to the next step…'; subTone = 'ok'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Stay here', () => handlers.stayHere?.(), 'tint')]; }
     else if (p) { glyph = <Glyph kind="check" />; main = step ? `Step ${st.step.index + 1} of ${st.step.total} done` : 'This page is done'; sub = st.step?.name || job; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn(p.label || 'Continue', () => handlers.press?.(), 'primary', <Kbd>⌘↩</Kbd>)]; }
     else { glyph = <Glyph kind="check" />; main = 'All filled'; sub = 'Submit on the page when you’re ready'; chip = <ProfileChip ctl={ctl} enabled />; if (st.canGo) buttons = [btn('Go to Submit', () => handlers.goSubmit?.(), 'tint')]; }
   } else if (kind === 'submitting') { glyph = <Glyph kind="ring" spin />; main = 'Submitting…'; sub = 'Don’t close this tab'; sheet = <SubmittingSheet company={st.company || ji.company} />; menuOk = false; }

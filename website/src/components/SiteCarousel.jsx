@@ -4,7 +4,7 @@
 // product, fields are filled in the site's own inputs with nothing painted on them; answers ApplyKit's AI wrote are
 // marked AI in the dock's review sheet. Visitors move between sites with ‹ › or the tabs, never automatically.
 import { useEffect, useRef, useState } from 'react';
-import { Check, Dock, Logo, PROFILES, ProfileChip, Review, Ring, useTicks } from './Dock.jsx';
+import { COUNT, Check, Dock, Logo, PROFILES, ProfileChip, Ring, finalDock, useTicks } from './Dock.jsx';
 
 const OPS = PROFILES[0], CHAIN = PROFILES[1];
 const WHY_HP = 'Your push to cut food waste across 40 distribution centres is the work I do best. At Harbor Fresh I cut order cycle time 32% with new pick paths and a WMS rollout.';
@@ -75,13 +75,13 @@ function timeline(fields) {
   plain.forEach((f, i) => { at[f.id] = FILL + i * GAP; });
   const writeFrom = FILL + plain.length * GAP;
   fields.filter(f => f.ai).forEach((f, i) => { at[f.id] = writeFrom + WRITE + i * GAP; });
-  return { at, writeFrom, end: Math.max(...Object.values(at)) + 6 };
+  return { at, writeFrom, end: Math.max(...Object.values(at)) + 6 + COUNT + 30 };
 }
 
 const Chevron = () => <svg className="ic-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
 const Req = () => <abbr className="req" title="required">*</abbr>;
 
-// Workday, every step: ApplyKit fills a page; you tap "Save and Continue" in the dock (one tap, or ⌘↩) and it fills
+// Workday, every step: ApplyKit fills a page, presses its "Save and Continue" itself after a moment, fills
 // the next, up to Review, where Submit is left for you. Timeline in ticks, built once per site.
 function workdayTimeline(pages) {
   const steps = []; let t = FILL;
@@ -89,10 +89,10 @@ function workdayTimeline(pages) {
     if (pg.review) { steps.push({ start: t, at: {}, done: t + 3, press: Infinity }); return; }
     const at = {}; let k = t + 3;
     pg.fields.forEach(f => { at[f.id] = f.ai ? k + WRITE : k; k = at[f.id] + GAP; });
-    const done = k + 2, press = done + 10;
+    const done = k + 2, press = done + 12;
     steps.push({ start: t, at, done, press }); t = press + 4;
   });
-  return { steps, end: steps[steps.length - 1].done + 1 };
+  return { steps, end: steps[steps.length - 1].done + COUNT + 30 };
 }
 
 function WorkdayField({ f, v }) {
@@ -140,11 +140,11 @@ function WorkdayPage({ site, active }) {
   const job = `${site.job} · ${site.company}`, chip = <ProfileChip profile={site.profile} />;
   let dock;
   if (t < FILL) dock = { glyph: <Logo />, main: 'Ready to fill', sub: job, chip, button: { label: 'Fill', press: t >= PRESS, cursor: t >= PRESS - 4 } };
-  else if (pg.review) dock = { glyph: <Check />, main: 'Ready to submit', sub: `Step 5 of 5 · Review`, button: { label: 'Submit application', short: 'Submit', yours: true },
-    sheet: <><div className="kd-sheet-h kd-rh"><b>What {site.company} will receive</b>{chip}</div><p className="kd-note big">Your answers are listed on this page. Check them there before you submit.</p><p className="kd-note">ApplyKit presses {site.company}’s own “Submit” button, nothing else.</p></> };
+  else if (pg.review) dock = finalDock({ t: t - cur.done, company: site.company, job, profile: site.profile,
+    rows: site.pages.filter(p => !p.review).flatMap(p => p.fields.map(f => [f.label, f.value === true ? 'Yes' : f.value, f.ai])) });
   else if (t < cur.done) dock = { glyph: <Ring p={fields.length ? filled / fields.length : 0} />, main: t < cur.start + 3 ? 'Continuing…' : `Filling · ${Math.round(filled / fields.length * 100)}%`,
     sub: fields.some(f => f.ai && !on(f.id)) && filled >= fields.filter(f => !f.ai).length ? 'Writing an answer from Sam’s résumé…' : `Step ${step + 1} of 5 · ${pg.name}`, chip };
-  else dock = { glyph: <Check />, main: `Step ${step + 1} of 5 done`, sub: pg.name, chip, button: { label: 'Save and Continue', short: 'Continue', kbd: true, cursor: t >= cur.press - 5, press: t >= cur.press - 1 } };
+  else dock = { glyph: <Ring p={(t - cur.done) / (cur.press - cur.done)} />, main: `Step ${step + 1} of 5 done`, sub: 'Going on to the next step…', tone: 'ok', chip, button: { label: 'Stay here', tint: true } };
   return <div className="site site-workday">
     <div className="site-scroll" ref={page}><Workday site={site} step={step} on={on} /></div>
     <Dock {...dock} className="lift" />
@@ -191,7 +191,7 @@ function Lever({ site, on }) {
 
 function SitePage({ site, active }) {
   const [{ at, writeFrom, end }] = useState(() => timeline(site.fields)), t = useTicks(active, end, 110, 45);
-  const on = id => t >= at[id], done = t >= end, page = useRef(null);
+  const last = Math.max(...Object.values(at)) + 6, on = id => t >= at[id], done = t >= last, page = useRef(null);
   const filled = site.fields.filter(f => on(f.id)).length, total = site.fields.length;
   // Like a real page, it scrolls to keep the field being filled in view; back to the top when it starts again.
   const latest = [...site.fields].reverse().find(f => on(f.id))?.id;
@@ -204,8 +204,7 @@ function SitePage({ site, active }) {
   let dock;
   if (t < FILL) dock = { glyph: <Logo />, main: 'Ready to fill', sub: job, chip: <ProfileChip profile={site.profile} />, button: { label: 'Fill', press: t >= PRESS, cursor: t >= PRESS - 4 } };
   else if (!done) dock = { glyph: <Ring p={filled / total} />, main: `Filling · ${Math.round(filled / total * 100)}%`, sub: t >= writeFrom && site.fields.some(f => f.ai && !on(f.id)) ? 'Writing an answer from Sam’s résumé…' : job, chip: <ProfileChip profile={site.profile} /> };
-  else dock = { glyph: <Check />, main: 'Ready to submit', sub: job, button: { label: 'Submit application', short: 'Submit', yours: true },
-    sheet: <Review company={site.company} profile={site.profile} button="Submit application" rows={site.fields.map(f => [f.label, f.value, f.ai])} /> };
+  else dock = finalDock({ t: t - last, company: site.company, job, profile: site.profile, rows: site.fields.map(f => [f.label, f.value, f.ai]) });
   const Skin = { greenhouse: Greenhouse, lever: Lever }[site.key];
   return <div className={`site site-${site.key}`}>
     <div className="site-scroll" ref={page}><Skin site={site} on={on} /></div>
@@ -236,6 +235,6 @@ export function SiteCarousel() {
       </div>
       <button type="button" className="arrow next" aria-label="Next site" onClick={() => go(1)}><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
     </div>
-    <p className="carousel-note">{at === n - 1 ? 'Workday, Greenhouse, Lever and every other site, with the same dock.' : (site.key === 'workday' ? 'All five Workday steps, filled. On Free you tap Save and Continue on each; on Pro ApplyKit goes on by itself. Submit is always yours. ' : '') + `Drawn after a real ${site.name} application page. ${site.company} is a made-up employer; Sam Rivera is our practice candidate.`}</p>
+    <p className="carousel-note">{at === n - 1 ? 'Workday, Greenhouse, Lever and every other site, with the same dock.' : (site.key === 'workday' ? 'All five Workday steps, filled and continued by themselves, then the review and Submit. One click anywhere stops it. ' : 'Filled, reviewed, submitted. One click anywhere stops it. ') + `Drawn after a real ${site.name} application page. ${site.company} is a made-up employer; Sam Rivera is our practice candidate.`}</p>
   </div>;
 }

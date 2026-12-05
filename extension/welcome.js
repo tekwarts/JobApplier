@@ -117,7 +117,6 @@ $('countries-next').onclick = async () => {
     if (picked.has(name)) global.countries[name] = { ...before, workAuthorized: true, requiresSponsorship: false, futureSponsorship: false, workPermitRequired: false };
     else if (before && before.workAuthorized === true && before.requiresSponsorship !== true) delete global.countries[name];
   }
-  global.finalSubmission = 'manual';
   await chrome.storage.local.set({ applicationPreferences: global });
   go('ready');
 };

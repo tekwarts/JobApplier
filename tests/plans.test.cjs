@@ -6,11 +6,11 @@ const Plans = require('../extension/plans.js');
 
 test('free, pro and a running sprint pass get their own entitlements', () => {
   const free = Plans.entitlements({ plan: 'free' }, true);
-  assert.equal(free.aiApps, 15); assert.equal(free.profiles, 3); assert.equal(free.aiResume, false); assert.equal(free.everyStep, false);
+  assert.equal(free.aiApps, 15); assert.equal(free.profiles, 3); assert.equal(free.aiResume, false);
   const pro = Plans.entitlements({ plan: 'pro' }, true);
-  assert.equal(pro.aiApps, 150); assert.equal(pro.profiles, Infinity); assert.equal(pro.aiResume, true); assert.equal(pro.everyStep, true);
+  assert.equal(pro.aiApps, 150); assert.equal(pro.profiles, Infinity); assert.equal(pro.aiResume, true);
   const pass = Plans.entitlements({ plan: 'pass', passEnds: new Date(Date.now() + 86400e3).toISOString() }, true);
-  assert.equal(pass.id, 'pass'); assert.equal(pass.aiApps, 200); assert.equal(pass.everyStep, true);
+  assert.equal(pass.id, 'pass'); assert.equal(pass.aiApps, 200);
   assert.equal(Plans.entitlements(null, true).id, 'free', 'signed out is free');
 });
 
@@ -22,7 +22,7 @@ test('a sprint pass past its end date is free again', () => {
 
 test('a build without accounts limits nothing', () => {
   const local = Plans.entitlements(null, false);
-  assert.equal(local.id, 'local'); assert.equal(local.profiles, Infinity); assert.equal(local.everyStep, true); assert.equal(local.aiResume, true);
+  assert.equal(local.id, 'local'); assert.equal(local.profiles, Infinity); assert.equal(local.aiResume, true);
 });
 
 test('profiles: free stops adding at three, keeps what it has', () => {

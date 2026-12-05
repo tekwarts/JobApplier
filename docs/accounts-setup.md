@@ -70,7 +70,7 @@ Total setup time is about 30 minutes.
 | ApplyKit AI (counted per application) | 15 a month | 150 a month | 200 in 30 days |
 | Profiles | 3 (more made before stay) | Unlimited | Unlimited |
 | ApplyKit AI reads résumés | No (built-in reader) | Yes, 30 a period | Yes, 30 a period |
-| Fills every Workday step | No | Yes | Yes |
+| Continues every page, submits after the review | Yes | Yes | Yes |
 | Backup, sync, history, export | Yes | Yes | Yes |
 
 One application = one hash of the page address (`ApplyKitPlans.appKey`); every request for it in a period is free

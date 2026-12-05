@@ -36,9 +36,9 @@ function SignedOut({ toast }) {
 }
 
 // The plan card: what this plan includes, its ApplyKit AI allowance (counted per application), the switches for
-// ApplyKit AI and Workday's "fill every step", and the way up: Pro (monthly or yearly) or a Sprint Pass.
+// ApplyKit AI, and the way up: Pro (monthly or yearly) or a Sprint Pass.
 const PL = () => globalThis.ApplyKitPlans;
-export const entOf = S => PL()?.entitlements(S.account, accountsOn()) || { id: 'local', profiles: Infinity, aiResume: true, everyStep: true };
+export const entOf = S => PL()?.entitlements(S.account, accountsOn()) || { id: 'local', profiles: Infinity, aiResume: true };
 function Offer({ busy, bill, pass }) {
   const [year, setYear] = useState(true), P = PL().PLANS;
   return <div className="grid gap-3">
@@ -47,7 +47,7 @@ function Offer({ busy, bill, pass }) {
         <span className="text-[12.5px] text-ink-2">{year ? `${P.pro.price.year} a year (${P.pro.price.yearPerMonth}/month)` : `${P.pro.price.month} a month`} · cancel anytime</span></div>
         <div role="group" aria-label="Billing period" className="flex rounded-full bg-white p-0.5 text-[12.5px] font-semibold shadow-field">
           {[['Yearly', true], ['Monthly', false]].map(([l, v]) => <button key={l} type="button" aria-pressed={year === v} onClick={() => setYear(v)} className={cx('rounded-full px-3 py-1', year === v ? 'bg-accent text-white' : 'text-ink-2')}>{l}</button>)}</div></div>
-      <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px] text-ink-2">{[`${P.pro.aiApps} applications with ApplyKit AI a month`, 'Unlimited profiles', 'ApplyKit AI reads your résumé', 'Fills every Workday step for you, up to Review'].map(x =>
+      <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px] text-ink-2">{[`${P.pro.aiApps} applications with ApplyKit AI a month`, 'Unlimited profiles', 'ApplyKit AI reads your résumé'].map(x =>
         <li key={x} className="flex items-center gap-2"><Icon name="check" size={13} className="text-accent" />{x}</li>)}</ul>
       <Button icon="zap" className="justify-self-start" disabled={!!busy} onClick={() => bill('checkout', { plan: 'pro', interval: year ? 'year' : 'month' })}>{busy === 'pro' ? 'Opening…' : 'Upgrade to Pro'}</Button></div>
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-tint p-4"><div className="min-w-0 flex-1"><b className="block text-[14.5px]">{pass ? 'Add 30 days' : 'Sprint Pass'} · {P.pass.price}</b>
@@ -57,11 +57,10 @@ function Offer({ busy, bill, pass }) {
 }
 function Plan({ S, toast }) {
   const a = S.account, ent = entOf(S), paid = ent.id === 'pro' || ent.id === 'pass', limit = ent.aiApps, used = Math.min(a.aiUsed || 0, limit), ai = S.aiSettings || {};
-  const own = Boolean(ai.provider && String(ai.keys?.[ai.provider] || '').trim()), prefs = S.accountPrefs || {};
+  const own = Boolean(ai.provider && String(ai.keys?.[ai.provider] || '').trim());
   const [busy, setBusy] = useState('');
   const bill = async (action, opts = {}) => { setBusy(opts.plan || action); try { await ask({ type: 'account:billing', action, ...opts }); } catch (e) { toast(e.message); } finally { setBusy(''); } };
   const hosted = v => chrome.storage.local.set({ aiSettings: { ...ai, hosted: v } }).then(() => toast(v ? 'ApplyKit AI answers when you have no API key' : 'ApplyKit AI is off'));
-  const every = v => chrome.storage.local.set({ accountPrefs: { ...prefs, everyStep: v } }).then(() => toast(v ? 'ApplyKit goes on through Workday steps by itself' : 'You press Continue on each Workday step'));
   const status = ent.id === 'pro' ? <Chip tone="good" icon="check">{a.renews ? `Renews ${prettyDay(a.renews)}` : 'Active'}{a.interval === 'year' ? ' · yearly' : a.interval === 'month' ? ' · monthly' : ''}</Chip>
     : ent.id === 'pass' ? <Chip tone="good" icon="clock">Ends {prettyDay(a.passEnds)}</Chip> : null;
   return <Card tone={paid ? 'green' : 'blue'} icon="spark" title={ent.id === 'pro' ? 'ApplyKit Pro' : ent.id === 'pass' ? 'Sprint Pass' : 'Free plan'} action={status}>
@@ -72,14 +71,13 @@ function Plan({ S, toast }) {
       <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px]">
         {[['Autofill on every site', true, 'Unlimited, on every plan'], ['Profiles', true, Number.isFinite(ent.profiles) ? `Up to ${ent.profiles} (${S.profiles.length} used)` : 'Unlimited'],
           ['ApplyKit AI reads your résumé', ent.aiResume, ent.aiResume ? 'Included' : 'Pro and Sprint Pass. The built-in reader is free.'],
-          ['Fills every Workday step', ent.everyStep, ent.everyStep ? 'Up to Review; Submit is yours' : 'Pro and Sprint Pass'],
+          ['Continues pages and submits for you', true, 'Every plan, and you can always stop it'],
           ['Backup, sync and history', true, 'Every plan']].map(([t, on, d]) =>
           <li key={t} className="flex items-start gap-2"><Icon name={on ? 'check' : 'lock'} size={13} className={cx('mt-1', on ? 'text-good' : 'text-ink-4')} /><span><b className="font-medium">{t}</b> <span className="text-ink-3">· {d}</span></span></li>)}</ul>
       <div className="grid gap-3 border-t border-[#F1F2F4] pt-3">
         <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><b className="block text-sm font-medium">Answer with ApplyKit AI</b><span className="text-[12.5px] text-ink-3">When you have no API key of your own</span></div>
           <Switch checked={ai.hosted !== false} label="Answer with ApplyKit AI" onChange={hosted} /></div>
-        {ent.everyStep ? <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><b className="block text-sm font-medium">Fill every Workday step</b><span className="text-[12.5px] text-ink-3">ApplyKit presses Continue for you, never Submit</span></div>
-          <Switch checked={prefs.everyStep !== false} label="Fill every Workday step" onChange={every} /></div> : null}</div>
+</div>
       {ent.id === 'pro' ? <Button variant="tint" icon="settings" className="justify-self-start" disabled={!!busy} onClick={() => bill('portal')}>{busy ? 'Opening…' : 'Manage billing'}</Button>
         : <Offer busy={busy} bill={bill} pass={ent.id === 'pass'} />}
     </div></Card>;

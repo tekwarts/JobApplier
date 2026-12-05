@@ -62,7 +62,7 @@ export function Privacy() {
 <ul>
   <li>We don’t sell or rent your data, and we don’t share it with advertisers or data brokers.</li>
   <li>We don’t use analytics, tracking pixels or advertising SDKs, in the extension or on this website.</li>
-  <li>We don’t submit applications for you. You press Submit.</li>
+  <li>Before ApplyKit presses an employer’s Submit button, it shows you everything that will be sent and counts down. One click on the page, or Stop, keeps it from submitting. You can turn automatic Submit off.</li>
 </ul>
 
 <h2>Chrome Web Store Limited Use</h2>

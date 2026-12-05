@@ -3,7 +3,7 @@
   const TECHNOLOGIES = ['Java','Python','JavaScript','TypeScript','Spring Boot','Node.js','Express.js','NestJS','React','FastAPI','PostgreSQL','MySQL','MongoDB','Redis','Kafka','Elasticsearch','AWS','Azure','GCP','Docker','Kubernetes','LLMs','RAG','LangChain','LangGraph','AI Agents','MCP'];
   function defaults() {
     return {
-      version: 1, automatic: { enabled: true, disabledSites: [], debug: false, autoConsent: true },
+      version: 1, automatic: { enabled: true, disabledSites: [], debug: false, autoConsent: true, continueSteps: true, submitForMe: true },
       location: { address: '33 Charles St E', postalCode: 'M4Y 0A2', country: 'Canada', city: 'Toronto', state: 'Ontario', provinceAbbreviation: 'ON', timeZone: 'America/Toronto' },
       countries: { Canada: { immigrationStatus: 'Permanent Resident', workAuthorized: true,
         requiresSponsorship: false, futureSponsorship: false, workPermitRequired: false } },
@@ -26,7 +26,6 @@
       eligibility: { legalAge: true },
       companies: {}, answers: [],
       technicalExperience: Object.fromEntries(TECHNOLOGIES.map(name => [name, { years: null }])),
-      finalSubmission: 'manual'
     };
   }
   function merge(base, update) {
@@ -53,7 +52,7 @@
     // Conflict-of-interest answers are edited with the profile's personal details; an explicit Yes/No there wins.
     for(const [field,section]of [['relativesAtEmployer','employment'],['knowsEmployee','employment'],['conflictOfInterest','employment'],['governmentOfficial','eligibility'],['seniorCommercialReferral','eligibility']]){const answer=boolean(profile[field]);if(answer!==undefined)value[section][field]=answer;}
     value.answers=[...(globalPreferences?.answers||[]),...(profile.applicationPreferences?.answers||[]).map(answer=>({...answer,profileId:profile.id}))];
-    value.finalSubmission = 'manual';
+    delete value.finalSubmission; // replaced by automatic.submitForMe
     return value;
   }
   const api = { defaults, merge, effective, TECHNOLOGIES };

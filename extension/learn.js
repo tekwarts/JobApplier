@@ -28,9 +28,9 @@
     { title: 'Switch profile in one tap.', short: 'Profiles',
       body: 'Keep a profile for each kind of job, each with its own résumé. If ApplyKit picked the wrong one, switch: the fields that come from your profile change with it.',
       do: 'Tap <b>Filling as</b> in the dock, then choose <b>Supply Chain</b>.' },
-    { title: 'You press Submit.', short: 'Submit',
-      body: 'Nothing is sent until you say so. ApplyKit presses the site’s own Submit button, and only when you do.',
-      do: 'Press <b>Submit application</b> in the dock.' },
+    { title: 'It submits, too.', short: 'Submit',
+      body: 'On the last page the dock shows everything the employer will receive and scrolls through it. When the countdown ends, ApplyKit presses the site’s own Submit button. Click anywhere on the page, or Stop, to check it yourself first.',
+      do: 'Let it count down, or press <b>Stop</b> and then <b>Submit application</b> yourself.' },
     { title: 'It’s in your history.', short: 'History',
       body: 'Every application you send is saved with what you sent. Open ApplyKit from Chrome’s toolbar to see it. Tip: pin ApplyKit with the puzzle piece <span class="kbd">🧩</span> so it’s always one click away.',
       do: 'Click the <b>ApplyKit icon</b> in the toolbar, top right.' },
@@ -46,7 +46,7 @@
     $('count').textContent = done ? 'Done' : `Lesson ${lesson + 1} of ${LESSONS.length}`;
     $('kicker').textContent = done ? 'That’s ApplyKit' : `Lesson ${lesson + 1}`;
     $('title').textContent = done ? 'You know how it works.' : l.title;
-    $('body').innerHTML = done ? 'Open any job application and the dock is there. Press Fill, read what it wrote, press Submit. Now let’s make it yours: ApplyKit reads your résumé on this computer.' : l.body;
+    $('body').innerHTML = done ? 'Open any job application and press Fill. ApplyKit fills every page, continues by itself, and shows you everything before it submits. Now let’s make it yours: ApplyKit reads your résumé on this computer.' : l.body;
     $('do').innerHTML = done ? '' : l.do; $('do').hidden = done;
     $('actions').innerHTML = done ? '<a class="cta" href="welcome.html#yours">Now, yours →</a><button type="button" class="link" id="again">Do the lesson again</button>'
       : l.next ? `<button type="button" class="cta" id="next">${l.next}</button>` : '';
@@ -57,7 +57,7 @@
   // The thing to press next pulses, with a small "here" tag.
   function hint() {
     document.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
-    const target = lesson === 0 ? '[data-act="fill"]' : lesson === 2 ? (picker ? '[data-pick="chain"]' : '[data-act="chip"]') : lesson === 3 ? '[data-act="submit"]'
+    const target = lesson === 0 ? '[data-act="fill"]' : lesson === 2 ? (picker ? '[data-pick="chain"]' : '[data-act="chip"]') : lesson === 3 ? (dock === 'counting' ? '' : '[data-act="submit"]')
       : lesson === 4 ? ($('panel').hidden ? '#tb' : $('win').hidden ? '[data-act="open"]' : '') : '';
     if (target) document.querySelector(target)?.classList.add('hint');
   }
@@ -89,12 +89,14 @@
       <p class="d-note">Switching updates the fields that come from your profile. Anything you typed stays.</p>`;
     if (dock === 'offer') bar = `${logo}<span class="d-text"><b>Ready to fill</b><small>${esc(job)}</small></span>${chip()}<button type="button" class="d-btn" data-act="fill">Fill</button>${tail}`;
     else if (dock === 'filling') { const p = filled.size / ORDER.length; bar = `${ring(p)}<span class="d-text"><b>Filling · ${Math.round(p * 100)}%</b><small>${filled.has('years') && !filled.has('why') ? 'Writing an answer from Sam’s résumé…' : esc(job)}</small></span>${chip()}${tail}`; }
-    else if (dock === 'ready') {
-      if (!picker) sheet = `<div class="d-sheet-h row"><b>What ${COMPANY} will receive</b>${chip()}</div><dl class="d-review" tabindex="0" aria-label="Fields and answers">${ORDER.map(k => {
+    else if (dock === 'ready' || dock === 'counting') {
+      const counting = dock === 'counting';
+      if (!picker) sheet = `<div class="d-sheet-h row"><b>What ${COMPANY} will receive</b>${chip()}</div><dl class="d-review${counting ? ' tall' : ''}" id="review" tabindex="0" aria-label="Fields and answers">${ORDER.map(k => {
         const v = k === 'cv' ? PROFILES[profile].resume : (document.querySelector(`[data-f="${k}"] input, [data-f="${k}"] textarea`)?.value || '');
         return `<div class="${k === 'why' ? 'is-ai' : ''}"><dt>${k === 'why' && !edited.has('why') ? AI + ' ' : ''}${esc(LABELS[k])}</dt><dd>${esc(v)}</dd></div>`; }).join('')}</dl>
-        <p class="d-note">ApplyKit presses ${COMPANY}’s own “Submit application” button, nothing else.</p>`;
-      bar = `${check}<span class="d-text"><b>Ready to submit</b><small>${esc(job)}</small></span><button type="button" class="d-btn" data-act="submit">Submit application</button>${tail}`;
+        <p class="d-note">${counting ? 'Touch this list, or anywhere on the page, to stop and check it yourself. ' : ''}ApplyKit presses ${COMPANY}’s own “Submit application” button, nothing else.</p>`;
+      bar = counting ? `<span id="cd-ring">${ring(0)}</span><span class="d-text"><b id="cd-main">Submitting in 10s</b><small class="ok">Check what will be sent</small></span><button type="button" class="d-btn tint" data-act="stop">Stop</button><button type="button" class="d-btn" data-act="submit">Submit now</button>${tail}`
+        : `${check}<span class="d-text"><b>Ready to submit</b><small>${esc(job)}</small></span><button type="button" class="d-btn" data-act="submit">Submit application</button>${tail}`;
     } else if (dock === 'submitting') {
       sheet = `<div class="d-big"><svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><circle cx="42" cy="42" r="36" fill="#F5F8FF" stroke="#E6ECFB" stroke-width="5"/><g class="spin"><path d="M42 6a36 36 0 0 1 36 36" fill="none" stroke="#3366F0" stroke-width="5" stroke-linecap="round"/></g></svg><b>Submitting to ${COMPANY}…</b><small>Pressing the site’s own Submit button</small></div>`;
       bar = `${ring(.3)}<span class="d-text"><b>Submitting…</b><small>Don’t close this tab</small></span>`;
@@ -110,7 +112,7 @@
     if (!onlyProfile) filled = new Set();
     keys.forEach((k, i) => setTimeout(() => {
       put(k, value(k, profile)); filled.add(k);
-      if (i === keys.length - 1) setTimeout(() => { dock = 'ready'; render(); if (lesson === 0) go(1); if (lesson === 2 && onlyProfile) setTimeout(() => go(3), 900); }, 500);
+      if (i === keys.length - 1) setTimeout(() => { dock = 'ready'; render(); if (lesson === 0) go(1); if (lesson === 2 && onlyProfile) setTimeout(() => { go(3); countdown(); }, 900); }, 500);
       else render();
     }, (k === 'why' ? 1300 : 0) + i * 260));
   }
@@ -119,13 +121,43 @@
     if (act === 'fill' && dock === 'offer') fill(false);
     else if (act === 'chip' && dock !== 'filling') { picker = !picker; render(); }
     else if (pick) { picker = false; const changed = pick !== profile; profile = pick; if (changed) fill(true); else render(); }
-    else if (act === 'submit' && dock === 'ready') {
-      if (lesson < 3) { go(3); }
-      dock = 'submitting'; render();
-      setTimeout(() => { dock = 'sent'; render(); }, 1300);
-      setTimeout(() => { dock = 'gone'; render(); go(4); }, 3300);
-    }
+    else if (act === 'stop' && dock === 'counting') stopCountdown();
+    else if (act === 'submit' && (dock === 'ready' || dock === 'counting')) submit();
   });
+
+  // ── The automatic Submit: ring and seconds count down, the review scrolls through every field, then it submits.
+  // Stop, or a click or key on the page, stops it and leaves Submit to the user (as in the product).
+  const COUNT_MS = 10000; let countTimer = 0, countRaf = 0;
+  function countdown() {
+    dock = 'counting'; picker = false; render();
+    const start = Date.now(), list = $('review'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const frame = () => {
+      if (dock !== 'counting') return;
+      const t = Math.min(1, (Date.now() - start) / COUNT_MS), left = Math.ceil((COUNT_MS - (Date.now() - start)) / 1000);
+      $('cd-ring').innerHTML = ring(t); $('cd-main').textContent = left > 0 ? `Submitting in ${left}s` : 'Submitting…';
+      const s = Math.min(1, Math.max(0, (Date.now() - start - 700) / (COUNT_MS - 2400)));
+      if (list && !still) list.scrollTop = (list.scrollHeight - list.clientHeight) * (s < .5 ? 2 * s * s : 1 - (-2 * s + 2) ** 2 / 2);
+      if (t >= 1) { submit(); return; }
+      countRaf = requestAnimationFrame(frame);
+    };
+    countRaf = requestAnimationFrame(frame);
+    for (const ev of ['wheel', 'pointerdown', 'touchstart']) list?.addEventListener(ev, stopCountdown, { once: true, passive: true });
+  }
+  function stopCountdown() {
+    if (dock !== 'counting') return;
+    cancelAnimationFrame(countRaf); dock = 'ready'; render();
+    $('do').innerHTML = 'Stopped. Nothing was sent. Press <b>Submit application</b> when you’re ready.';
+  }
+  function submit() {
+    cancelAnimationFrame(countRaf); clearTimeout(countTimer);
+    if (lesson < 3) go(3);
+    dock = 'submitting'; render();
+    setTimeout(() => { dock = 'sent'; render(); }, 1300);
+    setTimeout(() => { dock = 'gone'; render(); go(4); }, 3300);
+  }
+  // A click or key on the practice page itself takes over, like on a real one.
+  $('page').addEventListener('pointerdown', () => stopCountdown());
+  $('page').addEventListener('keydown', () => stopCountdown());
 
   // ── History: toolbar icon → side panel → Open ApplyKit → Application history ──
   const HISTORY = [[COMPANY, JOB, 'Today', 'Submitted', 1], ['Harbor & Pine', 'Supply Chain Manager', 'Yesterday', 'Interviewing'], ['Cobalt Freight', 'Operations Lead', 'Mon', 'Submitted'], ['Lakeshore Grocers', 'Distribution Center Manager', 'Nov 28', 'Offer']];
@@ -146,7 +178,7 @@
   });
 
   function reset() {
-    lesson = 0; profile = 'ops'; dock = 'offer'; picker = false; filled = new Set(); edited = new Set();
+    cancelAnimationFrame(countRaf); lesson = 0; profile = 'ops'; dock = 'offer'; picker = false; filled = new Set(); edited = new Set();
     for (const k of ORDER) put(k, ''); $('panel').hidden = true; $('win').hidden = true; $('page').scrollTop = 0;
     render(); coach();
   }
