@@ -157,14 +157,16 @@ function Choice({ on, children, ...rest }) {
   return <button type="button" {...rest} className={cx('h-[38px] max-w-full truncate rounded-full px-4 text-[13.5px] transition', on ? 'bg-accent-wash font-semibold text-accent-deep shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white font-medium shadow-[inset_0_0_0_1px_#DADCE1] hover:shadow-[inset_0_0_0_1px_#B9BEC8]')}>{children}</button>;
 }
 // "What <company> will receive". Before an automatic Submit the list grows and scrolls through every field by itself
-// during the countdown; touching or scrolling it stops the countdown, so the user can read at their own pace.
+// during the countdown, and Submit is pressed READ_AFTER_SCROLL after the scrolling ends; touching or scrolling it
+// stops the countdown, so the user can read at their own pace.
+const READ_AFTER_SCROLL = 3000, SCROLL_START = 600;
 function ReviewSheet({ st, ctl }) {
   const m = st.summary || {}, fields = m.fields || [], list = useRef(null), counting = st.auto === 'submit' && st.deadline > Date.now();
   useEffect(() => {
     const el = list.current; if (!el || !counting) return;
     el.scrollTop = 0;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const start = performance.now() + 600, span = Math.max(1000, st.deadline - Date.now() - 1600);
+    const start = performance.now() + SCROLL_START, span = Math.max(1000, st.deadline - Date.now() - SCROLL_START - READ_AFTER_SCROLL);
     let raf = 0; const step = now => { const t = Math.min(1, Math.max(0, (now - start) / span)); el.scrollTop = (el.scrollHeight - el.clientHeight) * (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); if (t < 1) raf = requestAnimationFrame(step); };
     raf = requestAnimationFrame(step);
     const stop = () => { cancelAnimationFrame(raf); ctl.handlers.stayHere?.(); };

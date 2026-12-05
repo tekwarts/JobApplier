@@ -492,8 +492,9 @@
     if(p.final&&reviewModel().length)return '';
     const key=pageKey(p,step);return autoDone.has(key)?'':key;
   }
-  // Time to read the review before Submit: longer for longer applications.
-  function submitDelay(){const n=(sendSummary()?.fields||[]).length;return Math.min(15000,6000+n*300);}
+  // Time to read the review before Submit: longer for longer applications. The dock scrolls the review during this time
+  // and finishes 3 seconds before Submit (READ_AFTER_SCROLL in Dock.jsx), so the last answers stay on screen for 3 seconds.
+  function submitDelay(){const n=(sendSummary()?.fields||[]).length;return Math.min(17000,8000+n*300);}
   function autoGo(key,wait){
     clearTimeout(autoTimer);if(!key)return;
     autoTimer=setTimeout(()=>{
