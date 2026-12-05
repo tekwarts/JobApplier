@@ -16,8 +16,11 @@ import { accountsOn, entOf } from './Account.jsx';
 // What each section's Save writes.
 const needs = list => list.length ? `Required: ${list.map(k => REQUIRED[k]).join(', ')}` : '';
 const SECTION_KEYS = { contact: ['firstName', 'lastName', 'preferredName', 'email', 'phone', 'country', 'city', 'address', 'state', 'postalCode'], summary: ['jobTitle', 'currentCompany', 'summary'],
-  experience: ['workHistory'], education: ['education'], skills: ['technicalSkills'], links: ['linkedin', 'github', 'portfolio'] };
-const TONE = { contact: 'blue', summary: 'pink', experience: 'amber', education: 'violet', skills: 'teal', links: 'green' };
+  experience: ['workHistory'], education: ['education'], skills: ['technicalSkills'], languages: ['languages', 'spokenLanguages'], links: ['linkedin', 'github', 'portfolio'] };
+// Spoken languages and how well: the levels application forms map to (extension/language-model.js).
+const LANG = () => globalThis.ApplyKitLanguages;
+const PROFICIENCY = ['Native', 'Fluent', 'Advanced', 'Intermediate', 'Beginner'];
+const TONE = { contact: 'blue', summary: 'pink', experience: 'amber', education: 'violet', skills: 'teal', languages: 'orange', links: 'green' };
 const EMP = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance', 'Temporary'];
 const MODE = ['On-site', 'Hybrid', 'Remote'];
 const LEVELS = ['High school', 'Associate', 'Bachelor', 'Master', 'MBA', 'Doctorate', 'Diploma', 'Certificate'];
@@ -93,7 +96,7 @@ function Preview({ p, active }) {
     {work.length ? <H k="experience">Experience</H> : null}
     {work.map((e, i) => <div key={i} id={`pv-work-${i}`} className={cx(box, 'mb-1')} style={hl('experience', active === `work-${i}` || active === 'experience')}>
       <div className="flex justify-between gap-1.5"><b className="text-[8.6px]">{[e.title, e.company].filter(Boolean).join(' · ')}</b><span className="whitespace-nowrap text-[7.4px] text-[#666]">{dates(e)}</span></div>
-      <div className="text-[7.4px] italic text-[#777]">{[e.employmentType, e.workMode, [e.location, e.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
+      <div className="text-[7.4px] italic text-[#777]">{e.location}</div>
       <div className="whitespace-pre-line text-[#444]">{e.description || (e.bullets || []).join('\n')}</div></div>)}
     {edu.length ? <H k="education">Education</H> : null}
     {edu.map((e, i) => <div key={i} id={`pv-education-${i}`} className={cx(box, 'mb-1')} style={hl('education', active === `education-${i}` || active === 'education')}>
@@ -102,6 +105,7 @@ function Preview({ p, active }) {
       <div className="text-[7.4px] italic text-[#777]">{[e.gpa && `GPA ${e.gpa}${e.gpaScale === '100' ? '%' : e.gpaScale && e.gpaScale !== 'class' ? ' / ' + e.gpaScale : ''}`, [e.location, e.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
       {e.description ? <div className="text-[#444]">{e.description}</div> : null}</div>)}
     {skillsOf(p).length ? <div id="pv-skills" className={box} style={hl('skills', active === 'skills')}><H k="skills">Skills</H>{skillsOf(p).join(' · ')}</div> : null}
+    {(p.spokenLanguages || []).length ? <div id="pv-languages" className={box} style={hl('languages', active === 'languages')}><H k="languages">Languages</H>{p.spokenLanguages.join(' · ')}</div> : null}
     {p.linkedin || p.github || p.portfolio ? <div id="pv-links" className={box} style={hl('links', active === 'links')}><H k="links">Links</H><span className="text-[#3B57C9]">{[p.linkedin, p.github, p.portfolio].filter(Boolean).join(' · ')}</span></div> : null}</div>;
 }
 
@@ -118,7 +122,7 @@ function Section({ id, title, icon, note, folded, onFold, missing, children }) {
 function Entry({ kind, e, i, folded, onFold, commit, remove, draft }) {
   const work = kind === 'work', id = `${kind}-${i}`;
   const heading = work ? [e.title || 'New position', e.company].filter(Boolean).join(' · ') : e.school || 'New school';
-  const sub = work ? [dates(e) || 'Add dates', e.employmentType, e.workMode, e.location].filter(Boolean).join(' · ') : [[levelOf(e), e.fieldOfStudy].filter(Boolean).join(', '), dates(e), e.gpa && `GPA ${e.gpa}`].filter(Boolean).join(' · ') || 'Add the degree and dates';
+  const sub = work ? [dates(e) || 'Add dates', e.location].filter(Boolean).join(' · ') : [[levelOf(e), e.fieldOfStudy].filter(Boolean).join(', '), dates(e), e.gpa && `GPA ${e.gpa}`].filter(Boolean).join(' · ') || 'Add the degree and dates';
   const t = (key, label, icon, n, extra = {}) => <TextField key={key} label={label} icon={icon} value={e[key] || ''} style={span(n)} onCommit={v => commit(key, v, label)} {...extra} />;
   const sel = (key, label, icon, n, options) => <Select key={key} label={label} icon={icon} value={e[key] || ''} options={options} style={span(n)} onChange={v => commit(key, v, label)} />;
   return <div id={`sec-${id}`} data-sec={draft ? undefined : id} className="scroll-mt-4 rounded-2xl bg-white py-3 pl-[18px] pr-3.5 shadow-[inset_4px_0_0_var(--ac),0_0_0_1px_#ECEEF1]">
@@ -128,21 +132,20 @@ function Entry({ kind, e, i, folded, onFold, commit, remove, draft }) {
       {draft ? <Chip tone="warn">{work ? 'Add a title or company' : 'Add the school'}</Chip> : null}<Chevron folded={folded} /></button>
     {folded ? null : <div className="mt-3"><Grid cols={6}>
       {work ? <>
+        {/* Only what applications ask for: no employment type, work mode or country. */}
         {t('title', 'Job title', 'bag', 3)}{t('company', 'Company', 'building', 3)}
-        {sel('employmentType', 'Employment type', 'clock', 3, opts(EMP, e.employmentType))}{sel('workMode', 'Work mode', 'home', 3, opts(MODE, e.workMode))}
-        {sel('country', 'Country', 'globe', 3, countryOpts(e.country))}{t('location', 'City', 'pin', 3)}
+        {t('location', 'City', 'pin', 6)}
         <MonthField label="Start" value={e.startDate || ''} style={span(2)} onChange={v => commit('startDate', v, 'Start date')} />
         <MonthField label="End" value={e.endDate || ''} disabled={e.current} disabledText="Present" style={span(2)} onChange={v => commit('endDate', v, 'End date')} />
         <SwitchField label="I work here now" icon="check" checked={Boolean(e.current)} style={span(2)} onChange={v => commit('current', v, 'Currently working here')} />
         {t('description', 'What you did · one point per line', 'pen', 6, { multiline: true, rows: 4 })}
       </> : <>
+        {/* Only what applications ask for: no minor, country, grade scale or honors. */}
         {t('school', 'School', 'cap', 4)}{sel('degreeLevel', 'Degree', 'trophy', 2, opts(LEVELS, levelOf(e)))}
         {t('degree', 'Degree name (optional)', 'doc', 3, { hint: 'e.g. Bachelor of Mathematics' })}{t('fieldOfStudy', 'Major / field of study', 'spark', 3)}
-        {t('minor', 'Minor (optional)', 'spark', 2)}{sel('country', 'Country', 'globe', 2, countryOpts(e.country))}{t('location', 'City', 'pin', 2)}
+        {t('location', 'City', 'pin', 3)}{t('gpa', 'Grade / GPA (optional)', 'star', 3, { hint: 'e.g. 3.8' })}
         <MonthField label="Start" value={e.startDate || ''} style={span(3)} onChange={v => commit('startDate', v, 'Start date')} />
         <MonthField label="End (or expected)" value={e.endDate || ''} style={span(3)} onChange={v => commit('endDate', v, 'End date')} />
-        {t('gpa', 'Grade / GPA', 'star', 3, { hint: 'e.g. 3.8' })}{sel('gpaScale', 'Grade scale', 'list', 3, SCALES.map(([value, label]) => ({ value, label })))}
-        {t('description', 'Honors, awards, activities (optional)', 'trophy', 6, { multiline: true })}
       </>}</Grid>
       {remove ? <div className="mt-3 flex justify-end"><Button variant="danger" size="sm" icon="trash" onClick={remove}>{work ? 'Remove position' : 'Remove school'}</Button></div> : null}</div>}</div>;
 }
@@ -193,7 +196,12 @@ export function Profiles({ S, files, act, toast, go, route }) {
   const [left, setLeft] = useState('pdf'), [newSkill, setNewSkill] = useState(''), [confirm, setConfirm] = useState(false), [renaming, setRenaming] = useState(false);
   const mid = useRef(null), [checking, setChecking] = useState(false);
   // Edits wait until the section's Save. One change saved alone still offers "apply to other profiles".
-  const D = useDraft(async (patch, changes) => saveRef.current?.(patch, changes.length === 1 ? changes[0] : null)), saveRef = useRef(null);
+  const D = useDraft(async (patch, changes) => {
+    // Languages: blank rows are dropped, and the "French (Fluent)" text copy other parts of JobFiller read is kept in step.
+    if (patch.languages) { patch.languages = patch.languages.filter(l => String(l.language || '').trim()).map(l => ({ ...l, language: l.language.trim(), fluent: ['Native', 'Fluent'].includes(l.overall) }));
+      patch.spokenLanguages = patch.languages.map(l => LANG()?.summary(l) || l.language); }
+    return saveRef.current?.(patch, changes.length === 1 ? changes[0] : null);
+  }), saveRef = useRef(null);
   useEffect(() => { if (!D.dirty) return; const stay = e => { e.preventDefault(); e.returnValue = ''; }; addEventListener('beforeunload', stay); return () => removeEventListener('beforeunload', stay); }, [D.dirty]);
   useEffect(() => { if (route.confirm && p) setChecking(true); }, [route.confirm, p?.id]); // eslint-disable-line
   useEffect(() => { setPending(null); setDrafts({}); setConfirm(false); setRenaming(false); setActive('contact'); D.discard(); if (mid.current) mid.current.scrollTop = 0; }, [p?.id]); // eslint-disable-line
@@ -219,6 +227,10 @@ export function Profiles({ S, files, act, toast, go, route }) {
   const field = (key, label, icon, n, { validate, ...extra } = {}) => <TextField key={key} {...extra} label={REQUIRED[key] ? `${label} *` : label} icon={icon} value={cur[key] || ''} style={span(n)}
     validate={REQUIRED[key] ? v => !v ? `${REQUIRED[key]} is required` : validate?.(v) || '' : validate} onCommit={v => stage(key, v, { type: 'field', key, label, old: p[key] || '', now: v })} />;
   const missing = missingRequired(cur);
+  const savedLangs = Array.isArray(p.languages) && p.languages.length ? p.languages : LANG()?.forProfile(p) || [];
+  const langs = D.val('languages', savedLangs);
+  const setLangs = list => D.stage('languages', list, savedLangs, null);
+  const langIssue = langs.map(l => !String(l.language || '').trim() && l.overall ? 'Enter the language name' : String(l.language || '').trim() && !l.overall ? `Choose how well you speak ${l.language.trim()}` : '').find(Boolean) || '';
   const commitEntry = (list, i, key, v, label) => {
     const arr = [...(list === 'workHistory' ? work : edu)], old = arr[i]?.[key], m = MATCH[list], e = { ...arr[i], [key]: v };
     if (key === 'current' && v) e.endDate = '';
@@ -239,7 +251,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
     await chrome.storage.local.set({ resumeSelections: sel }); await act.saveProfile(p.id, { resumeId: stored.id }, `Now sending ${stored.name || f.name}`); setLeft('pdf'); } catch (e) { toast(e.message); } };
 
   const done = { contact: Boolean(p.email) && !missingRequired(p).length, summary: Boolean(p.jobTitle && p.summary), experience: work.length > 0 && work.every(e => e.title && e.company && e.startDate),
-    education: edu.length > 0 && edu.every(e => e.school && (e.degree || e.degreeLevel)), skills: skills.length >= 3, links: Boolean(p.linkedin) };
+    education: edu.length > 0 && edu.every(e => e.school && (e.degree || e.degreeLevel)), skills: skills.length >= 3, languages: savedLangs.some(l => l.language && l.overall), links: Boolean(p.linkedin) };
   const nDone = Object.values(done).filter(Boolean).length;
   const defs = [
     ['contact', 'Contact', 'user', 'How employers reach you', [[p.firstName, p.lastName].filter(Boolean).join(' '), p.email, p.city].filter(Boolean).join(' · ')],
@@ -247,6 +259,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
     ['experience', 'Experience', 'bag', `${work.length} position${work.length === 1 ? '' : 's'}`, `${work.length} position${work.length === 1 ? '' : 's'} · ${work.map(e => e.company).filter(Boolean).slice(0, 4).join(', ')}`],
     ['education', 'Education', 'cap', `${edu.length} school${edu.length === 1 ? '' : 's'}`, edu.map(e => [levelOf(e), e.school].filter(Boolean).join(' · ')).join(', ')],
     ['skills', 'Skills', 'code', `${skills.length} skill${skills.length === 1 ? '' : 's'}`, skills.slice(0, 8).join(', ')],
+    ['languages', 'Languages', 'globe', 'The languages you speak, and how well', langs.filter(l => l.language).map(l => LANG()?.summary(l) || l.language).join(', ')],
     ['links', 'Links', 'link', 'LinkedIn, GitHub, portfolio', [p.linkedin, p.github].filter(Boolean).join(' · ')]];
   const allFolded = defs.every(([k]) => fold[k]);
   const toggle = k => setFold(f => ({ ...f, [k]: !f[k] }));
@@ -272,7 +285,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
       <div className="ml-1 min-w-[180px] flex-1">{renaming ? <TextField label="Profile name" icon="pen" value={p.displayName || role(p)} autoFocus className="max-w-[360px]" onCommit={v => { setRenaming(false); save({ displayName: v }, null); }} />
         : <><div className="flex items-center gap-2"><span className="truncate text-[19px] font-bold tracking-[-.01em]">{role(p)}</span>
           <IconButton icon="pen" label="Rename this profile" size={28} onClick={() => setRenaming(true)} />{isDefault ? <span className="inline-flex h-[22px] items-center rounded-full bg-[#FFF5DD] px-2 text-[11.5px] font-semibold text-[#8A5A00]">Default</span> : null}</div>
-        <div className="mt-0.5 truncate text-[12.5px] text-ink-3">{[[p.firstName, p.lastName].filter(Boolean).join(' '), nDone === 6 ? 'complete' : `${nDone} of 6 sections complete`, `sent ${sent} time${sent === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</div></>}</div>
+        <div className="mt-0.5 truncate text-[12.5px] text-ink-3">{[[p.firstName, p.lastName].filter(Boolean).join(' '), nDone === defs.length ? 'complete' : `${nDone} of ${defs.length} sections complete`, `sent ${sent} time${sent === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</div></>}</div>
       <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
       <Button variant="tint" icon={allFolded ? 'chevron' : 'chevronUp'} onClick={() => setFold(allFolded ? {} : Object.fromEntries(defs.map(([k]) => [k, true])))}>{allFolded ? 'Expand all' : 'Collapse all'}</Button>
       {!isDefault ? <Button variant="tint" icon="star" onClick={() => act.setDefault(p)}>Make default</Button> : null}
@@ -312,6 +325,15 @@ export function Profiles({ S, files, act, toast, go, route }) {
               : k === 'summary' ? <Grid cols={6}>{field('jobTitle', 'Headline · current title', 'spark', 3)}{field('currentCompany', 'Current company', 'building', 3)}{field('summary', 'Summary', 'pen', 6, { multiline: true, rows: 4 })}</Grid>
               : k === 'experience' ? entries('workHistory', 'Add a position')
               : k === 'education' ? entries('education', 'Add a school')
+              : k === 'languages' ? <div className="grid gap-2.5">
+                {langs.map((l, i) => <div key={i} className="flex flex-wrap items-center gap-2.5">
+                  <TextField label="Language" icon="globe" className="min-w-[200px] flex-1" value={l.language || ''} onCommit={v => setLangs(langs.map((x, j) => j === i ? { ...x, language: v } : x))} />
+                  <Select label="How well" icon="star" className="w-[220px] max-sm:w-[calc(100%-46px)]" value={l.overall || ''} options={PROFICIENCY.map(v => ({ value: v, label: v }))}
+                    onChange={v => setLangs(langs.map((x, j) => j === i ? { ...x, overall: v } : x))} />
+                  <IconButton icon="trash" tone="bad" label={`Remove ${l.language || 'this language'}`} onClick={() => setLangs(langs.filter((_, j) => j !== i))} /></div>)}
+                {!langs.length ? <p className="m-0 text-sm text-ink-4">No languages yet. Many applications ask which languages you speak.</p> : null}
+                <button type="button" onClick={() => setLangs([...langs, { language: '', overall: '', fluent: false, reading: '', speaking: '', writing: '', listening: '' }])}
+                  className="flex h-11 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-[color:var(--ac)] text-[13.5px] font-semibold text-[color:var(--ac)] opacity-90 transition hover:bg-[color:var(--acs)] hover:opacity-100"><Icon name="plus" size={14} strokeWidth={2} />Add a language</button></div>
               : k === 'skills' ? <>
                 <div className="flex flex-wrap gap-2">{skills.map(s => <span key={s} className="inline-flex h-[30px] items-center gap-1 rounded-full bg-[color:var(--acs)] pl-3 pr-1 text-[13px] font-semibold text-[color:var(--ac)]">{s}
                   <button type="button" aria-label={'Remove ' + s} onClick={() => setSkills(skills.filter(x => x !== s), { type: 'skill', skill: s, add: false })} className="grid h-[22px] w-[22px] place-items-center rounded-full hover:bg-black/5"><Icon name="x" size={9} strokeWidth={2} /></button></span>)}
@@ -319,7 +341,7 @@ export function Profiles({ S, files, act, toast, go, route }) {
                 <TextField label="Add a skill, then Return" icon="plus" value={newSkill} className="max-w-[360px]" onChange={setNewSkill}
                   onCommit={v => { const s = v.trim(); setNewSkill(''); if (s && !skills.some(x => x.toLowerCase() === s.toLowerCase())) setSkills([...skills, s], { type: 'skill', skill: s, add: true }); }} /></>
               : <Grid cols={6}>{field('linkedin', 'LinkedIn', 'link', 6, { type: 'url', hint: 'linkedin.com/in/…' })}{field('github', 'GitHub', 'code', 3, { type: 'url' })}{field('portfolio', 'Portfolio or website (optional)', 'globe', 3, { type: 'url' })}</Grid>}
-              <SaveBar draft={D} only={SECTION_KEYS[k]} blocked={k === 'contact' ? needs(missing) : ''} className="border-t border-[#F1F2F4] pt-3" />
+              <SaveBar draft={D} only={SECTION_KEYS[k]} blocked={k === 'contact' ? needs(missing) : k === 'languages' ? langIssue : ''} className="border-t border-[#F1F2F4] pt-3" />
             </Section>)}
           </div>
         </main>
@@ -329,8 +351,8 @@ export function Profiles({ S, files, act, toast, go, route }) {
             {mini.map(m => { const on = active === m.id, par = !m.sub && parentOf(active) === m.id && !on;
               return <span key={m.id} className="block h-[3px] rounded-sm transition-all" style={{ width: (m.sub ? 12 : 22) + (on ? 10 : 0), background: on || par ? TONES[m.tone][0] : m.sub ? '#E0E3E8' : '#CDD1D8', opacity: m.folded ? .45 : 1 }} />; })}</div>
           <div className="pointer-events-none absolute right-0 top-0 w-[262px] origin-top-right translate-x-2 scale-[.98] rounded-2xl bg-white p-2.5 opacity-0 shadow-pop transition group-focus-within:pointer-events-auto group-focus-within:translate-x-0 group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-x-0 group-hover:scale-100 group-hover:opacity-100">
-            <div className="flex items-center gap-2 px-2 pb-2 pt-1"><span className="flex-1 text-[11px] font-bold uppercase tracking-[.08em] text-ink-4">Contents</span><span className="text-[11.5px] text-ink-3">{nDone} of 6 complete</span></div>
-            <div className="mx-2 mb-2 h-1 overflow-hidden rounded-sm bg-[#ECEDEF]"><div className="h-1 rounded-sm bg-good transition-all" style={{ width: `${Math.round(nDone / 6 * 100)}%` }} /></div>
+            <div className="flex items-center gap-2 px-2 pb-2 pt-1"><span className="flex-1 text-[11px] font-bold uppercase tracking-[.08em] text-ink-4">Contents</span><span className="text-[11.5px] text-ink-3">{nDone} of {defs.length} complete</span></div>
+            <div className="mx-2 mb-2 h-1 overflow-hidden rounded-sm bg-[#ECEDEF]"><div className="h-1 rounded-sm bg-good transition-all" style={{ width: `${Math.round(nDone / defs.length * 100)}%` }} /></div>
             {mini.map(m => { const on = active === m.id || (!m.sub && parentOf(active) === m.id), c = TONES[m.tone][0];
               return <button key={m.id} type="button" aria-current={active === m.id ? 'location' : undefined} onClick={() => goTo(m.id)}
                 className={cx('flex w-full items-center gap-2.5 rounded-lg px-2 text-left text-[13px] text-ink-2 hover:bg-[#F3F5F8]', m.sub ? 'h-7 pl-[26px] text-[12.5px]' : 'h-8', on && 'bg-[#F6F7F9] font-semibold')} style={on ? { color: c } : undefined}>
