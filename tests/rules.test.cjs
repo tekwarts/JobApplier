@@ -21,7 +21,7 @@ test('does not put resumes in cover letters or unrelated uploads', () => {
 test('manifest supports every application website by default, with no static content scripts', () => {
   const manifest = require('../extension/manifest.json');
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions.sort(), ['activeTab', 'scripting', 'sidePanel', 'storage', 'webNavigation']);
+  assert.deepEqual(manifest.permissions.sort(), ['activeTab', 'identity', 'scripting', 'sidePanel', 'storage', 'webNavigation']);
   assert.deepEqual(manifest.host_permissions, ['https://*/*', 'http://*/*']);
   assert.equal(manifest.optional_host_permissions, undefined);
   assert.equal(manifest.content_scripts, undefined);

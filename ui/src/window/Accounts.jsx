@@ -25,7 +25,7 @@ export function Accounts({ S, toast }) {
     <Tile icon={icon} tone={tone} size={30} /><div className="min-w-0 flex-1"><b className="block text-sm font-medium">{title}</b><span className="text-[12.5px] text-ink-3">{sub}</span></div>
     <Switch checked={on} label={title} onChange={v => persist({ [key]: v }, v ? msgOn : msgOff)} /></div>;
   return <div className="grid gap-5">
-    <PageTitle title="Accounts" />
+    <PageTitle title="Job-site logins" />
     <p className="-mt-3 mb-0 max-w-[720px] text-sm text-ink-3">Some job sites make you create an account before you can apply. ApplyKit does it for you with one email and password, then signs you in next time.</p>
     <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <Card tone="blue" icon="key" title="Your sign-in for job sites" action={<Chip tone="good" icon="lock">Stays in this browser</Chip>}>

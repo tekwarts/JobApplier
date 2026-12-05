@@ -39,6 +39,8 @@ ${JSON.stringify(SCHEMA)}`;
     openai: { label: 'ChatGPT (OpenAI)', model: 'chatgpt-6-luna', origin: 'https://api.openai.com/*', keyHint: 'sk-…' },
     claude: { label: 'Claude (Anthropic)', model: 'claude-opus-5-5', origin: 'https://api.anthropic.com/*', keyHint: 'sk-ant-…' },
     nvidia: { label: 'NVIDIA', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b', origin: 'https://integrate.api.nvidia.com/*', keyHint: 'nvapi-…' },
+    // Signed-in users without a key: the ApplyKit server calls the model for them (supabase/functions/ai). "Key" is the session token.
+    applykit: { label: 'ApplyKit AI', model: 'chatgpt-6-luna', origin: '', keyHint: '' },
   };
   const label = id => PROVIDERS[id]?.label || id;
   const user = text => `Today is ${new Date().toISOString().slice(0, 7)}.\n<resume_text>\n${text}\n</resume_text>`;
@@ -103,6 +105,21 @@ ${JSON.stringify(SCHEMA)}`;
       if (choice?.message?.refusal) throw new Error('ChatGPT declined the request.');
       if (choice?.finish_reason === 'length') throw new Error('ChatGPT\'s answer was cut off.');
       return choice?.message?.content;
+    },
+    // The hosted model: same prompt and schema, sent to the ApplyKit server, which adds its key and counts the plan's allowance.
+    async applykit({ apiKey }, job) {
+      const base = globalThis.ApplyKitConfig?.supabaseUrl;
+      if (!base) throw new Error('ApplyKit AI is not set up in this build.');
+      let response;
+      try { response = await fetch(new URL('/functions/v1/ai', base), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, apikey: globalThis.ApplyKitConfig.supabaseAnonKey },
+        body: JSON.stringify({ task: job.name === 'resume_profile' ? 'cv' : 'answers', system: job.system, user: job.user, schema: job.schema, name: job.name }) }); }
+      catch { throw new Error('Could not reach ApplyKit AI. Check your connection.'); }
+      const json = await response.json().catch(() => ({}));
+      if (response.status === 402) throw new Error('You\'ve used this month\'s ApplyKit AI answers. Upgrade to Pro on the Account page, or add your own API key on the LLM API page.');
+      if (response.status === 401) throw new Error('Sign in to ApplyKit again to use ApplyKit AI.');
+      if (!response.ok) throw new Error(json.error || `ApplyKit AI request failed (${response.status}).`);
+      lastUsage = usageOf(json);
+      return json.content;
     },
     groq: openaiStyle('https://api.groq.com/openai/v1/chat/completions', 'groq'),
     // NVIDIA's API catalog speaks the OpenAI format. Thinking is off: answers come back in about a second.

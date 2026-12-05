@@ -40,6 +40,13 @@ h1{margin:0;font:700 34px/1.12 -apple-system,BlinkMacSystemFont,"SF Pro Display"
 kbd{font:inherit;font-size:13px;border:.5px solid var(--hair);border-radius:6px;padding:1px 6px}
 .dots{display:flex;gap:6px;justify-content:center;margin-top:8px}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--fill)}.dots i.on{background:var(--fg)}
+.mark{width:56px;height:56px;border-radius:14px}
+.perks{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.perks li{display:grid;gap:2px;background:var(--surface);border-radius:14px;padding:12px 14px;box-shadow:0 0 0 .5px var(--hair)}
+.perks b{font-size:15px}.perks span{font-size:13.5px;color:var(--fg-2)}
+.google{display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #dadce0;border-radius:14px;padding:12px;background:#fff;color:#1f1f1f;font:inherit;font-weight:600;font-size:16px;cursor:pointer;transition:transform .3s var(--spring),background .15s}
+.google:hover{background:#f8f9fa}.google:active{transform:scale(.98)}.google[disabled]{opacity:.6;cursor:progress}
+.google svg{width:20px;height:20px}
 @keyframes in{from{opacity:0;transform:translateY(10px)}}
 @keyframes breathe{50%{transform:scale(.9);opacity:.6}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}

@@ -4,7 +4,8 @@
       case 'resume:list': return ApplyKitResumeStore.list();
       case 'resume:save': return ApplyKitResumeStore.save(message.resume);
       case 'resume:download': return ApplyKitResumeStore.get(message.id);
-      case 'resume:delete': return ApplyKitResumeStore.remove(message.id);
+      // The account's backup copy goes too (extension/sync.js); signed out, the background just notes the id.
+      case 'resume:delete': await ApplyKitResumeStore.remove(message.id); globalThis.chrome?.runtime?.sendMessage?.({ type: 'account:forget-resume', id: message.id }).catch(() => {}); return;
     }
     if (!globalThis.chrome?.runtime?.id) throw new Error('Open ApplyKit using its extension icon. If you just reloaded it, close and reopen this window.');
     let response;

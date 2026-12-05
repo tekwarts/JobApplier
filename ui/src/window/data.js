@@ -2,7 +2,7 @@
 // Shared facts (where you can work, what you're looking for, privacy) are written once for every résumé version.
 import { useEffect, useState } from 'react';
 
-export const KEYS = ['profiles', 'selectedProfile', 'applicationPreferences', 'applications', 'pendingAnswers', 'fillTrust', 'workdayAccount', 'resumeSelections', 'weeklyGoal', 'aiSettings', 'aiLog'];
+export const KEYS = ['profiles', 'selectedProfile', 'applicationPreferences', 'applications', 'pendingAnswers', 'fillTrust', 'workdayAccount', 'resumeSelections', 'weeklyGoal', 'aiSettings', 'aiLog', 'account', 'accountPrefs', 'syncMeta'];
 export const PM = () => globalThis.ApplyKitProfileMatch, FM = () => globalThis.ApplyKitFillModel, PL = () => globalThis.ApplyKitPipeline, POL = () => globalThis.ApplyKitPolicy;
 export const role = p => PM()?.label ? PM().label(p) : String(p?.displayName || p?.name || 'Résumé');
 const clone = v => JSON.parse(JSON.stringify(v ?? null));
@@ -16,7 +16,7 @@ export function useData() {
     const load = async () => {
       const g = await get(KEYS);
       const next = { profiles: g.profiles || [], selectedProfile: g.selectedProfile || '', applicationPreferences: g.applicationPreferences, applications: g.applications || [], pendingAnswers: g.pendingAnswers || [],
-        fillTrust: g.fillTrust || {}, workdayAccount: g.workdayAccount || null, resumeSelections: g.resumeSelections || {}, weeklyGoal: g.weeklyGoal, aiSettings: g.aiSettings || {}, aiLog: g.aiLog || [] };
+        fillTrust: g.fillTrust || {}, workdayAccount: g.workdayAccount || null, resumeSelections: g.resumeSelections || {}, weeklyGoal: g.weeklyGoal, aiSettings: g.aiSettings || {}, aiLog: g.aiLog || [], account: g.account || null, accountPrefs: g.accountPrefs || {}, syncMeta: g.syncMeta || {} };
       let list = []; try { list = await globalThis.ApplyKitClient.request({ type: 'resume:list' }); } catch {}
       if (alive) { setS(next); setFiles(list || []); }
     };

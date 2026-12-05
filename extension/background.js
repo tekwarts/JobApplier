@@ -1,5 +1,5 @@
 // UI pages are authenticated by their extension URL, including when opened in a tab.
-importScripts('resume-store.js', 'resume-text.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js', 'ai-extract.js');
+importScripts('resume-store.js', 'resume-text.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'default-profile.js', 'profile-match.js', 'application-tracker.js', 'ai-extract.js', 'config.js', 'account.js', 'sync.js');
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(error => console.error('ApplyKit storage:', error.message));
 const scripts = ['rules.js', 'history-rules.js', 'adapters.js', 'application-policy.js', 'question-engine.js', 'page-context.js', 'language-model.js', 'history-platforms.js', 'form-engine.js', 'application-tracker.js', 'content.js'];
 // A popup fill lets that tab report its application to the dashboard for a while, even without automatic access.
@@ -84,11 +84,29 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     switch (message.type) {
       case 'resume:list': return ApplyKitResumeStore.list();
       case 'resume:save': return ApplyKitResumeStore.save(message.resume);
-      case 'resume:delete': return ApplyKitResumeStore.remove(message.id);
+      case 'resume:delete': await ApplyKitResumeStore.remove(message.id); ApplyKitSync.forget(message.id).catch(() => {}); return;
       case 'resume:download': return ApplyKitResumeStore.get(message.id);
       case 'application:fill': return fill(message);
       case 'application:stop': return stop(message.tabId);
       case 'application:state': return getSession(message.tabId);
+      // The optional ApplyKit account (extension/account.js) and cloud sync (extension/sync.js).
+      case 'account:state': return ApplyKitAccount.state();
+      case 'account:sign-in': { const s = await ApplyKitAccount.signIn(); await ApplyKitSync.now().catch(() => {}); return s; }
+      case 'account:sign-out': return ApplyKitAccount.signOut();
+      case 'account:refresh': { await ApplyKitAccount.refreshAccount(); ApplyKitSync.now().catch(() => {}); return ApplyKitAccount.state(); }
+      case 'account:sync': return ApplyKitSync.now();
+      case 'account:forget-resume': return ApplyKitSync.forget(String(message.id || ''));
+      case 'account:wipe-sync': return ApplyKitSync.wipe();
+      case 'account:billing': return ApplyKitAccount.billing(message.action === 'portal' ? 'portal' : 'checkout');
+      case 'account:delete': return ApplyKitAccount.remove();
+      // A CV read by ApplyKit AI for signed-in users without their own key.
+      case 'account:ai-extract': {
+        const { aiSettings: ai = {} } = await chrome.storage.local.get('aiSettings'), settings = await ApplyKitAccount.hostedSettings(ai, 'cv');
+        if (!settings) throw new Error('Sign in to ApplyKit to use ApplyKit AI.');
+        const result = await ApplyKitAI.extract(settings, String(message.text || '').slice(0, 60000), { file: String(message.file || '').slice(0, 200) });
+        ApplyKitAccount.refreshAccount().catch(() => {});
+        return result;
+      }
       default: throw new Error(`Unknown ApplyKit request: ${message.type}`);
     }
   })().then(result => respond({ ok: true, result }), error => respond({ ok: false, error: error.message }));
@@ -311,14 +329,18 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     // Questions the profile could not answer go, with the profile in use, straight to the user's own LLM provider.
     if(message.type==='application:ai-answers'){
       const {aiSettings:ai={}}=await chrome.storage.local.get('aiSettings');
-      if(!ai.provider||!String(ai.keys?.[ai.provider]||'').trim()||ai.answerQuestions===false)return {answers:[],off:true};
+      if(ai.answerQuestions===false)return {answers:[],off:true};
+      // Your own key wins; without one, a signed-in account answers with ApplyKit AI (counted against the plan).
+      const settings=ai.provider&&String(ai.keys?.[ai.provider]||'').trim()?ai:await ApplyKitAccount.hostedSettings(ai,'answers');
+      if(!settings)return {answers:[],off:true};
       const job={jobTitle:String(message.job?.jobTitle||'').slice(0,200),company:String(message.job?.company||'').slice(0,200),description:String(message.job?.description||'').slice(0,4000)};
       const questions=Array.isArray(message.questions)?message.questions.slice(0,40):[];
-      const result=await ApplyKitAI.answer(ai,{profile:current.profile,resumeText:await resumeTextOf(current.resume),job,questions});
+      const result=await ApplyKitAI.answer(settings,{profile:current.profile,resumeText:await resumeTextOf(current.resume),job,questions});
       // Logged for the LLM API page: what was asked, what came back, and the tokens billed.
       const by=new Map(result.answers.map(a=>[a.id,a.answer]));let url='';try{const u=new URL(sender.tab?.url||sender.url);url=u.origin+u.pathname;}catch{}
       await ApplyKitAI.record({kind:'answers',provider:result.provider,model:result.model,usage:result.usage,company:job.company,jobTitle:job.jobTitle,url,
         items:questions.map(q=>({question:String(q.question||'').slice(0,300),kind:q.kind||'text',answer:String(by.get(String(q.id))||'').slice(0,1500)}))}).catch(()=>{});
+      if(settings.provider==='applykit')ApplyKitAccount.refreshAccount().catch(()=>{});
       return result;
     }
     if(message.type==='application:track')return trackApplication(message.job,current);
@@ -393,7 +415,8 @@ panelOnClick();
 chrome.runtime.onInstalled?.addListener(details=>{panelOnClick();syncAutomaticScripts().catch(console.error);
   // A new install opens the one-minute welcome: drop a résumé, confirm it, where you can work, privacy.
   if(details?.reason==='install')chrome.tabs.create({url:chrome.runtime.getURL('welcome.html')}).catch(()=>{});});
-chrome.runtime.onStartup?.addListener(()=>syncAutomaticScripts().catch(console.error));
+chrome.runtime.onStartup?.addListener(()=>{syncAutomaticScripts().catch(console.error);ApplyKitSync.now().catch(()=>{});});
+chrome.storage.onChanged?.addListener((changes,area)=>ApplyKitSync.onChanged(changes,area));
 chrome.permissions?.onAdded?.addListener(()=>syncAutomaticScripts().catch(console.error));
 chrome.permissions?.onRemoved?.addListener(()=>{syncAutomaticScripts().catch(console.error);refreshAutomaticTabs();});
 chrome.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&['applicationPreferences','selectedProfile','profiles','resumeSelections','workdayAccount'].some(key=>changes[key]))refreshAutomaticTabs();});

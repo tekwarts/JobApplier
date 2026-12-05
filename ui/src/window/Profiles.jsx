@@ -144,24 +144,26 @@ function Entry({ kind, e, i, folded, onFold, commit, remove, draft }) {
 // ── Adding a profile ─────────────────────────────────────────────────────────────────────────────────────────────────
 export function AddProfile({ open, onClose, S, act, go, toast }) {
   const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [over, setOver] = useState(false), base = S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0];
-  const ai = S.aiSettings || {}, useAI = aiReady(ai, 'cv') && ai.auto !== false;
+  const ai = S.aiSettings || {}, own = aiReady(ai, 'cv') && ai.auto !== false;
+  // Signed in without a key of their own: ApplyKit AI reads the CV (counted against the plan).
+  const hosted = !own && Boolean(S.account) && ai.hosted !== false && ai.auto !== false, useAI = own || hosted, who = own ? aiLabel(ai) : 'ApplyKit AI';
   const add = async p => { const id = await act.addProfile(p); onClose(); go('profiles/' + encodeURIComponent(id)); };
   // The built-in reader always runs; with an LLM API set up, the model's reading wins where it has a value.
   const read = async file => { if (!file) return; setErr(''); setBusy(`Reading ${file.name}…`);
     try {
       const { draft, resume } = await globalThis.ApplyKitResumeImport.read(file); let p = draft, note = '';
       if (useAI && resume?.extraction?.text) {
-        setBusy(`${aiLabel(ai)} is reading ${file.name}…`);
-        try { const { profile } = await globalThis.ApplyKitAI.extract(ai, resume.extraction.text, { file: resume.name || '' }); const merged = globalThis.ApplyKitAI.merge(draft, profile).profile;
-          p = { ...merged, id: draft.id, resumeId: draft.resumeId, name: merged.jobTitle || draft.name, updatedAt: Date.now() }; note = `Read by ${aiLabel(ai)}. Review it before applying.`; }
-        catch (e) { note = `${aiLabel(ai)} couldn't read it (${e.message.replace(/\.$/, '')}), so the built-in reader was used.`; }
+        setBusy(`${who} is reading ${file.name}…`);
+        try { const { profile } = own ? await globalThis.ApplyKitAI.extract(ai, resume.extraction.text, { file: resume.name || '' }) : await globalThis.ApplyKitClient.request({ type: 'account:ai-extract', text: resume.extraction.text, file: resume.name || '' }); const merged = globalThis.ApplyKitAI.merge(draft, profile).profile;
+          p = { ...merged, id: draft.id, resumeId: draft.resumeId, name: merged.jobTitle || draft.name, updatedAt: Date.now() }; note = `Read by ${who}. Review it before applying.`; }
+        catch (e) { note = `${who} couldn't read it (${e.message.replace(/\.$/, '')}), so the built-in reader was used.`; }
       }
       await add(p); if (note) toast?.(note);
     } catch (e) { setErr(e.message); } finally { setBusy(''); } };
   return <Dialog open={open} onClose={onClose} title="New profile">
     <label onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer?.files?.[0]); }}
       className={cx('flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-[1.5px] border-dashed px-6 py-9 text-center transition', over ? 'border-accent bg-accent-wash' : 'border-[#D3D6DC] hover:border-line-hover')}>
-      <Tile icon="upload" tone="blue" size={48} round /><b className="text-[15px]">{busy || 'Drop a CV (PDF)'}</b><span className="text-[13px] text-ink-3">{useAI ? `or click to choose. ${aiLabel(ai)} reads it with your API key.` : 'or click to choose. It’s read on this computer.'}</span>
+      <Tile icon="upload" tone="blue" size={48} round /><b className="text-[15px]">{busy || 'Drop a CV (PDF)'}</b><span className="text-[13px] text-ink-3">{useAI ? `or click to choose. ${who} reads it${own ? ' with your API key' : ''}.` : 'or click to choose. It’s read on this computer.'}</span>
       <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; read(f); }} /></label>
     {err ? <p role="alert" className="m-0 rounded-xl bg-bad-wash px-3 py-2 text-[13px] text-bad">{err}</p> : null}
     {!aiReady(ai, 'cv') ? <p className="m-0 text-center text-[12.5px] text-ink-3">For more accurate reading, <a href="#llm" onClick={onClose} className="font-semibold">set up ChatGPT, Gemini or Claude</a>.</p> : null}

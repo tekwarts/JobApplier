@@ -2,7 +2,9 @@
 // and the privacy promise. Salary, start date and work style are asked later, the first time a form needs them.
 const $ = id => document.getElementById(id);
 const COUNTRIES = [['Canada', '🇨🇦'], ['United States', '🇺🇸'], ['United Kingdom', '🇬🇧'], ['Australia', '🇦🇺'], ['Germany', '🇩🇪'], ['India', '🇮🇳'], ['Ireland', '🇮🇪'], ['Netherlands', '🇳🇱'], ['Singapore', '🇸🇬']];
-let draft = null, resume = null, step = 1;
+// Step 0 (only when accounts are set up in config.js): sign in with Google, or continue without an account.
+const CFG = globalThis.ApplyKitConfig || {}, ACCOUNTS = Boolean(CFG.supabaseUrl && CFG.supabaseAnonKey), FIRST = ACCOUNTS ? 0 : 1, TOTAL = ACCOUNTS ? 5 : 4;
+let draft = null, resume = null, step = FIRST, signedIn = false;
 const picked = new Set();
 
 function h(tag, props = {}, ...kids) {
@@ -13,22 +15,31 @@ function h(tag, props = {}, ...kids) {
 }
 function go(n) {
   step = n;
-  for (let i = 1; i <= 5; i++) $('s' + i).hidden = i !== n;
-  $('step-label').textContent = n <= 4 ? `Step ${n} of 4` : 'Done';
-  document.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i === Math.min(n, 4) - 1));
+  for (let i = 0; i <= 5; i++) $('s' + i).hidden = i !== n;
+  const at = n - FIRST + 1;
+  $('step-label').textContent = n <= 4 ? `Step ${at} of ${TOTAL}` : 'Done';
+  document.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i === Math.min(at, TOTAL) - 1));
   const target = $('s' + n).querySelector('h1'); target.tabIndex = -1; target.focus({ preventScroll: true });
 }
-function fail(text) { $('error').textContent = text; $('error').hidden = false; $('drop').classList.remove('busy'); $('drop-title').textContent = 'Drop a PDF'; $('drop-sub').textContent = 'or click to choose one. It stays on this Mac.'; }
+function fail(text) { $('error').textContent = text; $('error').hidden = false; $('drop').classList.remove('busy'); $('drop-title').textContent = 'Drop a PDF'; $('drop-sub').textContent = dropSub(); }
+// Signed in with sync on, the résumé is also backed up to the account, so "stays on this Mac" would be untrue.
+const dropSub = () => signedIn ? 'or click to choose one. It’s backed up to your ApplyKit account.' : 'or click to choose one. It stays on this Mac.';
 
 // ── Step 1: read the résumé on this device ──
 async function take(file) {
   if (!file) return;
   $('error').hidden = true;
   if (!/\.(pdf|doc|docx)$/i.test(file.name) || !file.size || file.size > 8 * 1024 * 1024) return fail('Choose a PDF, DOC or DOCX up to 8 MB.');
-  $('drop').classList.add('busy'); $('drop-title').textContent = 'Reading ' + file.name + '…'; $('drop-sub').textContent = 'On this Mac. Nothing is uploaded.';
+  $('drop').classList.add('busy'); $('drop-title').textContent = 'Reading ' + file.name + '…'; $('drop-sub').textContent = signedIn ? 'Reading it…' : 'On this Mac. Nothing is uploaded.';
   try {
     const result = await ApplyKitResumeImport.read(file);
     resume = result.resume; draft = result.draft;
+    // Signed in: ApplyKit AI reads the CV too, and its reading wins where it has a value (the built-in one fills the rest).
+    if (signedIn && resume?.extraction?.text && globalThis.ApplyKitAI) {
+      $('drop-sub').textContent = 'ApplyKit AI is reading it…';
+      try { const { profile } = await ApplyKitClient.request({ type: 'account:ai-extract', text: resume.extraction.text, file: file.name });
+        const merged = ApplyKitAI.merge(draft, profile).profile; draft = { ...merged, id: draft.id, resumeId: draft.resumeId, name: merged.jobTitle || draft.name, updatedAt: Date.now() }; } catch {}
+    }
     renderFound(result.unsure);
     go(2);
   } catch (error) { fail(error.message || 'That file could not be read.'); }
@@ -106,3 +117,25 @@ $('countries-next').onclick = async () => {
 
 // ── Step 4 → done ──
 $('finish').onclick = () => go(5);
+
+// ── Step 0: optional Google sign-in ──
+document.querySelector('.dots').replaceChildren(...Array.from({ length: TOTAL }, () => h('i')));
+if (ACCOUNTS) {
+  $('terms').href = `${CFG.siteUrl}/terms.html`; $('privacy').href = `${CFG.siteUrl}/privacy.html`;
+  if (CFG.plans?.free) $('perk-ai').textContent = `${CFG.plans.free} ApplyKit AI requests a month, free.`;
+  $('google').onclick = async () => {
+    $('google').disabled = true; $('google-label').textContent = 'Opening Google…'; $('auth-error').hidden = true;
+    try {
+      await ApplyKitClient.request({ type: 'account:sign-in' });
+      signedIn = true; $('drop-sub').textContent = dropSub();
+      // Signed in on another computer before: the synced profiles are already here, so the résumé step is skipped.
+      const { profiles = [] } = await chrome.storage.local.get('profiles');
+      if (profiles.length) { $('welcome-back').hidden = false; go(5); } else go(1);
+    } catch (error) {
+      $('auth-error').textContent = error.message; $('auth-error').hidden = false;
+      $('google').disabled = false; $('google-label').textContent = 'Continue with Google';
+    }
+  };
+  $('skip').onclick = () => go(1);
+  ApplyKitClient.request({ type: 'account:state' }).then(s => { if (s?.account) { signedIn = true; $('drop-sub').textContent = dropSub(); go(1); } else go(0); }).catch(() => go(0));
+} else go(1);
