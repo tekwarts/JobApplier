@@ -25,6 +25,7 @@ module.exports = {
         draw: { to: { strokeDashoffset: 0 } }, popin: { '0%': { transform: 'scale(.55)', opacity: 0 }, '55%': { transform: 'scale(1.1)', opacity: 1 }, '75%': { transform: 'scale(.96)' }, '100%': { transform: 'scale(1)' } },
         glow: { '0%': { boxShadow: '0 0 0 0 rgba(31,169,113,.35)' }, '100%': { boxShadow: '0 0 0 22px rgba(31,169,113,0)' } },
         slide: { from: { opacity: 0, transform: 'translateX(16px)' } },
+        runway: { '0%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(16,185,129,.45)' }, '50%': { transform: 'scale(1.02)', boxShadow: '0 0 0 10px rgba(16,185,129,0)' }, '100%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(16,185,129,0)' } },
       },
       animation: { up: 'up .24s cubic-bezier(.2,.8,.2,1)', pop: 'pop .14s ease-out', cardIn: 'cardIn .5s cubic-bezier(.2,.9,.3,1.15) both', leave: 'leave .35s cubic-bezier(.4,0,.8,.4) forwards', slide: 'slide .22s ease-out' },
     },
