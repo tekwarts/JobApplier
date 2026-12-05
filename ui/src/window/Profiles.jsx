@@ -11,7 +11,7 @@ import { REQUIRED, fileFor, missingRequired, put, role } from './data.js';
 import { Dialog } from './bits.jsx';
 import { ConfirmProfile } from './Confirm.jsx';
 import { SaveBar, useDraft } from './draft.jsx';
-import { accountsOn, entOf } from './Account.jsx';
+import { GoogleButton, accountsOn, entOf } from './Account.jsx';
 
 // What each section's Save writes.
 const needs = list => list.length ? `Required: ${list.map(k => REQUIRED[k]).join(', ')}` : '';
@@ -191,7 +191,12 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
   const ai = S.aiSettings || {};
   // Signed in: JobFiller AI reads the CV (one AI response from the plan). Signed out: the built-in reader.
   const ent = entOf(S), full = !globalThis.ApplyKitPlans?.canAddProfile(ent, S.profiles.length) && Number.isFinite(ent.profiles);
-  const useAI = Boolean(S.account) && ent.aiResume && ai.hosted !== false, who = 'JobFiller AI';
+  // Every CV goes the same way: its text is extracted on this computer, then JobFiller AI (ChatGPT) reads that text
+  // into the profile. Signed out, the drop zone asks for sign-in first; the built-in reader is only the fallback when
+  // the AI can't be reached (and the whole reader in builds without accounts).
+  const useAI = Boolean(S.account) && ent.aiResume, who = 'JobFiller AI', gate = accountsOn() && !S.account;
+  const [signing, setSigning] = useState(false);
+  const signIn = async () => { setSigning(true); setErr(''); try { await globalThis.ApplyKitClient.request({ type: 'account:sign-in' }); } catch (e) { setErr(e.message); } finally { setSigning(false); } };
   // A profile read from a CV opens on "Confirm what JobFiller fills in", so the user checks what was read before any fill.
   const add = async (p, fromCv) => { const id = await act.addProfile(p); onClose(); go('profiles/' + encodeURIComponent(id) + (fromCv ? '/confirm' : '')); };
   // The built-in reader always runs; when JobFiller AI reads it too, the AI's reading wins where it has a value.
@@ -212,12 +217,15 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
     <p className="m-0 text-[13px] text-ink-3">Or make room: delete a profile you don’t use, or change one of yours for the new kind of job.</p>
     <div className="flex justify-end gap-2"><Button variant="tint" onClick={onClose}>Not now</Button><Button icon="zap" onClick={() => { onClose(); go('account'); }}>See plans</Button></div></Dialog>;
   return <Dialog open={open} onClose={onClose} title="New profile">
-    <label onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer?.files?.[0]); }}
+    {gate ? <div className="grid justify-items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-[#D3D6DC] px-6 py-8 text-center">
+      <Tile icon="spark" tone="blue" size={48} round /><b className="text-[15px]">Sign in, then drop your CV</b>
+      <span className="max-w-[340px] text-[13px] text-ink-3">JobFiller AI (ChatGPT) reads your CV into a profile: jobs, dates, schools and skills. It’s free, and you check everything before it’s used.</span>
+      <GoogleButton onClick={signIn} busy={signing} /></div>
+    : <label onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer?.files?.[0]); }}
       className={cx('flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-[1.5px] border-dashed px-6 py-9 text-center transition', over ? 'border-accent bg-accent-wash' : 'border-[#D3D6DC] hover:border-line-hover')}>
       <Tile icon="upload" tone="blue" size={48} round /><b className="text-[15px]">{busy || 'Drop a CV (PDF)'}</b><span className="text-[13px] text-ink-3">{useAI ? `or click to choose. ${who} reads it.` : 'or click to choose. It’s read on this computer.'}</span>
-      <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; read(f); }} /></label>
+      <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; read(f); }} /></label>}
     {err ? <p role="alert" className="m-0 rounded-xl bg-bad-wash px-3 py-2 text-[13px] text-bad">{err}</p> : null}
-    {!S.account && accountsOn() ? <p className="m-0 text-center text-[12.5px] text-ink-3">For more accurate reading, <a href="#account" onClick={onClose} className="font-semibold">sign in</a> and JobFiller AI reads it.</p> : null}
     <div className="flex flex-wrap justify-center gap-2">
       {base ? <Button variant="tint" icon="copy" onClick={() => add({ ...JSON.parse(JSON.stringify(base)), id: crypto.randomUUID(), name: `${base.name || role(base)} copy`, displayName: '', updatedAt: Date.now() })}>Copy {role(base)}</Button> : null}
       <Button variant="tint" icon="plus" onClick={() => add({ ...Object.fromEntries(SHARED_KEYS.filter(k => (base || {})[k]).map(k => [k, base[k]])), id: crypto.randomUUID(), name: 'New profile', workHistory: [], education: [], updatedAt: Date.now() })}>Start blank</Button></div>

@@ -103,9 +103,10 @@
     return globalThis.ApplyKitPlans.entitlements(account, configured());
   }
   // Settings that route ApplyKitAI through JobFiller AI (the only AI: users never need an API key of their own), or
-  // null when the user is signed out or switched JobFiller AI off.
+  // null when the user is signed out or switched JobFiller AI off. That switch is about answers: a CV is always read
+  // by JobFiller AI (ChatGPT) when signed in, from the text extracted on this computer.
   async function hostedSettings(ai = {}, task = 'answers') {
-    if (ai.hosted === false || ai.answerQuestions === false && task === 'answers') return null;
+    if (task !== 'cv' && (ai.hosted === false || ai.answerQuestions === false)) return null;
     if (task === 'cv' && !(await entitlements()).aiResume) return null;
     const access = await token(); if (!access) return null;
     return { provider: 'applykit', cvProvider: '', keys: { applykit: access }, models: {} };
