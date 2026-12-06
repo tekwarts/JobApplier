@@ -41,7 +41,7 @@ export function About() {
     </div></section>
 
     <section className="co-values" id="team"><div className="wrap">
-      <Reveal><h2>The team</h2>
+      <Reveal><h2>Our team</h2>
         <p className="lede">Three people, three cities: Toronto, Vancouver and New York. From early morning in New York to late evening in Vancouver, someone is at a desk when a job site changes.</p></Reveal>
       <Team />
       <p className="co-more">A person reads every message. <a href="/contact">Write to us</a> with questions, bugs or a site JobFiller doesn’t fill well yet, or <a href="/contact?topic=privacy">about your data</a>. Want to join us? See <a href="/careers">Careers</a>.</p>
