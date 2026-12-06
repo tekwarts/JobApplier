@@ -460,12 +460,12 @@ async function onlyOpenAI(){
 }
 chrome.runtime.onInstalled?.addListener(details=>{panelOnClick();syncAutomaticScripts().catch(console.error);onlyOpenAI().catch(console.error);
   // A new install opens the welcome page on the website (jobfiller.app/welcome), so onboarding can change without a store
-  // release. It gets this extension's id, which lets the page talk to it (see onMessageExternal). No site: the built-in one.
+  // release. The page knows JobFiller's ids (website/src/config.js), so the link stays clean. No site: the built-in one.
   if(details?.reason==='install')chrome.tabs.create({url:welcomeUrl()}).catch(()=>{});});
 function welcomeUrl(){
   const site=String(globalThis.ApplyKitConfig?.siteUrl||'').replace(/\/+$/,'');
   if(!/^https:\/\//.test(site))return chrome.runtime.getURL('learn.html');
-  return `${site}/welcome?ext=${encodeURIComponent(chrome.runtime.id)}&v=${encodeURIComponent(chrome.runtime.getManifest().version)}`;
+  return `${site}/welcome`;
 }
 // The website (jobfiller.app, and localhost while developing it) may ask two things, nothing else: whether JobFiller is
 // installed (version, and whether a profile of your own exists; no profile data) and to open one of a few JobFiller pages.

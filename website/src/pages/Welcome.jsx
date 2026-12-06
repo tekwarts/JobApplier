@@ -1,23 +1,32 @@
-// The onboarding page the extension opens right after it is installed (jobfiller.app/welcome?ext=<id>&v=<version>).
+// The onboarding page the extension opens right after it is installed (jobfiller.app/welcome).
 // A hands-on practice run, one clear step at a time, with Sam Rivera (made up) instead of the visitor:
 //   1. drag Sam's résumé into JobFiller (the reading is only hinted at: no extraction details here),
 //   2. on a practice Ashby application, press Fill in the dock and watch the form fill,
 //   3. watch JobFiller AI write the one open answer on its own (prepared text, not a live AI call): no stop, nothing to press,
-//   4. press Submit application,
-//   5. only then: import your own résumé, which opens JobFiller's "New profile" in the extension.
+//   4. review what will be sent while the dock counts down and submits on its own (Stop makes Submit yours),
+//   5. the application history, with this practice application on top,
+//   6. only then: import your own résumé, which opens JobFiller's "New profile" in the extension.
 // The dock is drawn to match the real one (ui/src/dock/Dock.jsx). Nothing here is sent anywhere.
 // It talks to the extension through externally_connectable (extension/manifest.json, background.js onMessageExternal):
 // "site:ping" (installed? version, whether a profile of your own exists) and "site:open" (opens a JobFiller page).
 import { useEffect, useRef, useState } from 'react';
 import { Page, StoreButton } from '../components/Layout.jsx';
+import { EXTENSION_IDS } from '../config.js';
 import { AiMark, Check, Logo, PROFILES, ProfileChip, Review, Ring, Sent } from '../components/Dock.jsx';
+import { useTicks } from '../components/Dock.jsx';
 
 const KEY = 'jobfiller:ext';
-// The extension id comes in the link it opens; it's kept so a later visit (or a reload) can still reach the extension.
-function extensionId() {
-  const fromLink = new URLSearchParams(location.search).get('ext');
-  if (fromLink && /^[a-p]{32}$/.test(fromLink)) { try { localStorage.setItem(KEY, fromLink); } catch {} return fromLink; }
-  try { return localStorage.getItem(KEY) || ''; } catch { return ''; }
+// Which extension ids to ask: one from an older link (?ext=, then tidied out of the address bar), the one that answered
+// last time, then JobFiller's known ids.
+function candidateIds() {
+  const params = new URLSearchParams(location.search), fromLink = params.get('ext');
+  if (params.has('ext') || params.has('v')) { try { history.replaceState(null, '', location.pathname + location.hash); } catch {} }
+  let saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch {}
+  return [...new Set([fromLink, saved, ...EXTENSION_IDS].filter(x => x && /^[a-p]{32}$/.test(x)))];
+}
+async function findExtension(ids) {
+  for (const id of ids) { const r = await ask(id, { type: 'site:ping' }); if (r?.ok) { try { localStorage.setItem(KEY, id); } catch {} return { id, r }; } }
+  return null;
 }
 function ask(id, message) {
   return new Promise(resolve => {
@@ -55,8 +64,10 @@ const DRAFTS = [
 ];
 
 // The steps the visitor sees at the top; each phase belongs to one.
-const STEPS = ['Add a résumé', 'Fill the form', 'AI answers', 'Submit', 'Your turn'];
-const STEP_OF = { cv: 0, reading: 0, job: 1, filling: 1, writing: 2, ready: 3, submitting: 3, sent: 3, yours: 4 };
+const STEPS = ['Add a résumé', 'Fill the form', 'AI answers', 'Review & submit', 'History', 'Your turn'];
+const STEP_OF = { cv: 0, reading: 0, job: 1, filling: 1, writing: 2, ready: 3, stopped: 3, submitting: 3, sent: 3, history: 4, yours: 5 };
+const PRACTICE_STEPS = STEPS.length - 1;
+const AUTO_SECONDS = 7;
 
 // What the coach says in each phase. `act` names the thing to press (shown bold), `tip` is the small print.
 const COACH = {
@@ -65,9 +76,11 @@ const COACH = {
   job: { title: 'Now apply to a job', body: <>This is an Ashby application. JobFiller’s <b>dock</b> sits at the bottom of the page, ready with Sam’s profile. Press <b>Fill</b>.</> },
   filling: { title: 'Watch it fill', body: 'Every field, typed into the site’s own form from Sam’s profile: the résumé file, contact details, the yes/no questions and dropdowns.' },
   writing: { title: 'AI writes the hard part', body: <>“Why do you want to work at {COMPANY}?” isn’t in any profile, so JobFiller AI writes it from Sam’s résumé and the job post. <b>No interruptions:</b> nothing to press, it keeps going on its own.</>, tip: 'Every answer AI writes is marked AI before you submit, so you know what to read.' },
-  ready: { title: 'Check, then submit', body: <>The dock lists exactly what {COMPANY} will receive. Answers AI wrote are marked <AiMark />. Press <b>Submit application</b>.</>, tip: 'On real applications JobFiller can press Submit for you after a short countdown. Any click stops it.' },
+  ready: { title: 'Review, then it submits itself', body: <>The dock shows exactly what {COMPANY} will receive, with AI answers marked <AiMark />, and counts down. <b>Do nothing</b> and JobFiller presses Submit for you.</>, tip: 'Want to check first? Press Stop, or touch the page, and Submit waits for you.' },
+  stopped: { title: 'Stopped. Submit is yours', body: <>Nothing was sent. Read through the list, then press <b>Submit application</b> when you’re happy.</> },
   submitting: { title: 'Submitting…', body: `JobFiller presses ${COMPANY}’s own Submit button, nothing else.` },
   sent: { title: 'Sent', body: 'And it’s saved to your application history, with everything that was sent.' },
+  history: { title: 'Every application, remembered', body: <>{COMPANY} is already on top, with the résumé and every answer that was sent. Change a status when you hear back, and see your week at a glance.</>, tip: 'Your history stays in your browser; sign in to back it up and sync it.' },
 };
 
 const Tick = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 7" /></svg>;
@@ -153,15 +166,20 @@ function Ashby({ values, active, phase, onSubmit, viewRef }) {
 const DockBtn = ({ label, short, tint, yours, onClick, disabled }) => <button type="button" aria-label={label} className={`kd-btn${tint ? ' tint' : ''}`} onClick={onClick} disabled={disabled}>
   <span className="full">{label}</span><span className="short">{short || label}</span>{yours ? <i className="kd-yours">Your turn</i> : null}</button>;
 
-function TryDock({ phase, progress, current, answer, ai, onFill, onSubmit }) {
+function TryDock({ phase, progress, current, answer, ai, onFill, onSubmit, onStop, t }) {
   let glyph = null, eyebrow = '', main = '', sub = '', tone = '', buttons = null, sheet = null, chip = <ProfileChip profile={SAM} />;
   if (phase === 'job') { glyph = <Logo />; main = 'Ready to fill'; sub = 'Fills this form with your profile'; buttons = <DockBtn label="Fill" yours onClick={onFill} />; }
   else if (phase === 'filling') { glyph = <Ring p={progress} />; eyebrow = 'Now filling'; main = current || 'Reading the form…'; }
   // AI at work: a sparkling glyph, and a line that says the user needn't do anything.
   else if (phase === 'writing') { glyph = <span className="kd-glyph tw-ai-glyph" aria-hidden="true"><Spark /></span>; eyebrow = 'JobFiller AI'; main = 'Writing “Why ' + COMPANY + '?”';
     sub = 'No interruptions. AI handles it for you.'; tone = 'ai'; }
-  else if (phase === 'ready') { glyph = <Check />; main = 'Ready to submit'; sub = 'Everything is filled'; tone = 'ok'; chip = null; buttons = <DockBtn label="Submit application" short="Submit" yours onClick={onSubmit} />;
-    sheet = <Review company={COMPANY} profile={SAM} button="Submit Application" rows={[...FIELDS.filter(f => f.id !== 'why').map(f => [f.label, f.value]), [FIELDS.at(-1).label, answer, ai]]} />; }
+  else if (phase === 'ready' || phase === 'stopped') {
+    const rows = [...FIELDS.filter(f => f.id !== 'why').map(f => [f.label, f.value]), [FIELDS.at(-1).label, answer, ai]];
+    if (phase === 'stopped') { glyph = <Check />; main = 'Ready to submit'; sub = 'Stopped. Submit is yours.'; tone = 'ok'; chip = null; buttons = <DockBtn label="Submit application" short="Submit" yours onClick={onSubmit} />;
+      sheet = <Review company={COMPANY} profile={SAM} button="Submit Application" rows={rows} />; }
+    else { const left = Math.max(1, Math.ceil(AUTO_SECONDS - t)); glyph = <Ring p={t / AUTO_SECONDS} />; main = `Submitting in ${left}s`; sub = 'Check what will be sent'; tone = 'ok'; chip = null;
+      buttons = <><DockBtn label="Stop" tint onClick={onStop} /><DockBtn label="Submit now" short="Submit" onClick={onSubmit} /></>;
+      sheet = <div onPointerDown={onStop}><Review company={COMPANY} profile={SAM} button="Submit Application" rows={rows} progress={Math.min(1, Math.max(0, (t - .8) / (AUTO_SECONDS - 2)))} /></div>; } }
   else if (phase === 'submitting') { glyph = <Ring p={1} />; main = 'Submitting…'; sub = 'Pressing the site’s own Submit button'; chip = null; }
   else if (phase === 'sent') return <div className="kd tw-kd"><div className="kd-sheet only"><Sent title={`${JOB} · ${COMPANY}`} /></div></div>;
   else return null;
@@ -174,7 +192,43 @@ function TryDock({ phase, progress, current, answer, ai, onFill, onSubmit }) {
   </div>;
 }
 
-// ── Step 5: your own résumé ──────────────────────────────────────────────────────────────────────────────────────
+// ── Step 5: the application history ──────────────────────────────────────────────────────────────────────────────
+const STATUSES = ['Submitted', 'Interviewing', 'Offer', 'Rejected'];
+const EARLIER = [
+  ['Harbor & Pine', 'Supply Chain Manager', 'Yesterday', 'Interviewing', ['#EAF1FF', '#3366F0']],
+  ['Cobalt Freight', 'Operations Lead', 'Mon', 'Submitted', ['#FFF2E2', '#B25E0B']],
+  ['Lakeshore Grocers', 'Distribution Center Manager', 'Nov 28', 'Offer', ['#FDEBF3', '#B8326E']],
+  ['Maple Transit', 'Fleet Operations Manager', 'Nov 26', 'Submitted', ['#F1EEFF', '#5B3FC4']],
+];
+function HistoryBoard({ answer, ai, onNext }) {
+  const [status, setStatus] = useState('Submitted'), [open, setOpen] = useState(0);
+  const rows = [[COMPANY, JOB, 'Just now', status, ['#E6F6EE', '#12895A'], true], ...EARLIER];
+  const count = s => rows.filter(r => r[3] === s).length;
+  const sel = rows[open], sent = sel[5] ? [['Resume', RESUME], ...FIELDS.filter(f => f.id !== 'why' && f.id !== 'cv').map(f => [f.label, f.value]), [FIELDS.at(-1).label, answer, ai]] : null;
+  return <div className="hb">
+    <div className="hb-head"><div><b>Application history</b><small>Sam Rivera · every application JobFiller sent</small></div>
+      <button type="button" className="btn btn-primary hb-next" onClick={onNext}>Next: your own résumé</button></div>
+    <div className="hb-stats">
+      <div className="hb-stat"><small>This week</small><b>5</b><span className="goal"><i style={{ width: '100%' }} /></span><em>Goal of 5 reached</em></div>
+      {STATUSES.slice(0, 3).map(s => <div key={s} className="hb-stat"><small>{s}</small><b>{count(s)}</b></div>)}
+    </div>
+    <div className="hb-body">
+      <ul className="hist hb-list">{rows.map(([co, job, day, st, [bg, fg], fresh], i) => <li key={co} className={`${fresh ? 'fresh' : ''}${open === i ? ' on' : ''}`} style={{ '--i': i }}>
+        <button type="button" onClick={() => setOpen(i)} aria-pressed={open === i}><span className="logo" style={{ background: bg, color: fg }}>{co[0]}</span>
+        <span className="what"><b>{co}</b><small>{job}</small></span><span className="day">{day}</span><span className={`pill ${st.toLowerCase()}`}>{st}</span></button></li>)}</ul>
+      <aside className="hb-detail" aria-label="Application details">
+        <b>{sel[0]}</b><small>{sel[1]} · {sel[2]}</small>
+        {sel[5] ? <>
+          <div className="hb-seg" role="radiogroup" aria-label="Status">{STATUSES.map(s => <button key={s} type="button" role="radio" aria-checked={status === s} className={status === s ? 'on' : ''} onClick={() => setStatus(s)}>{s}</button>)}</div>
+          <p className="hb-h">What was sent</p>
+          <dl className="hb-sent">{sent.map(([k, v, isAi]) => <div key={k}><dt>{isAi ? <><AiMark /> </> : null}{k}</dt><dd>{v}</dd></div>)}</dl></>
+          : <p className="hb-muted">Applied with the {sel[1].includes('Supply') ? 'Supply Chain' : 'Operations'} profile. Open the practice application to see a full record.</p>}
+      </aside>
+    </div>
+  </div>;
+}
+
+// ── Step 6: your own résumé ──────────────────────────────────────────────────────────────────────────────────────
 function Yours({ ext, id, onAgain }) {
   const [busy, setBusy] = useState(false), [hint, setHint] = useState('');
   const installed = Boolean(ext), hasProfile = Boolean(ext?.hasProfile);
@@ -203,20 +257,23 @@ function Yours({ ext, id, onAgain }) {
 }
 
 export function Welcome() {
-  const [id] = useState(extensionId);
+  const [ids] = useState(candidateIds), [id, setId] = useState(ids[0] || '');
   const [ext, setExt] = useState(undefined); // undefined: checking · null: not reachable · { version, hasProfile }
   useEffect(() => {
-    const check = () => ask(id, { type: 'site:ping' }).then(r => setExt(r?.ok ? r : null));
+    const check = () => findExtension(ids).then(f => { if (f) setId(f.id); setExt(f ? f.r : null); });
     check();
     const again = () => { if (document.visibilityState === 'visible') check(); };
     document.addEventListener('visibilitychange', again);
     return () => document.removeEventListener('visibilitychange', again);
-  }, [id]);
+  }, [ids]);
 
   const [phase, setPhase] = useState('cv'), [note, setNote] = useState('');
   const [values, setValues] = useState({}), [current, setCurrent] = useState(''), [progress, setProgress] = useState(0);
   const [answer, setAnswer] = useState(''), [ai, setAi] = useState(false), [draftNo, setDraftNo] = useState(0);
   const run = useRef(0), view = useRef(null), stage = useRef(null);
+  // The automatic Submit: tenths of a second since the review opened; Stop (or touching the list) halts it.
+  const tick = useTicks(phase === 'ready', AUTO_SECONDS * 10, 100), t = tick / 10;
+  useEffect(() => { if (phase === 'ready' && t >= AUTO_SECONDS) submit(); }, [t, phase]); // eslint-disable-line
   const live = n => run.current === n; // a later restart cancels whatever was still playing
 
   // Scroll the practice page (inside the fake browser) so the field being filled is in view, above the dock.
@@ -260,13 +317,16 @@ export function Welcome() {
     setPhase('ready');
   };
   const submit = async () => {
+    if (phase !== 'ready' && phase !== 'stopped') return;
     const n = ++run.current;
     setPhase('submitting'); await wait(1400); if (!live(n)) return;
-    setPhase('sent'); view.current?.parentElement?.scrollTo({ top: 0 }); await wait(2600); if (!live(n)) return;
-    setPhase('yours'); window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
+    setPhase('sent'); view.current?.parentElement?.scrollTo({ top: 0 }); await wait(2400); if (!live(n)) return;
+    setPhase('history');
   };
   const again = () => { run.current++; setPhase('cv'); setValues({}); setCurrent(''); setProgress(0); setAnswer(''); setAi(false); setDraftNo(d => d + 1); setNote(''); window.scrollTo({ top: 0 }); };
   const skip = () => { run.current++; setPhase('yours'); };
+  const stop = () => { if (phase === 'ready') { run.current++; setPhase('stopped'); } };
+  const toYours = () => { run.current++; setPhase('yours'); window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' }); };
 
   const at = STEP_OF[phase], coach = COACH[phase];
   const installedLine = ext ? `JobFiller ${ext.version} is installed` : ext === undefined && id ? 'Getting things ready…' : 'Welcome to JobFiller';
@@ -275,13 +335,13 @@ export function Welcome() {
     <header className="tw-head">
       <p className="eyebrow">{installedLine}</p>
       <h1>{phase === 'yours' ? 'You just applied in under a minute.' : 'Try it once, with a practice job.'}</h1>
-      {phase === 'yours' ? null : <p className="lede">Four steps with a made-up candidate. Your own résumé comes after; nothing here is sent anywhere.</p>}
+      {phase === 'yours' ? null : <p className="lede">Five short steps with a made-up candidate. Your own résumé comes after; nothing here is sent anywhere.</p>}
     </header>
     <Stepper at={at} />
 
     {phase === 'yours' ? <Yours ext={ext} id={id} onAgain={again} /> : <div className="tw-stage" ref={stage}>
       <aside className="tw-coach" aria-live="polite">
-        <span className="tw-step-n">Step {at + 1} of 4</span>
+        <span className="tw-step-n">Step {at + 1} of {PRACTICE_STEPS}</span>
         <h2>{coach.title}</h2>
         <p>{coach.body}</p>
         {coach.tip ? <p className="tw-tip">{coach.tip}</p> : null}
@@ -293,11 +353,14 @@ export function Welcome() {
             <span className="tw-arrow" aria-hidden="true"><svg viewBox="0 0 48 24"><path d="M2 12h40M34 4l8 8-8 8" /></svg></span>
             <Drop phase={phase} onDrop={addResume} note={note} />
           </div>
+          : phase === 'history' ? <div className="browser tw-browser">
+            <div className="browser-bar"><i /><i /><i /><span>JobFiller · Application history</span></div>
+            <div className="tw-view"><HistoryBoard answer={answer} ai={ai} onNext={toYours} /></div></div>
           : <div className="browser tw-browser">
             <div className="browser-bar"><i /><i /><i /><span>jobs.ashbyhq.com/lumenfreight/4b1f9c2e-7a8d-4c51-9e36-0d2b5f81a7c4/application</span></div>
-            <div className="tw-view"><Ashby values={values} active={phase === 'filling' ? FIELDS.find(f => current && f.label.startsWith(current.replace(/…$/, '')))?.id : ''}
+            <div className="tw-view" onPointerDown={stop}><Ashby values={values} active={phase === 'filling' ? FIELDS.find(f => current && f.label.startsWith(current.replace(/…$/, '')))?.id : ''}
               phase={phase} onSubmit={submit} viewRef={view} /></div>
-            <TryDock phase={phase} progress={progress} current={current} answer={answer} ai={ai} onFill={fill} onSubmit={submit} />
+            <TryDock phase={phase} progress={progress} current={current} answer={answer} ai={ai} onFill={fill} onSubmit={submit} onStop={stop} t={t} />
           </div>}
       </div>
     </div>}
