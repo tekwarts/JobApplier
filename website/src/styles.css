@@ -648,3 +648,20 @@ p.center.note{margin-top:22px}
 .sf-ai-tag{position:absolute;right:8px;top:-11px;display:flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:999px;font-style:normal;font-size:11px;font-weight:600;color:#fff;background:linear-gradient(135deg,#3366F0,#8B5CF6 60%,#EC4899);box-shadow:0 4px 12px -4px rgba(139,92,246,.6)}
 .sf-ai-tag svg{width:9px;height:9px;fill:#fff;animation:ai-pulse 1.4s ease-in-out infinite}
 .omt-try{margin:22px 0 0;font-size:16px}.omt-try a{font-weight:600;text-decoration:none}
+/* About and Careers (pages/About.jsx, pages/Careers.jsx). */
+.co-hero{padding:88px 0 56px}.co-hero h1{font-size:clamp(38px,6vw,64px);line-height:1.04;max-width:880px}.co-hero .lede{font-size:20px;max-width:680px}
+.co-story{padding:56px 0}.co-story.alt,.co-values{background:var(--white)}
+.co-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:48px;align-items:start}
+.co-body p{margin:0 0 16px;font-size:18px;line-height:1.65;color:var(--ink-2)}.co-body p:last-child{margin:0}
+.co-values{padding:72px 0}.co-values h2{margin-bottom:28px}
+.co-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.co-card{padding:24px;border-radius:20px;background:var(--canvas);box-shadow:0 0 0 1px var(--line)}.co-card h3{font-size:19px}.co-card p{margin:10px 0 0;color:var(--ink-3);line-height:1.6}
+.co-ctas{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:28px}
+.co-roles-h{margin-bottom:24px}
+.co-none{display:grid;justify-items:start;gap:12px;max-width:720px;padding:32px;border-radius:24px;background:var(--white);box-shadow:0 0 0 1px var(--line)}
+.co-none b{font-size:22px}.co-none p{margin:0;color:var(--ink-2);font-size:17px;line-height:1.6}.co-none small{color:var(--ink-4);font-size:13.5px}
+.co-roles{list-style:none;margin:0;padding:0;display:grid;gap:12px}.co-roles li{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:22px;border-radius:18px;background:var(--white);box-shadow:0 0 0 1px var(--line)}
+.co-roles small{display:block;color:var(--ink-3)}.co-roles p{margin:8px 0 0;color:var(--ink-2)}
+.co-more{margin:28px 0 0;color:var(--ink-3)}
+@media (max-width:760px){.co-split{grid-template-columns:1fr;gap:16px}.co-hero{padding:56px 0 32px}.co-none{padding:22px}.co-roles li{flex-direction:column;align-items:flex-start}}
+footer .wrap{flex-wrap:wrap;row-gap:12px}footer .links{flex-wrap:wrap;row-gap:8px;min-width:0}
