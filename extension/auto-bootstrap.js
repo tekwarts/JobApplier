@@ -375,11 +375,14 @@
     for(const x of list)aiAsked.add(x.key);
     const c=capsule(),quiet=['review','ready','learn','submitted','saved','submitting','trust','paused','offer'].includes(c.state.kind);
     if(!quiet)c.set({kind:'filling',text:`Answering ${list.length} question${list.length===1?'':'s'} with AI…`,done:0,total:0});
+    // The questions sparkle on the page while AI writes them; each stops as its answer lands.
+    ui?.aiGlow?.(list.map(x=>x.item.el));
     let reply;
     try{
       const jobText=ApplyKitPageContext.jobText(document,location);
       reply=await send({type:'application:ai-answers',job:{jobTitle:context?.jobTitle||'',company:context?.company||'',description:jobText},questions:list.map(x=>x.q)});
-    }catch(error){console.warn('JobFiller AI answers:',error.message);if(!quiet&&!/^(?:review|ready)$/.test(capsule().state.kind))c.set({kind:'filling',text:'Filling…',done:0,total:0});return false;}
+    }catch(error){ui?.aiGlow?.([]);console.warn('JobFiller AI answers:',error.message);if(!quiet&&!/^(?:review|ready)$/.test(capsule().state.kind))c.set({kind:'filling',text:'Filling…',done:0,total:0});return false;}
+    ui?.aiGlow?.([]);
     if(gen!==generation||state.cancelled||!reply?.answers?.length)return false;
     const by=aiName(reply.provider);
     for(const a of reply.answers){const x=list.find(l=>l.key===a.id);if(x&&x.q.kind!=='choice'&&String(a.answer||'').trim())aiDrafts.set(x.key,{answer:String(a.answer).trim(),by});}
@@ -398,7 +401,7 @@
         else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];if(!peers[index])continue;peers[index].click();for(const r of peers)counts.add(E.identity(r));}
       }else{setValue(el,a.answer);state.expected.set(el,E.displayValue(el));}
       counts.add(x.key);aiFilled.set(x.key,{el,question:x.item.question,value:a.answer,by});filled++;
-      ui?.flash?.([el]);
+      ui?.flash?.([el],'ai');
     }
     return filled>0;
   }

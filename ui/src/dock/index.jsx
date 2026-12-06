@@ -48,7 +48,7 @@ function create(handlers = {}) {
     refresh() { store.emit(); },
     pulse() { store.ui$({ enter: store.ui.enter + 1 }); },
     setDetent() {}, // the dock is always centred
-    set, suggest, flash, place,
+    set, suggest, flash, place, aiGlow,
     destroy() { clearInterval(markTimer); clearInterval(placeTimer); clearTimeout(leaveTimer); reactRoot.unmount(); host.remove(); },
   };
   function nextAfter(id) { const all = allItems(), at = all.findIndex(i => i.id === id); for (let k = 1; k <= all.length; k++) { const c = all[(at + k) % all.length]; if (!store.done.has(c.id)) return c.id; } return ''; }
@@ -112,6 +112,31 @@ function create(handlers = {}) {
     const top = edge(2), bottom = edge(innerHeight - 2);
     return { top: top && top.top <= 2 ? top.bottom : 0, bottom: bottom && bottom.bottom >= innerHeight - 2 ? bottom.top : innerHeight };
   }
+  // ── JobFiller AI writing answers: each question being answered sparkles until its answer lands. The nodes persist
+  // (only their position updates on scroll) so the animations run smoothly. ──
+  const STAR = 'M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z';
+  let aiEls = []; const aiNodes = new Map();
+  function aiGlow(elements) { aiEls = (elements || []).filter(el => el?.isConnected); drawMarks(); }
+  function aiNode() {
+    const d = document.createElement('div'); d.className = 'ai-field'; d.dataset.ai = '1';
+    const star = (css, delay, fill) => `<svg class="ai-star" viewBox="0 0 16 16" aria-hidden="true" style="${css};animation-delay:${delay}s;fill:${fill}"><path d="${STAR}"/></svg>`;
+    d.innerHTML = `<span class="ai-edge"></span>${star('left:-6px;top:-6px', 0, '#8B5CF6')}${star('right:-6px;bottom:-6px', .6, '#3366F0')}${star('left:38%;bottom:-7px', 1.2, '#EC4899')}`
+      + `<span class="ai-tag"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${STAR}"/></svg>AI writing…</span>`;
+    return d;
+  }
+  // Toggle-button questions (Yes / No) sparkle as one group, not just the first button.
+  const aiTarget = el => { const t = ringTarget(el); if (t && (t.tagName === 'BUTTON' || t.getAttribute?.('role') === 'button')) { const p = t.parentElement; if (p && p.querySelectorAll('button,[role="button"]').length > 1) return p; } return t; };
+  function drawAI(bars) {
+    for (const [el, node] of aiNodes) if (!aiEls.includes(el)) { node.style.opacity = '0'; aiNodes.delete(el); setTimeout(() => node.remove(), 260); }
+    for (const el of aiEls) {
+      const target = aiTarget(el); let node = aiNodes.get(el);
+      if (!node) { node = aiNode(); aiNodes.set(el, node); overlay.append(node); }
+      const r = target?.getBoundingClientRect(), clip = target ? clipRect(target) : null;
+      const show = r && (r.width || r.height) && r.bottom > Math.max(clip.top, bars.top) && r.top < Math.min(clip.bottom, bars.bottom);
+      node.style.display = show ? '' : 'none'; if (!show) continue;
+      Object.assign(node.style, { left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px` });
+    }
+  }
   function marksFor(items) { marks = items.filter(i => i.el?.isConnected).map(i => ({ el: i.el, level: i.level, id: i.id })); drawMarks(); }
   function drawMarks() {
     cancelAnimationFrame(markFrame);
@@ -129,24 +154,27 @@ function create(handlers = {}) {
       }
       for (const old of overlay.querySelectorAll('[data-mark]')) old.remove();
       overlay.append(...nodes);
+      drawAI(bars);
     });
   }
-  function flash(elements) {
+  // kind 'ai': an answer JobFiller AI just wrote gets a short violet sparkle instead of the green halo.
+  function flash(elements, kind) {
+    const [on, off] = kind === 'ai' ? ['0 0 0 5px rgba(139,92,246,.30), 0 0 22px 4px rgba(236,72,153,.22)', '0 0 0 0 rgba(139,92,246,0)'] : ['0 0 0 4px rgba(18,137,90,.22)', '0 0 0 0 rgba(18,137,90,0)'];
     elements.filter(el => el?.isConnected).map(el => ({ r: ringTarget(el).getBoundingClientRect() })).filter(x => x.r.width && x.r.bottom > 0 && x.r.top < innerHeight)
       .sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).slice(0, 30).forEach(({ r }, i) => {
         const halo = document.createElement('div');
         halo.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:8px;transition:box-shadow .3s;box-shadow:0 0 0 0 rgba(18,137,90,0)`;
         overlay.append(halo);
-        setTimeout(() => { halo.style.boxShadow = '0 0 0 4px rgba(18,137,90,.22)'; }, i * 60 + 20);
-        setTimeout(() => { halo.style.boxShadow = '0 0 0 0 rgba(18,137,90,0)'; }, i * 60 + 400);
-        setTimeout(() => halo.remove(), i * 60 + 1000);
+        setTimeout(() => { halo.style.boxShadow = on; }, i * 60 + 20);
+        setTimeout(() => { halo.style.boxShadow = off; }, i * 60 + (kind === 'ai' ? 900 : 400));
+        setTimeout(() => halo.remove(), i * 60 + (kind === 'ai' ? 1600 : 1000));
       });
   }
   addEventListener('scroll', drawMarks, { capture: true, passive: true });
   addEventListener('resize', () => { drawMarks(); place(); }, { passive: true });
   document.addEventListener('focusin', () => drawMarks(), true);
   document.addEventListener('focusout', () => setTimeout(drawMarks, 0), true);
-  const markTimer = setInterval(() => { if (marks.length) drawMarks(); }, 600);
+  const markTimer = setInterval(() => { if (marks.length || aiEls.length || aiNodes.size) drawMarks(); }, 600);
 
   // ── Embedded forms (Greenhouse's job_app iframe on a company careers site): the frame is often resized to its full
   // content height, so the bottom of *this* window is far below the screen. An IntersectionObserver reports which part

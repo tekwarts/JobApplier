@@ -32,10 +32,11 @@ const Glyph = ({ kind, p, spin }) => kind === 'ring' ? <Ring p={p} spin={spin} /
   : <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-tint"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-ink-4" /></span>;
 
 function Text({ main, sub, tone, eyebrow }) {
-  // Filling: a small caption ("Now filling") over the field being filled.
+  // Filling: a small caption ("Now filling") over the field being filled. AI at work: violet caption, and a line under.
   if (eyebrow) return <div className="flex min-w-0 flex-1 flex-col" aria-live="polite">
-    <span className="text-[12px] font-semibold uppercase tracking-[.07em] text-ink-4">{eyebrow}</span>
-    <span className="truncate text-[17px] font-semibold leading-snug" title={main}>{main}</span></div>;
+    <span className={cx('text-[12px] font-semibold uppercase tracking-[.07em]', tone === 'ai' ? 'ai-text w-fit' : 'text-ink-4')}>{eyebrow}</span>
+    <span className="truncate text-[17px] font-semibold leading-snug" title={main}>{main}</span>
+    {sub ? <span className={cx('truncate text-[14px]', tone === 'ai' ? 'font-medium text-[#7C4DDB]' : 'text-ink-3')}>{sub}</span> : null}</div>;
   return <div className="flex min-w-0 flex-1 flex-col gap-px" aria-live="polite">
     <span className="truncate text-[15.5px] font-semibold">{main}</span>
     {sub ? <span className={cx('truncate text-[14px]', tone === 'warm' ? 'text-warn' : tone === 'ok' ? 'font-medium text-good' : 'text-ink-3')}>{sub}</span> : null}</div>;
@@ -153,12 +154,13 @@ function QuestionSheet({ ctl }) {
         : item.essay ? <>{text.trim() ? null : (item.suggestions || []).map((sg, i) => <button key={i} type="button" title={sg.answer} onClick={() => typed(sg.answer)}
             className="flex w-full flex-col gap-0.5 rounded-xl bg-[#F5F8FF] px-3 py-2.5 text-left hover:bg-[#EDF2FF]"><small className="text-[13px] font-semibold text-accent">Start from a past answer</small>
             <span className="text-[14px] leading-snug text-[#2A2E36]">{sg.answer.length > 150 ? sg.answer.slice(0, 148) + '…' : sg.answer}</span></button>)}
-          <div className="relative">
+          <div className="relative rounded-xl">
+            {draft.busy ? <span aria-hidden="true" className="ai-edge z-[1]" /> : null}
             <textarea value={text} onChange={e => typed(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); use(); } }}
               aria-label={item.question} aria-busy={draft.busy ? 'true' : undefined} readOnly={draft.busy} maxLength={item.el?.maxLength > 0 ? item.el.maxLength : undefined}
               placeholder={draft.busy ? '' : 'Write your answer here'} rows={6}
               className={cx('block max-h-[min(260px,34vh)] min-h-[120px] w-full resize-y rounded-xl border border-line bg-white px-3 py-2.5 text-[15px] leading-relaxed shadow-field outline-none transition focus:border-accent focus:shadow-ring', draft.busy && 'text-ink-3')} />
-            {draft.busy ? <span role="status" className="pointer-events-none absolute left-3 top-2.5 flex items-center gap-2 text-[14.5px] text-accent"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor" style={{ animation: 'spin 1.6s linear infinite' }}><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>AI is writing a draft…</span> : null}</div>
+            {draft.busy ? <span role="status" className="pointer-events-none absolute left-3 top-2.5 flex items-center gap-2 text-[14.5px] font-semibold"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="#8B5CF6" style={{ animation: 'ai-pulse 1.4s ease-in-out infinite' }}><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg><span className="ai-text">AI is writing a draft…</span></span> : null}</div>
           {draft.error ? <p role="alert" className="-mt-1 m-0 text-[14px] text-warn">{draft.error}</p>
             : keptAI ? <p className="-mt-1 m-0 flex items-center gap-1.5 text-[14px] text-ink-3"><AiMark by={keptAI} />Draft from your profile, résumé and the job. Edit it to make it yours.</p> : null}
           <div className="flex flex-wrap items-center gap-2">
@@ -248,15 +250,18 @@ export function Dock({ ctl }) {
   if (ui.hidden) return null;
   // The dock never names the job: it says what JobFiller is doing (progress, the field being filled, what's left).
   const ji = handlers.job?.() || {};
-  let glyph = null, eyebrow = '', main = '', sub = '', subTone = '', chip = null, buttons = [], sheet = null, menuOk = Boolean(handlers.menu), say = '';
+  let aiOn = false, glyph = null, eyebrow = '', main = '', sub = '', subTone = '', chip = null, buttons = [], sheet = null, menuOk = Boolean(handlers.menu), say = '';
   const btn = (label, run, variant = 'primary', extra) => <Button key={label} variant={variant} className="h-11 !text-[15.5px]" onClick={e => { e.stopPropagation(); run(); }}>{label}{extra}</Button>;
   if (kind === 'offer') { glyph = <Glyph kind="logo" />; main = st.ask ? 'Which profile?' : 'Ready to fill'; sub = st.ask ? 'Pick one and filling starts' : 'Fills this form with your profile'; chip = <ProfileChip ctl={ctl} enabled />; buttons = [btn('Fill', () => { store.ui$({ picker: false }); handlers.fill?.(); })]; }
   else if (kind === 'filling') {
     // Left: the progress circle with its percentage. Middle: what is being filled right now.
     const p = st.total ? Math.min(1, st.done / st.total) : 0, phase = st.text && st.text !== 'Filling…' ? st.text : '', ai = /^Answering (\d+) questions? with AI/.exec(phase);
-    glyph = <Ring p={p} spin={!st.total} label={st.total ? `${Math.round(p * 100)}%` : ''} />;
-    eyebrow = ai ? 'AI is answering' : phase ? 'In progress' : 'Now filling';
-    main = ai ? `${ai[1]} question${ai[1] === '1' ? '' : 's'}` : phase || st.field || 'Reading the form…';
+    glyph = ai ? <span aria-hidden="true" className="ai-orb grid h-[42px] w-[42px] flex-none place-items-center rounded-full text-white"><Icon name="spark" size={20} /></span>
+      : <Ring p={p} spin={!st.total} label={st.total ? `${Math.round(p * 100)}%` : ''} />;
+    eyebrow = ai ? 'JobFiller AI' : phase ? 'In progress' : 'Now filling';
+    main = ai ? `Writing ${ai[1]} answer${ai[1] === '1' ? '' : 's'}` : phase || st.field || 'Reading the form…';
+    // AI writes on its own: nothing to press, so the dock says so.
+    if (ai) { sub = 'No interruptions. AI handles it for you.'; subTone = 'ai'; aiOn = true; }
     chip = <ProfileChip ctl={ctl} />; }
   else if (kind === 'review') {
     const left = ctl.unresolved(), n = left.filter(i => i.level === 'needs').length, c = left.filter(i => i.level === 'check').length;
@@ -305,7 +310,8 @@ export function Dock({ ctl }) {
       <IconButton icon="x" label="Dismiss" size={28} onClick={() => store.ui$({ callout: null })} /></div> : null}
     {menu ? <Menu ctl={ctl} onClose={() => setMenu(false)} /> : null}
     <div key={ui.enter} data-card="1"
-      className={cx('w-[min(600px,calc(100vw-24px))] overflow-hidden rounded-[20px] bg-white shadow-dock', ui.leaving ? 'animate-leave' : 'animate-cardIn')}>
+      className={cx('relative w-[min(600px,calc(100vw-24px))] overflow-hidden rounded-[20px] bg-white shadow-dock', ui.leaving ? 'animate-leave' : 'animate-cardIn')}>
+      {aiOn ? <span aria-hidden="true" className="ai-edge z-10" /> : null}
       {sheet ? <section key={sheetKey} className={cx('flex max-h-[min(460px,62vh)] animate-up flex-col gap-3 overflow-auto overscroll-contain px-4 pb-3.5 pt-4', hasBar && 'border-b border-line-2')}
         onKeyDown={e => { if (e.key === 'Escape') store.ui$(ui.picker ? { picker: false } : { qOpen: false }); }}>{sheet}</section> : null}
       {hasBar ? <div role="group" aria-label="JobFiller" className="flex min-h-[64px] items-center gap-2.5 pb-1 pl-3.5 pr-2.5 pt-2.5">

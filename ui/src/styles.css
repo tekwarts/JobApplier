@@ -35,6 +35,20 @@ html, body { @apply bg-canvas text-ink font-sans antialiased; }
 @keyframes ai-breathe { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(139,92,246,.35); } 50% { transform: scale(1.06); box-shadow: 0 0 0 12px rgba(139,92,246,0); } }
 @keyframes ai-twinkle { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 50% { opacity: .9; transform: scale(1) rotate(45deg); } }
 @keyframes ai-sheen { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+/* JobFiller AI at work on a real page (dock/index.jsx aiGlow, dock/Dock.jsx): a flowing gradient edge (no @property, so it
+   also runs inside the dock's shadow root), a soft breathing glow, twinkling stars and an "AI writing…" tag. */
+.ai-edge { position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: linear-gradient(115deg, #3366F0, #8B5CF6, #EC4899, #F5A524, #8B5CF6, #3366F0) 0 0 / 300% 300%; animation: ai-flow 2.4s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.ai-field { position: absolute; border-radius: 10px; background: rgba(139,92,246,.045); animation: ai-glow 1.8s ease-in-out infinite; transition: opacity .25s; }
+.ai-field .ai-star { position: absolute; width: 13px; height: 13px; }
+.ai-tag { position: absolute; right: 8px; top: -12px; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; white-space: nowrap;
+  background: linear-gradient(135deg, #3366F0, #8B5CF6 60%, #EC4899); color: #fff; font: 600 12px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px -4px rgba(139,92,246,.6); }
+.ai-tag svg { width: 10px; height: 10px; fill: #fff; animation: ai-pulse 1.4s ease-in-out infinite; }
+.ai-text { background: linear-gradient(90deg, #3366F0 20%, #B14BD8 50%, #3366F0 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ai-sheen 2.2s linear infinite; }
+@keyframes ai-flow { to { background-position: 300% 0; } }
+@keyframes ai-glow { 0%, 100% { box-shadow: 0 0 0 3px rgba(139,92,246,.10), 0 6px 20px -8px rgba(139,92,246,.40); } 50% { box-shadow: 0 0 0 6px rgba(139,92,246,.18), 0 10px 30px -8px rgba(236,72,153,.45); } }
+@keyframes ai-pulse { 0%, 100% { transform: scale(.85) rotate(0); } 50% { transform: scale(1.15) rotate(45deg); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes popin { 0% { transform: scale(.55); opacity: 0; } 55% { transform: scale(1.1); opacity: 1; } 75% { transform: scale(.96); } 100% { transform: scale(1); } }
