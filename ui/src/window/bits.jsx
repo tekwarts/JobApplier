@@ -18,6 +18,6 @@ export function Thumb({ fileId, person, className = '' }) {
 export function Dialog({ open, onClose, title, children, width = 480 }) {
   const ref = useRef(null);
   useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
-  return <dialog ref={ref} onClose={onClose} onClick={e => { if (e.target === ref.current) onClose(); }} className="m-auto rounded-3xl bg-white p-0 text-ink shadow-pop backdrop:bg-[rgba(20,24,32,.25)]" style={{ width: `min(${width}px, calc(100vw - 32px))` }}>
-    {open ? <div className="grid gap-4 p-6"><div className="flex items-center gap-3"><h2 className="m-0 flex-1 text-lg font-semibold">{title}</h2><IconButton icon="x" label="Close" onClick={onClose} /></div>{children}</div> : null}</dialog>;
+  return <dialog ref={ref} onClose={onClose} onClick={e => { if (e.target === ref.current) onClose(); }} className="m-auto overflow-x-hidden rounded-3xl bg-white p-0 text-ink shadow-pop backdrop:bg-[rgba(20,24,32,.25)]" style={{ width: `min(${width}px, calc(100vw - 32px))` }}>
+    {open ? <div className="grid min-w-0 gap-4 p-6 [&>*]:min-w-0"><div className="flex items-center gap-3"><h2 className="m-0 flex-1 text-lg font-semibold">{title}</h2><IconButton icon="x" label="Close" onClick={onClose} /></div>{children}</div> : null}</dialog>;
 }

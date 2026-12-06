@@ -80,8 +80,11 @@ function Stepper({ at }) {
 
 // ── Step 1: the résumé and JobFiller's "New profile" drop box ────────────────────────────────────────────────────
 function Paper({ onPick, gone }) {
-  return <button type="button" className={`tw-paper${gone ? ' gone' : ''}`} draggable={!gone} aria-label={`${RESUME}. Drag it into JobFiller, or press to add it`}
-    onDragStart={e => { e.dataTransfer.setData('text/plain', 'jobfiller-sam'); e.dataTransfer.effectAllowed = 'copy'; }} onClick={onPick} disabled={gone}>
+  // A div, not a <button>: Chrome never starts a drag from a button. It still works as one (click, Enter, Space).
+  const press = e => { if (!gone && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPick(); } };
+  return <div role="button" tabIndex={gone ? -1 : 0} aria-disabled={gone} className={`tw-paper${gone ? ' gone' : ''}`} draggable={!gone} aria-label={`${RESUME}. Drag it into JobFiller, or press to add it`}
+    onDragStart={e => { e.dataTransfer.setData('text/plain', 'jobfiller-sam'); e.dataTransfer.effectAllowed = 'copy'; const r = e.currentTarget.getBoundingClientRect(); e.dataTransfer.setDragImage(e.currentTarget, e.clientX - r.left, e.clientY - r.top); e.currentTarget.classList.add('dragging'); }}
+    onDragEnd={e => e.currentTarget.classList.remove('dragging')} onClick={() => { if (!gone) onPick(); }} onKeyDown={press}>
     <span className="tw-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>{RESUME}</span>
     <span className="tw-sheet" aria-hidden="true">
       <b className="nm">Sam Rivera</b><small>Operations Manager · Chicago, IL · sam.rivera@example.com</small>
@@ -94,7 +97,7 @@ function Paper({ onPick, gone }) {
       <b>DePaul University</b><small>Bachelor of Commerce, Supply Chain Management · 2017</small>
       <i className="h">Skills</i><small>Lean Six Sigma · Manhattan WMS · S&amp;OP · Power BI</small>
     </span>
-  </button>;
+  </div>;
 }
 function Drop({ phase, onDrop, note }) {
   const [over, setOver] = useState(false), reading = phase === 'reading';

@@ -185,6 +185,27 @@ function Entry({ kind, e, i, folded, onFold, commit, remove, draft, dirty, onSav
         {onSave ? <Button size="sm" icon="check" disabled={!dirty} onClick={onSave}>Save</Button> : null}</div></div>}</div>;
 }
 
+// While a CV is read: the card sparkles (JobFiller AI at work), names the file on one line and counts down the
+// usual time, about 5 seconds. The bar eases toward the end and waits there if the reading takes longer.
+const AI_SECONDS = 5;
+const Star = ({ className, style }) => <svg viewBox="0 0 16 16" aria-hidden="true" className={cx('ai-star absolute', className)} style={style}><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>;
+function Reading({ name, ai, who }) {
+  const [t, setT] = useState(0);
+  useEffect(() => { if (!ai) return; const start = Date.now(), id = setInterval(() => setT((Date.now() - start) / 1000), 100); return () => clearInterval(id); }, [ai]);
+  const left = Math.ceil(AI_SECONDS - t), p = ai ? Math.min(.95, 1 - Math.exp(-t / (AI_SECONDS * .55))) : .06;
+  const eta = !ai ? 'Opening the file…' : left > 1 ? `About ${left} seconds left` : left === 1 ? 'About 1 second left' : 'Almost done…';
+  return <div className="ai-reading" role="status" aria-live="polite">
+    <div className="ai-reading-in grid min-w-0 justify-items-center gap-2 px-6 py-8 text-center">
+      <Star className="left-[14%] top-[18%] h-3 w-3" style={{ animationDelay: '0s' }} /><Star className="right-[16%] top-[26%] h-4 w-4" style={{ animationDelay: '.5s' }} />
+      <Star className="bottom-[22%] left-[22%] h-2.5 w-2.5" style={{ animationDelay: '1s' }} /><Star className="bottom-[30%] right-[24%] h-3 w-3" style={{ animationDelay: '1.4s' }} />
+      <span className="ai-orb grid h-12 w-12 place-items-center rounded-full text-white"><Icon name="spark" size={24} /></span>
+      <b className="ai-shimmer text-[15px]">{who} is reading your CV</b>
+      <span className="block w-full min-w-0 truncate text-[13px] text-ink-3" title={name}>{name}</span>
+      <span className="mt-1 block h-1.5 w-full max-w-[260px] overflow-hidden rounded-full bg-[#EEF1F6]"><i className="ai-bar block h-full rounded-full" style={{ width: `${Math.round(p * 100)}%` }} /></span>
+      <span className="tabular text-[12.5px] font-medium text-ink-3">{eta}</span>
+    </div></div>;
+}
+
 // ── Adding a profile ─────────────────────────────────────────────────────────────────────────────────────────────────
 export function AddProfile({ open, onClose, S, act, go, toast }) {
   const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [over, setOver] = useState(false), base = S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0];
@@ -200,11 +221,11 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
   // A profile read from a CV opens on "Confirm what JobFiller fills in", so the user checks what was read before any fill.
   const add = async (p, fromCv) => { const id = await act.addProfile(p); onClose(); go('profiles/' + encodeURIComponent(id) + (fromCv ? '/confirm' : '')); };
   // The built-in reader always runs; when JobFiller AI reads it too, the AI's reading wins where it has a value.
-  const read = async file => { if (!file) return; setErr(''); setBusy(`Reading ${file.name}…`);
+  const read = async file => { if (!file) return; setErr(''); setBusy({ name: file.name, ai: false });
     try {
       const { draft, resume } = await globalThis.ApplyKitResumeImport.read(file); let p = draft, note = '';
       if (useAI && resume?.extraction?.text) {
-        setBusy(`${who} is reading ${file.name}…`);
+        setBusy({ name: file.name, ai: true });
         try { const { profile } = await globalThis.ApplyKitClient.request({ type: 'account:ai-extract', text: resume.extraction.text, file: resume.name || '' }); const merged = globalThis.ApplyKitAI.merge(draft, profile).profile;
           p = { ...merged, id: draft.id, resumeId: draft.resumeId, name: merged.jobTitle || draft.name, updatedAt: Date.now() }; note = `Read by ${who}. Review it before applying.`; }
         catch (e) { note = `${who} couldn't read it (${e.message.replace(/\.$/, '')}), so the built-in reader was used.`; }
@@ -221,9 +242,10 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
       <Tile icon="spark" tone="blue" size={48} round /><b className="text-[15px]">Sign in, then drop your CV</b>
       <span className="max-w-[340px] text-[13px] text-ink-3">JobFiller AI (ChatGPT) reads your CV into a profile: jobs, dates, schools and skills. It’s free, and you check everything before it’s used.</span>
       <GoogleButton onClick={signIn} busy={signing} /></div>
+    : busy ? <Reading name={busy.name} ai={busy.ai} who={who} />
     : <label onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer?.files?.[0]); }}
       className={cx('flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-[1.5px] border-dashed px-6 py-9 text-center transition', over ? 'border-accent bg-accent-wash' : 'border-[#D3D6DC] hover:border-line-hover')}>
-      <Tile icon="upload" tone="blue" size={48} round /><b className="text-[15px]">{busy || 'Drop a CV (PDF)'}</b><span className="text-[13px] text-ink-3">{useAI ? `or click to choose. ${who} reads it.` : 'or click to choose. It’s read on this computer.'}</span>
+      <Tile icon="upload" tone="blue" size={48} round /><b className="text-[15px]">Drop a CV (PDF)</b><span className="text-[13px] text-ink-3">{useAI ? `or click to choose. ${who} reads it.` : 'or click to choose. It’s read on this computer.'}</span>
       <input type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={e => { const f = e.target.files[0]; e.target.value = ''; read(f); }} /></label>}
     {err ? <p role="alert" className="m-0 rounded-xl bg-bad-wash px-3 py-2 text-[13px] text-bad">{err}</p> : null}
     <div className="flex flex-wrap justify-center gap-2">
