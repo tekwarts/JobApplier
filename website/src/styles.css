@@ -579,6 +579,23 @@ p.center.note{margin-top:22px}
 .ab-input{box-sizing:border-box;width:100%;height:40px;border-radius:8px;border:1px solid #D0D7DE;padding:0 12px;font:inherit;font-size:14px;color:#1F2328;background:#fff;outline:none;display:flex;align-items:center}
 .ab-input.ph,.ab-input::placeholder{color:#8C959F}
 .ab-select{justify-content:space-between}.ab-select::after{content:"";width:8px;height:8px;border-right:2px solid #6E7781;border-bottom:2px solid #6E7781;transform:rotate(45deg) translateY(-3px)}
+.ab-ai-wrap{position:relative;border-radius:10px}
+.ab-ai-wrap.on{padding:1.5px;background:conic-gradient(from var(--ai-a),#3366F0,#8B5CF6,#EC4899,#F5A524,#3366F0);animation:ai-turn 2.6s linear infinite;box-shadow:0 8px 26px -10px rgba(139,92,246,.55)}
+.ab-ai-wrap.on .ab-area{border-color:transparent;background:radial-gradient(120% 100% at 50% 0%,#F6F3FF,#fff 70%)}
+.ab-star{position:absolute;fill:#8B5CF6;opacity:0;pointer-events:none;animation:ai-twinkle 2s ease-in-out infinite}
+.ab-star.s1{width:12px;height:12px;left:8%;top:-7px}.ab-star.s2{width:16px;height:16px;right:10%;top:-9px;fill:#3366F0;animation-delay:.5s}
+.ab-star.s3{width:10px;height:10px;left:46%;bottom:-6px;fill:#EC4899;animation-delay:1s}.ab-star.s4{width:13px;height:13px;right:-6px;top:45%;animation-delay:1.4s}
+.ab-ai-msg{position:absolute;left:14px;top:12px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;pointer-events:none;background:linear-gradient(90deg,#3366F0 20%,#B14BD8 50%,#3366F0 80%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ai-sheen 2.2s linear infinite}
+.ab-ai-msg svg{width:14px;height:14px;fill:#8B5CF6;animation:ai-pulse 1.6s ease-in-out infinite}
+@keyframes ai-pulse{0%,100%{transform:scale(.85) rotate(0)}50%{transform:scale(1.15) rotate(45deg)}}
+.tw-ai-glyph{display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#3366F0,#8B5CF6 55%,#EC4899);animation:ai-breathe 1.8s ease-in-out infinite}
+.tw-ai-glyph svg{width:15px;height:15px;fill:#fff}
+.kd-text small.ai{color:#7C4DDB!important;font-weight:600;background:none!important;padding:0!important}
+@property --ai-a{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes ai-turn{to{--ai-a:360deg}}
+@keyframes ai-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:.95;transform:scale(1) rotate(45deg)}}
+@keyframes ai-sheen{from{background-position:100% 0}to{background-position:-150% 0}}
+@keyframes ai-breathe{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(139,92,246,.35)}50%{transform:scale(1.07);box-shadow:0 0 0 10px rgba(139,92,246,0)}}
 .ab-area{height:auto;min-height:112px;padding:10px 12px;resize:none;line-height:1.5;display:block}
 .ab-file{display:flex;align-items:center;gap:12px;min-height:64px;border:1px dashed #D0D7DE;border-radius:8px;padding:12px 14px}
 .ab-upl{border:1px solid #D0D7DE;border-radius:6px;padding:6px 12px;font-weight:600;font-size:13px}.ab-file small{color:#6E7781}

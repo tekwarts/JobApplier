@@ -2,7 +2,7 @@
 // A hands-on practice run, one clear step at a time, with Sam Rivera (made up) instead of the visitor:
 //   1. drag Sam's résumé into JobFiller (the reading is only hinted at: no extraction details here),
 //   2. on a practice Ashby application, press Fill in the dock and watch the form fill,
-//   3. let AI write the one open answer (prepared text, not a live AI call), rewrite it or use it,
+//   3. watch JobFiller AI write the one open answer on its own (prepared text, not a live AI call): no stop, nothing to press,
 //   4. press Submit application,
 //   5. only then: import your own résumé, which opens JobFiller's "New profile" in the extension.
 // The dock is drawn to match the real one (ui/src/dock/Dock.jsx). Nothing here is sent anywhere.
@@ -47,7 +47,7 @@ const FIELDS = [
   { id: 'years', label: 'How many years of operations management experience do you have?', value: '7–10 years', kind: 'select', req: true },
   { id: 'why', label: `Why do you want to work at ${COMPANY}?`, kind: 'essay', req: true },
 ];
-// The "AI" answers are written in advance; the second one is what "Rewrite with AI" gives.
+// The "AI" answers are written in advance; "Practice again" shows the next one.
 const ABOUT = 'We deliver fresh groceries same-day to 200+ stores across the Midwest. You’ll run our Chicago fulfillment center: a 50-person team, Lean every day, and a WMS upgrade next year.';
 const DRAFTS = [
   `${COMPANY} promises same-day delivery to 200+ grocers, and running a fulfillment center that keeps that promise is the work I know best. At Harbor Fresh Distribution I lead a 45-person fulfillment team, raised on-time delivery from 91% to 98.5% and cut order cycle time 32%. I know Manhattan WMS well, so I’d be ready to help lead your WMS upgrade from day one in Chicago.`,
@@ -56,7 +56,7 @@ const DRAFTS = [
 
 // The steps the visitor sees at the top; each phase belongs to one.
 const STEPS = ['Add a résumé', 'Fill the form', 'AI answers', 'Submit', 'Your turn'];
-const STEP_OF = { cv: 0, reading: 0, job: 1, filling: 1, question: 2, writing: 2, drafted: 2, ready: 3, submitting: 3, sent: 3, yours: 4 };
+const STEP_OF = { cv: 0, reading: 0, job: 1, filling: 1, writing: 2, ready: 3, submitting: 3, sent: 3, yours: 4 };
 
 // What the coach says in each phase. `act` names the thing to press (shown bold), `tip` is the small print.
 const COACH = {
@@ -64,9 +64,7 @@ const COACH = {
   reading: { title: 'JobFiller AI is reading it', body: 'It turns the text of a CV into a profile: name, contact details, every job, every school. For your own CV you check those once, right after.' },
   job: { title: 'Now apply to a job', body: <>This is an Ashby application. JobFiller’s <b>dock</b> sits at the bottom of the page, ready with Sam’s profile. Press <b>Fill</b>.</> },
   filling: { title: 'Watch it fill', body: 'Every field, typed into the site’s own form from Sam’s profile: the résumé file, contact details, the yes/no questions and dropdowns.' },
-  question: { title: 'One question needs real words', body: <>“Why do you want to work at {COMPANY}?” isn’t in any profile. Press <b>Answer 1</b> in the dock.</> },
-  writing: { title: 'AI is writing a draft', body: 'From Sam’s résumé and this job’s description. You never start from a blank box.' },
-  drafted: { title: 'Use it, or make it yours', body: <>Read the draft. Press <b>Rewrite with AI</b> for another take, or edit it yourself. When you like it, press <b>Use this answer</b>.</> },
+  writing: { title: 'AI writes the hard part', body: <>“Why do you want to work at {COMPANY}?” isn’t in any profile, so JobFiller AI writes it from Sam’s résumé and the job post. <b>No interruptions:</b> nothing to press, it keeps going on its own.</>, tip: 'Every answer AI writes is marked AI before you submit, so you know what to read.' },
   ready: { title: 'Check, then submit', body: <>The dock lists exactly what {COMPANY} will receive. Answers AI wrote are marked <AiMark />. Press <b>Submit application</b>.</>, tip: 'On real applications JobFiller can press Submit for you after a short countdown. Any click stops it.' },
   submitting: { title: 'Submitting…', body: `JobFiller presses ${COMPANY}’s own Submit button, nothing else.` },
   sent: { title: 'Sent', body: 'And it’s saved to your application history, with everything that was sent.' },
@@ -120,7 +118,8 @@ function Drop({ phase, onDrop, note }) {
 }
 
 // ── Steps 2–4: the Ashby page and the dock ───────────────────────────────────────────────────────────────────────
-function Field({ f, value, active }) {
+const Spark = ({ className = '', style }) => <svg className={className} style={style} viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>;
+function Field({ f, value, active, ai }) {
   const id = 'tw-' + f.id, filled = value !== undefined && value !== '';
   return <div className={`ab-field${active ? ' active' : ''}`} data-field={f.id}>
     <label htmlFor={id}>{f.label}{f.req ? <span className="ab-req">*</span> : null}</label>
@@ -128,11 +127,15 @@ function Field({ f, value, active }) {
         : <><span className="ab-upl">Upload File</span><small>or drag and drop here</small></>}</div>
       : f.kind === 'yesno' ? <div className="ab-yn" role="radiogroup" aria-label={f.label}>{['Yes', 'No'].map(o => <span key={o} role="radio" aria-checked={value === o} className={value === o ? 'on' : ''}>{o}</span>)}</div>
       : f.kind === 'select' ? <div className={`ab-input ab-select${filled ? '' : ' ph'}`} id={id}>{filled ? value : 'Select…'}</div>
-      : f.kind === 'essay' ? <textarea id={id} className="ab-input ab-area" readOnly value={value || ''} placeholder="Type here…" rows={5} />
+      : f.kind === 'essay' ? <div className={`ab-ai-wrap${ai ? ' on' : ''}`}>
+        <textarea id={id} className="ab-input ab-area" readOnly value={value || ''} placeholder={ai ? '' : 'Type here…'} rows={5} aria-busy={ai || undefined} />
+        {ai ? <><Spark className="ab-star s1" /><Spark className="ab-star s2" /><Spark className="ab-star s3" /><Spark className="ab-star s4" />
+          {!value ? <span className="ab-ai-msg" role="status"><Spark />JobFiller AI is writing this answer…</span> : null}</> : null}</div>
       : <input id={id} className="ab-input" readOnly value={value || ''} placeholder={f.id === 'li' ? 'https://' : 'Type here…'} />}
   </div>;
 }
 function Ashby({ values, active, phase, onSubmit, viewRef }) {
+  const writing = phase === 'writing';
   const done = phase === 'sent';
   return <div className="ab" ref={viewRef}>
     <div className="ab-top"><span className="ab-logo" aria-hidden="true">LF</span><b>{COMPANY}</b></div>
@@ -140,7 +143,7 @@ function Ashby({ values, active, phase, onSubmit, viewRef }) {
       <div className="ab-tabs"><span>Overview</span><span className="on">Application</span></div></div>
     {done ? <div className="ab-thanks" role="status"><Check /><b>Application submitted</b><p>Thanks for applying to {COMPANY}. We’ll be in touch about next steps.</p></div>
       : <form className="ab-form" onSubmit={e => { e.preventDefault(); }}>
-        {FIELDS.map(f => <Field key={f.id} f={f} value={values[f.id]} active={active === f.id} />)}
+        {FIELDS.map(f => <Field key={f.id} f={f} value={values[f.id]} active={active === f.id} ai={writing && f.kind === 'essay'} />)}
         <button type="button" className={`ab-submit${phase === 'ready' ? ' go' : ''}`} disabled={phase !== 'ready'} onClick={onSubmit}>Submit Application</button>
       </form>}
     <p className="ab-foot">Powered by <b>Ashby</b> · Practice page, nothing is sent</p>
@@ -150,31 +153,13 @@ function Ashby({ values, active, phase, onSubmit, viewRef }) {
 const DockBtn = ({ label, short, tint, yours, onClick, disabled }) => <button type="button" aria-label={label} className={`kd-btn${tint ? ' tint' : ''}`} onClick={onClick} disabled={disabled}>
   <span className="full">{label}</span><span className="short">{short || label}</span>{yours ? <i className="kd-yours">Your turn</i> : null}</button>;
 
-function Question({ text, setText, busy, ai, onRewrite, onUse }) {
-  return <>
-    <div className="tw-q-h"><span>Question 1 of 1</span><i className={ai || text ? 'on' : ''} /></div>
-    <div className="tw-q">Why do you want to work at {COMPANY}?{ai ? <> <AiMark /></> : null}</div>
-    <div className="tw-area-wrap">
-      <textarea className="tw-area" value={text} readOnly={busy} rows={5} aria-label={`Why do you want to work at ${COMPANY}?`} aria-busy={busy || undefined}
-        onChange={e => setText(e.target.value)} placeholder={busy ? '' : 'Write your answer here'} />
-      {busy && !text ? <span className="tw-writing" role="status"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>AI is writing a draft…</span> : null}
-    </div>
-    {ai && !busy ? <p className="kd-note tw-ai-note"><AiMark />Draft from your profile, résumé and the job. Edit it to make it yours.</p> : null}
-    <div className="tw-q-btns">
-      <DockBtn label={busy ? 'Writing…' : 'Rewrite with AI'} short={busy ? 'Writing…' : 'Rewrite'} tint disabled={busy} onClick={onRewrite} />
-      <span className="flex1" />
-      <DockBtn label="Use this answer" short="Use it" disabled={busy || !text.trim()} yours={!busy} onClick={onUse} />
-    </div>
-  </>;
-}
-
-function TryDock({ phase, progress, current, answer, setAnswer, ai, onFill, onOpen, onRewrite, onUse, onSubmit }) {
+function TryDock({ phase, progress, current, answer, ai, onFill, onSubmit }) {
   let glyph = null, eyebrow = '', main = '', sub = '', tone = '', buttons = null, sheet = null, chip = <ProfileChip profile={SAM} />;
   if (phase === 'job') { glyph = <Logo />; main = 'Ready to fill'; sub = 'Fills this form with your profile'; buttons = <DockBtn label="Fill" yours onClick={onFill} />; }
   else if (phase === 'filling') { glyph = <Ring p={progress} />; eyebrow = 'Now filling'; main = current || 'Reading the form…'; }
-  else if (phase === 'question') { glyph = <span className="kd-glyph tw-dot" aria-hidden="true" />; main = 'Almost done'; sub = '1 question left'; tone = 'warm'; buttons = <DockBtn label="Answer 1" yours onClick={onOpen} />; }
-  else if (phase === 'writing' || phase === 'drafted') { glyph = <span className="kd-glyph tw-dot" aria-hidden="true" />; main = 'Almost done'; sub = '1 question left'; tone = 'warm';
-    sheet = <Question text={answer} setText={setAnswer} busy={phase === 'writing'} ai={ai} onRewrite={onRewrite} onUse={onUse} />; }
+  // AI at work: a sparkling glyph, and a line that says the user needn't do anything.
+  else if (phase === 'writing') { glyph = <span className="kd-glyph tw-ai-glyph" aria-hidden="true"><Spark /></span>; eyebrow = 'JobFiller AI'; main = 'Writing “Why ' + COMPANY + '?”';
+    sub = 'No interruptions. AI handles it for you.'; tone = 'ai'; }
   else if (phase === 'ready') { glyph = <Check />; main = 'Ready to submit'; sub = 'Everything is filled'; tone = 'ok'; chip = null; buttons = <DockBtn label="Submit application" short="Submit" yours onClick={onSubmit} />;
     sheet = <Review company={COMPANY} profile={SAM} button="Submit Application" rows={[...FIELDS.filter(f => f.id !== 'why').map(f => [f.label, f.value]), [FIELDS.at(-1).label, answer, ai]]} />; }
   else if (phase === 'submitting') { glyph = <Ring p={1} />; main = 'Submitting…'; sub = 'Pressing the site’s own Submit button'; chip = null; }
@@ -262,22 +247,17 @@ export function Welcome() {
       setProgress((i + 1) / FIELDS.length); await wait(320);
     }
     if (!live(n)) return;
-    reveal('why'); setPhase('question');
+    reveal('why'); await write(n);
   };
-  const write = async which => {
-    const n = ++run.current, text = DRAFTS[which % DRAFTS.length];
-    setPhase('writing'); setAnswer(''); setAi(false); await wait(1300);
+  // The open question is written by AI right where it is, without stopping: type it into the page, then on to Submit.
+  const write = async n => {
+    const text = DRAFTS[draftNo % DRAFTS.length];
+    setPhase('writing'); setAnswer(''); setAi(true); await wait(1500);
     if (!live(n)) return;
-    setAi(true);
-    if (still()) setAnswer(text); else for (let i = 1; i <= text.length; i += 4) { if (!live(n)) return; setAnswer(text.slice(0, i)); await wait(16); }
-    setAnswer(text); setPhase('drafted');
-  };
-  const rewrite = () => { const next = draftNo + 1; setDraftNo(next); write(next); };
-  // An answer edited by hand is no longer marked AI.
-  const use = () => {
-    run.current++; const text = answer.trim();
-    setAi(ai && text === DRAFTS[draftNo % DRAFTS.length].trim()); reveal('why');
-    setValues(v => ({ ...v, why: text })); setProgress(1); setPhase('ready');
+    if (still()) setValues(v => ({ ...v, why: text })); else for (let i = 1; i <= text.length; i += 4) { if (!live(n)) return; setValues(v => ({ ...v, why: text.slice(0, i) })); await wait(14); }
+    setValues(v => ({ ...v, why: text })); setAnswer(text); setProgress(1); await wait(700);
+    if (!live(n)) return;
+    setPhase('ready');
   };
   const submit = async () => {
     const n = ++run.current;
@@ -285,7 +265,7 @@ export function Welcome() {
     setPhase('sent'); view.current?.parentElement?.scrollTo({ top: 0 }); await wait(2600); if (!live(n)) return;
     setPhase('yours'); window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
   };
-  const again = () => { run.current++; setPhase('cv'); setValues({}); setCurrent(''); setProgress(0); setAnswer(''); setAi(false); setDraftNo(0); setNote(''); window.scrollTo({ top: 0 }); };
+  const again = () => { run.current++; setPhase('cv'); setValues({}); setCurrent(''); setProgress(0); setAnswer(''); setAi(false); setDraftNo(d => d + 1); setNote(''); window.scrollTo({ top: 0 }); };
   const skip = () => { run.current++; setPhase('yours'); };
 
   const at = STEP_OF[phase], coach = COACH[phase];
@@ -315,10 +295,9 @@ export function Welcome() {
           </div>
           : <div className="browser tw-browser">
             <div className="browser-bar"><i /><i /><i /><span>jobs.ashbyhq.com/lumenfreight/4b1f9c2e-7a8d-4c51-9e36-0d2b5f81a7c4/application</span></div>
-            <div className="tw-view"><Ashby values={values} active={phase === 'filling' ? FIELDS.find(f => current && f.label.startsWith(current.replace(/…$/, '')))?.id : phase === 'question' || phase === 'writing' || phase === 'drafted' ? 'why' : ''}
+            <div className="tw-view"><Ashby values={values} active={phase === 'filling' ? FIELDS.find(f => current && f.label.startsWith(current.replace(/…$/, '')))?.id : ''}
               phase={phase} onSubmit={submit} viewRef={view} /></div>
-            <TryDock phase={phase} progress={progress} current={current} answer={answer} setAnswer={setAnswer} ai={ai}
-              onFill={fill} onOpen={() => write(draftNo)} onRewrite={rewrite} onUse={use} onSubmit={submit} />
+            <TryDock phase={phase} progress={progress} current={current} answer={answer} ai={ai} onFill={fill} onSubmit={submit} />
           </div>}
       </div>
     </div>}
