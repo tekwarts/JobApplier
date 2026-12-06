@@ -1,5 +1,5 @@
-// The team on /about: code names (not real names) and hand-painted-style portraits, each in front of their city.
-// Clouds drift, hair sways, eyes blink; on hover the head tilts. Edit TEAM to change people, cities or hobbies.
+// The team on /about: code names (not real names) and illustrated portraits, each in front of their city.
+// Clouds drift and the person breathes; on hover the head tilts. Edit TEAM to change people, cities or hobbies.
 export const TEAM = [
   { code: 'Atlas', role: 'Cofounder · Product & Engineering', city: 'Toronto', flag: '🇨🇦',
     look: { scene: 'lake', skin: '#F3CDAE', shade: '#E3A98A', hair: '#2E241D', hairLit: '#4A3A2E', hairStyle: 'short', eyes: '#3B2A20', top: 'sweater', cloth: '#2F4A7A', clothLit: '#3E5E96', glasses: true },
@@ -56,24 +56,6 @@ function Scene({ id, kind }) {
   </>;
 }
 
-// Hair behind the head (drawn first) and the fringe over the forehead (drawn after the face).
-function HairBack({ look }) {
-  const { hairStyle, hair } = look;
-  if (hairStyle === 'bun') return <g fill={hair}><circle cx="80" cy="27" r="11" /><path d="M55 66 C52 40 66 30 80 30 C95 30 108 40 105 66 C107 84 107 100 103 114 C96 119 64 119 57 114 C53 100 53 84 55 66Z" /></g>;
-  if (hairStyle === 'wavy') return <path fill={hair} d="M52 70 C48 42 64 30 81 30 C99 30 113 44 109 70 C112 84 116 96 110 106 C106 112 100 110 98 104 C94 110 66 110 62 104 C60 110 52 112 49 106 C45 96 49 84 52 70Z" />;
-  return <path fill={hair} d="M56 66 C52 42 66 30 81 30 C97 30 108 42 104 66 C103 58 100 52 97 49 L63 49 C60 52 57 58 56 66Z" />;
-}
-function HairFront({ look }) {
-  const { hairStyle, hair, hairLit } = look;
-  if (hairStyle === 'bun') return <g className="pt-hair"><path fill={hair} d="M57 62 C56 44 68 35 81 35 C94 35 104 44 103 62 C98 50 90 45 82 46 C76 52 66 55 57 62Z" />
-    <path d="M70 41 C76 38 86 38 92 42" stroke={hairLit} strokeWidth="2" fill="none" strokeLinecap="round" opacity=".7" /></g>;
-  if (hairStyle === 'wavy') return <g className="pt-hair"><path fill={hair} d="M56 66 C54 44 66 34 81 34 C96 34 107 44 105 66 C101 54 95 48 88 46 C86 52 80 56 72 56 C66 56 60 60 56 66Z" />
-    <path d="M60 74 C56 84 58 94 54 100 M101 74 C105 84 103 94 107 100" stroke={hairLit} strokeWidth="2" fill="none" strokeLinecap="round" opacity=".55" />
-    <path d="M68 40 C76 36 88 37 96 42" stroke={hairLit} strokeWidth="2" fill="none" strokeLinecap="round" opacity=".7" /></g>;
-  return <g className="pt-hair"><path fill={hair} d="M57 61 C56 43 67 34 81 34 C95 34 105 43 103 60 C101 50 96 44 89 42 C82 46 72 51 62 54 C59 56 58 58 57 61Z" />
-    <path d="M66 40 C74 36 88 36 95 41" stroke={hairLit} strokeWidth="2" fill="none" strokeLinecap="round" opacity=".7" /></g>;
-}
-
 // Clothes: a shirt collar under a sweater, a zip jacket, or a turtleneck with a scarf.
 function Clothes({ look }) {
   const { top, cloth, clothLit, scarf } = look;
@@ -87,46 +69,25 @@ function Clothes({ look }) {
   </g>;
 }
 
+// A portrait: the city scene, the face (public/team/<code>.svg, made by scripts/team-avatars.mjs from DiceBear
+// "Lorelei", CC0) with clothes drawn over the shoulders, then a soft light and watercolour-paper grain.
 function Portrait({ code, look }) {
-  const id = 'pt-' + code, { skin, shade, eyes, glasses, beret } = look;
+  const id = 'pt-' + code;
   return <svg className="tm-face" viewBox="0 0 160 160" role="img" aria-label={`${code}’s portrait`}>
     <defs>
       <clipPath id={`${id}-clip`}><circle cx="80" cy="80" r="80" /></clipPath>
       <filter id={`${id}-soft`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" /></filter>
       <filter id={`${id}-glow`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10" /></filter>
       <filter id={`${id}-grain`} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .2  0 0 0 .09 0" /></filter>
-      <filter id={`${id}-blush`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" /></filter>
-      <radialGradient id={`${id}-face`} cx=".45" cy=".4" r=".7"><stop offset="0" stopColor={skin} /><stop offset=".85" stopColor={skin} /><stop offset="1" stopColor={shade} /></radialGradient>
-      <radialGradient id={`${id}-iris`} cx=".5" cy=".35" r=".7"><stop offset="0" stopColor="#8A6248" /><stop offset="1" stopColor={eyes} /></radialGradient>
     </defs>
     <g clipPath={`url(#${id}-clip)`}>
       <Scene id={id} kind={look.scene} />
-      <g transform="translate(0 9) translate(80 112) scale(1.2) translate(-80 -112)"><g className="pt-person">
-        <HairBack look={look} />
-        <path d="M72 92 h16 v22 c-4 4 -12 4 -16 0z" fill={skin} /><path d="M72 96 c4 5 12 5 16 0 v6 c-5 4 -11 4 -16 0z" fill={shade} opacity=".7" />
+      <g className="pt-person">
+        <g className="pt-head"><image href={`/team/${code.toLowerCase()}.svg`} x="20" y="8" width="120" height="120" /></g>
         <Clothes look={look} />
-        <g className="pt-head">
-          <ellipse cx="58" cy="68" rx="4.2" ry="7" fill={skin} /><ellipse cx="102" cy="68" rx="4.2" ry="7" fill={skin} />
-          <path d="M58 62 C58 45 68 37 80 37 C92 37 102 45 102 62 C102 79 94 94 80 97 C66 94 58 79 58 62Z" fill={`url(#${id}-face)`} />
-          <path d="M60 54 C66 50 74 52 80 52 C86 52 94 50 100 54 L100 60 C92 57 68 57 60 60Z" fill={shade} opacity=".35" filter={`url(#${id}-soft)`} />
-          <g fill="#F2938A" opacity=".5" filter={`url(#${id}-blush)`}><ellipse cx="67" cy="77" rx="5.5" ry="3" /><ellipse cx="93" cy="77" rx="5.5" ry="3" /></g>
-          <path d="M66 59 q5 -3 10 -.5 M84 58.5 q5 -2.5 10 .5" stroke={look.hair} strokeWidth="2" fill="none" strokeLinecap="round" />
-          <g className="pt-eyes">
-            {[71, 89].map(x => <g key={x}><ellipse cx={x} cy="67" rx="4.6" ry="4" fill="#fff" />
-              <circle cx={x} cy="67.4" r="3.4" fill={`url(#${id}-iris)`} /><circle cx={x} cy="67.6" r="1.6" fill="#1B140F" />
-              <circle cx={x - 1.2} cy="66" r="1.15" fill="#fff" /><circle cx={x + 1.3} cy="68.8" r=".55" fill="#fff" opacity=".8" />
-              <path d={`M${x - 5.2} 66 q5.2 -4.6 10.4 0`} stroke="#2A1E18" strokeWidth="1.9" fill="none" strokeLinecap="round" /></g>)}
-          </g>
-          {glasses ? <g fill="none" stroke="#3A3330" strokeWidth="1.4"><circle cx="71" cy="67" r="7.4" /><circle cx="89" cy="67" r="7.4" /><path d="M78.4 66.5 q1.6 -1.2 3.2 0 M63.6 66 l-5 -1.5 M96.4 66 l5 -1.5" /><circle cx="68" cy="64" r="2" fill="#fff" stroke="none" opacity=".35" /></g> : null}
-          <path d="M80.5 71 q-1.8 5 .8 6.2" stroke={shade} strokeWidth="1.5" fill="none" strokeLinecap="round" />
-          <path d="M74.5 83 q5.5 4 11 0 q-5.5 2 -11 0z" fill="#B65A52" stroke="#9C4A44" strokeWidth="1.1" strokeLinejoin="round" />
-          <HairFront look={look} />
-          {beret ? <g><path d="M60 44 C62 31 76 26 90 28 C102 30 108 37 106 44 C92 39 74 38 60 44Z" fill={beret} /><circle cx="86" cy="27" r="2.2" fill={beret} /><path d="M66 38 C76 34 90 33 100 37" stroke="#fff" strokeOpacity=".25" strokeWidth="2" fill="none" strokeLinecap="round" /></g> : null}
-        </g>
-      </g></g>
-      {/* Hand-painted feel: a soft light from the top right, and watercolour-paper grain over everything. */}
+      </g>
       <circle cx="132" cy="26" r="34" fill="#FFF8E7" opacity=".35" filter={`url(#${id}-glow)`} />
-      <rect width="160" height="160" filter={`url(#${id}-grain)`} opacity=".55" />
+      <rect width="160" height="160" filter={`url(#${id}-grain)`} opacity=".45" />
     </g>
   </svg>;
 }

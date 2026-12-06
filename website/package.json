@@ -14,6 +14,8 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@dicebear/collection": "^9.4.2",
+    "@dicebear/core": "^9.4.3",
     "@vitejs/plugin-react": "^5.0.4",
     "vite": "^7.1.12"
   }
