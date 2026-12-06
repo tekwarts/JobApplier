@@ -6,7 +6,7 @@ export const TEAM = [
     hobbies: ['Cycles the Toronto waterfront all winter, snow included', 'Restores old mechanical keyboards', 'Ranks every butter tart within a 50 km radius'] },
   { code: 'Nova', role: 'Cofounder · AI & Platform', city: 'Shanghai', flag: '🇨🇳', look: { bg: ['#EC4899', '#8B5CF6'], skin: '#E8B896', hair: '#1A1A1A', style: 'bun', extra: '' },
     line: 'Teaches JobFiller to write answers that sound like you, then checks every one of them.',
-    hobbies: ['Plays weiqi (Go) in the park on Sunday mornings', 'Keeping a map of Shanghai’s best jianbing stalls', 'Builds tiny robots out of old phones'] },
+    hobbies: ['Plays weiqi (Go) in the park on Sunday mornings', 'Keeps a map of Shanghai’s best jianbing stalls', 'Builds tiny robots out of old phones'] },
   { code: 'Pixel', role: 'UI Designer', city: 'Shanghai', flag: '🇨🇳', look: { bg: ['#12B886', '#3366F0'], skin: '#F5D0B5', hair: '#8A4B2A', style: 'curly', extra: 'beret' },
     line: 'Makes the dock feel calm on top of the busiest job sites. Owns every sparkle you see.',
     hobbies: ['Shoots film on walks along Wukang Road', 'Draws a pixel-art cat a day (day 400-something)', 'Can’t pass a stationery shop without buying a notebook'] },

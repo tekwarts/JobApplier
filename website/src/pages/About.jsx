@@ -1,8 +1,9 @@
 // About JobFiller (jobfiller.app/about): why it exists, what it stands for, how it makes money, how to reach the team.
-// Every claim here must stay true to the extension (privacy, AI rules, plans); no invented people, numbers or offices.
+// Claims about the product must stay true to the extension (privacy, AI rules, plans). The team uses code names.
 import { PLANS } from '../config.js';
 import { Page, StoreButton } from '../components/Layout.jsx';
 import { Reveal } from '../components/Reveal.jsx';
+import { Team } from '../components/Team.jsx';
 
 const PRINCIPLES = [
   ['Your data stays yours.', 'Your résumé is read on your computer. Without an account, nothing leaves your browser. No ads, nothing sold, and your data never trains AI models.'],
@@ -39,12 +40,11 @@ export function About() {
       </Reveal>
     </div></section>
 
-    <section className="co-story alt"><div className="wrap co-split">
-      <Reveal className="co-h"><h2>The team</h2></Reveal>
-      <Reveal className="co-body">
-        <p>JobFiller is made by a small, independent team. We build for the people who use it, and we test every change on real job sites.</p>
-        <p>A person reads every message. <a href="/contact">Write to us</a> with questions, bugs or a site JobFiller doesn’t fill well yet, or <a href="/contact?topic=privacy">about your data</a>. Want to work with us? See <a href="/careers">Careers</a>.</p>
-      </Reveal>
+    <section className="co-values" id="team"><div className="wrap">
+      <Reveal><h2>The team</h2>
+        <p className="lede">Three people, two cities: Shanghai and Toronto. We’re 12 to 13 hours apart, so when a job site changes overnight, someone is already awake to fix it.</p></Reveal>
+      <Team />
+      <p className="co-more">A person reads every message. <a href="/contact">Write to us</a> with questions, bugs or a site JobFiller doesn’t fill well yet, or <a href="/contact?topic=privacy">about your data</a>. Want to join us? See <a href="/careers">Careers</a>.</p>
     </div></section>
 
     <section className="final"><div className="wrap center">
