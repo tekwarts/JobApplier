@@ -665,3 +665,10 @@ p.center.note{margin-top:22px}
 .co-more{margin:28px 0 0;color:var(--ink-3)}
 @media (max-width:760px){.co-split{grid-template-columns:1fr;gap:16px}.co-hero{padding:56px 0 32px}.co-none{padding:22px}.co-roles li{flex-direction:column;align-items:flex-start}}
 footer .wrap{flex-wrap:wrap;row-gap:12px}footer .links{flex-wrap:wrap;row-gap:8px;min-width:0}
+
+/* Hero Workday demo: which page of the application is showing, always in view. */
+.wd-pager{position:absolute;z-index:4;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:8px 14px;border-radius:999px;background:rgba(27,30,36,.88);color:#fff;font-size:13px;white-space:nowrap;box-shadow:0 8px 24px -8px rgba(0,0,0,.35);backdrop-filter:blur(6px);animation:wdPage .55s cubic-bezier(.2,1.3,.4,1) both}
+.wd-pager b{font-weight:700}.wd-pager span{color:rgba(255,255,255,.75);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.wd-pager .dots{display:flex;gap:4px;flex:none}.wd-pager .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}.wd-pager .dots i.past{background:rgba(255,255,255,.75)}.wd-pager .dots i.on{width:16px;border-radius:3px;background:#7FA6FF}
+@keyframes wdPage{0%{opacity:0;transform:translate(-50%,-10px) scale(.92)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media (max-width:480px){.wd-pager span{display:none}}

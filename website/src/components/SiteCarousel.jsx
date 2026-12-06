@@ -138,15 +138,20 @@ function WorkdayPage({ site, active }) {
     const el = latest && box.querySelector(`[data-f="${latest}"]`);
     box.scrollTo({ top: el ? Math.max(0, el.offsetTop - 170) : 0, behavior: el ? 'smooth' : 'auto' }); }, [latest, step]);
   const job = `${site.job} · ${site.company}`, chip = <ProfileChip profile={site.profile} />;
+  // Every line names the page ("Page 2 of 5"), so it's clear Workday is moving on, not stuck on one long page.
+  const total = site.pages.length, next = site.pages[step + 1];
   let dock;
   if (t < FILL) dock = { glyph: <Logo />, main: 'Ready to fill', sub: job, chip, button: { label: 'Fill', press: t >= PRESS, cursor: t >= PRESS - 4 } };
   else if (pg.review) dock = finalDock({ t: t - cur.done, company: site.company, job, profile: site.profile,
     rows: site.pages.filter(p => !p.review).flatMap(p => p.fields.map(f => [f.label, f.value === true ? 'Yes' : f.value, f.ai])) });
-  else if (t < cur.done) dock = { glyph: <Ring p={fields.length ? filled / fields.length : 0} />, main: t < cur.start + 3 ? 'Continuing…' : `Filling · ${Math.round(filled / fields.length * 100)}%`,
-    sub: fields.some(f => f.ai && !on(f.id)) && filled >= fields.filter(f => !f.ai).length ? 'Writing an answer from Sam’s résumé…' : `Step ${step + 1} of 5 · ${pg.name}`, chip };
-  else dock = { glyph: <Ring p={(t - cur.done) / (cur.press - cur.done)} />, main: `Step ${step + 1} of 5 done`, sub: 'Going on to the next step…', tone: 'ok', chip, button: { label: 'Stay here', tint: true } };
+  else if (t < cur.done) dock = { glyph: <Ring p={fields.length ? filled / fields.length : 0} />, main: t < cur.start + 3 ? `Opening page ${step + 1} of ${total}…` : `Page ${step + 1} of ${total} · Filling ${Math.round(filled / fields.length * 100)}%`,
+    sub: fields.some(f => f.ai && !on(f.id)) && filled >= fields.filter(f => !f.ai).length ? 'Writing an answer from Sam’s résumé…' : pg.name, chip };
+  else dock = { glyph: <Ring p={(t - cur.done) / (cur.press - cur.done)} />, main: `Page ${step + 1} of ${total} done`, sub: next ? `Next: page ${step + 2}, ${next.name}…` : 'Going on…', tone: 'ok', chip, button: { label: 'Stay here', tint: true } };
   return <div className="site site-workday">
     <div className="site-scroll" ref={page}><Workday site={site} step={step} on={on} /></div>
+    {/* Which Workday page this is, always in view (the page's own step list scrolls away); it pops on each new page. */}
+    {t >= FILL ? <div className="wd-pager" key={step} aria-live="polite"><b>Page {step + 1} of {total}</b><span>{pg.name}</span>
+      <i className="dots" aria-hidden="true">{site.pages.map((p, i) => <i key={p.name} className={i < step ? 'past' : i === step ? 'on' : ''} />)}</i></div> : null}
     <Dock {...dock} className="lift" />
   </div>;
 }
