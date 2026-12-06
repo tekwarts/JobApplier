@@ -19,8 +19,8 @@ export function ReadsVisual() {
 // The questions a profile can't answer get an answer written from the résumé and the job post. As in the real product,
 // the page shows only the text; the dock's review sheet marks the answers its AI wrote.
 const ESSAYS = [
-  ['Why do you want to work at Northwind Labs?', 'Northwind is scaling same-day fulfillment, and that is the problem I love: at Harbor Fresh I ran 300+ store replenishment and kept on-time delivery above 98%.'],
-  ['Tell us about an improvement you led.', 'I redesigned pick paths and rolled out a new WMS, cutting order cycle time 32% without adding headcount.'],
+  ['Why do you want to work at Northwind Labs?', 'Northwind is hiring someone to run fulfillment, and that is exactly what I do: at Harbor Fresh I lead a 45-person team serving 300+ stores and raised on-time delivery from 91% to 98.5%.'],
+  ['Tell us about an improvement you led.', 'Orders at Harbor Fresh were too slow to pick. I redesigned our pick paths and led the Manhattan WMS rollout, cutting order cycle time 32% without adding headcount.'],
 ];
 export function WritesVisual() {
   const ref = useRef(null), seen = useInView(ref, .4), t = useTicks(seen, 30, 110, 50);
@@ -35,8 +35,8 @@ export function WritesVisual() {
 
 // Profile switching: the visitor taps "Filling as" and picks the other profile; the fields from it change.
 const BY = {
-  ops: { resume: 'Sam-Rivera-Operations.pdf', headline: 'Operations Manager, 8 years', why: 'I run fulfillment for 300+ stores and cut cycle time 32%.' },
-  sc: { resume: 'Sam-Rivera-Supply-Chain.pdf', headline: 'Supply Chain Lead, S&OP and WMS', why: 'I plan S&OP for 300+ stores and led our WMS rollout.' },
+  ops: { resume: 'Sam-Rivera-Operations.pdf', headline: 'Operations Manager, 8 years', why: 'Running fulfillment for 300+ stores showed me where supply chains break. I want to fix them upstream.' },
+  sc: { resume: 'Sam-Rivera-Supply-Chain.pdf', headline: 'Supply Chain Lead, S&OP and WMS', why: 'It grows the S&OP and WMS work I already lead for 300+ stores into owning the whole chain.' },
 };
 export function SwitchVisual() {
   const [who, setWho] = useState('ops'), [open, setOpen] = useState(false), [tried, setTried] = useState(false);
@@ -79,7 +79,7 @@ export function HistoryVisual() {
 // the visitor can press Stop (then Submit is theirs) or Submit now.
 const TRY_ROWS = [['Resume/CV', 'Sam-Rivera-Operations.pdf'], ['Full name', 'Sam Rivera'], ['Email', EMAIL], ['Phone', '+1 312 555 0187'], ['Current company', 'Harbor Fresh Distribution'],
   ['Are you legally authorized to work in the United States?', 'Yes'], ['Will you require sponsorship?', 'No'], ['Years of operations management experience', '8+ years'],
-  ['Tell us about an improvement you led', 'I redesigned pick paths and rolled out a new WMS, cutting order cycle time 32%.', true], ['Gender', 'Prefer not to say']];
+  ['Tell us about an improvement you led', 'I redesigned our pick paths and led the Manhattan WMS rollout, cutting order cycle time 32%.', true], ['Gender', 'Prefer not to say']];
 export function TrySubmit() {
   const ref = useRef(null), seen = useInView(ref, .5), [stopped, setStopped] = useState(false), [now, setNow] = useState(false);
   const t = useTicks(seen && !stopped, COUNT + 8), sent = now || (!stopped && t >= COUNT + 4);

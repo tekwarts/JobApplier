@@ -568,7 +568,7 @@ p.center.note{margin-top:22px}
 .ab-top{display:flex;align-items:center;justify-content:center;gap:10px;padding-bottom:22px}
 .ab-logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#F5A524,#E2562C);color:#fff;font-weight:800;font-size:13px}
 .ab-top b{font-size:17px}
-.ab-head{text-align:center}.ab-head h3{margin:0;font-size:26px;letter-spacing:-.02em}.ab-head p{margin:6px 0 0;color:#6E7781;font-size:14px}
+.ab-head{text-align:center}.ab-head h3{margin:0;font-size:26px;letter-spacing:-.02em}.ab-head p{margin:6px 0 0;color:#6E7781;font-size:14px}.ab-head .ab-about{max-width:520px;margin:12px auto 0;color:#3D444D;font-size:14px;line-height:1.5}
 .ab-tabs{display:flex;justify-content:center;gap:4px;margin:20px 0 26px;border-bottom:1px solid #E6E8EB}
 .ab-tabs span{padding:10px 16px;font-weight:600;color:#6E7781;border-bottom:2px solid transparent;margin-bottom:-1px}.ab-tabs .on{color:#1F2328;border-bottom-color:#1F2328}
 .ab-form{display:grid;gap:22px}

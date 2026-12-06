@@ -48,9 +48,10 @@ const FIELDS = [
   { id: 'why', label: `Why do you want to work at ${COMPANY}?`, kind: 'essay', req: true },
 ];
 // The "AI" answers are written in advance; the second one is what "Rewrite with AI" gives.
+const ABOUT = 'We deliver fresh groceries same-day to 200+ stores across the Midwest. You’ll run our Chicago fulfillment center: a 50-person team, Lean every day, and a WMS upgrade next year.';
 const DRAFTS = [
-  `${COMPANY} is building same-day freight for regional grocers, the work I know best. At Harbor Fresh Distribution I lead a 45-person team serving 300+ stores, and I cut order cycle time 32% by redesigning pick paths and rolling out Manhattan WMS. I’d like to bring that same mix of Lean discipline and calm execution to your Chicago hub as it scales.`,
-  `I’ve spent eight years making warehouses faster without adding headcount, and ${COMPANY}’s push into same-day delivery is exactly that problem. At Harbor Fresh I raised on-time delivery from 91% to 98.5% and cut order cycle time 32%. I want to do it again on a team that is growing this quickly.`,
+  `${COMPANY} promises same-day delivery to 200+ grocers, and running a fulfillment center that keeps that promise is the work I know best. At Harbor Fresh Distribution I lead a 45-person fulfillment team, raised on-time delivery from 91% to 98.5% and cut order cycle time 32%. I know Manhattan WMS well, so I’d be ready to help lead your WMS upgrade from day one in Chicago.`,
+  `I want to run a fulfillment center where speed matters every day, and ${COMPANY}’s same-day promise to 200+ grocers is exactly that. Since 2017 I’ve made warehouses faster with Lean: a Six Sigma program at Lakeshore Logistics that saves $380K a year, and a 32% cut in order cycle time at Harbor Fresh. I’d bring the same discipline to your Chicago team and its WMS upgrade.`,
 ];
 
 // The steps the visitor sees at the top; each phase belongs to one.
@@ -106,7 +107,7 @@ function Drop({ phase, onDrop, note }) {
         <span className="tw-spark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg></span>
         <b role="status">JobFiller AI is reading {RESUME}…</b>
         <span className="tw-bar" aria-hidden="true"><i /></span>
-        <ul className="tw-found" aria-label="Found so far">{['Sam Rivera · Chicago, IL', '2 jobs · since 2017', 'DePaul University', '8 skills'].map((x, i) => <li key={x} style={{ '--i': i }}><Tick />{x}</li>)}</ul></>
+        <ul className="tw-found" aria-label="Found so far">{['Sam Rivera · Chicago, IL', '2 jobs · since 2017', 'DePaul University', '4 skills'].map((x, i) => <li key={x} style={{ '--i': i }}><Tick />{x}</li>)}</ul></>
       : <><span className="tw-up" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg></span>
         <b>{over ? 'Drop it here' : 'Drop a CV (PDF)'}</b><small>JobFiller AI reads it into a profile.</small>
         <i className="kd-yours tw-here">Drag it here</i></>}
@@ -132,7 +133,7 @@ function Ashby({ values, active, phase, onSubmit, viewRef }) {
   const done = phase === 'sent';
   return <div className="ab" ref={viewRef}>
     <div className="ab-top"><span className="ab-logo" aria-hidden="true">LF</span><b>{COMPANY}</b></div>
-    <div className="ab-head"><h3>{JOB}</h3><p>Operations · Chicago, IL · Full time · On-site</p>
+    <div className="ab-head"><h3>{JOB}</h3><p>Operations · Chicago, IL · Full time · On-site</p><p className="ab-about">{ABOUT}</p>
       <div className="ab-tabs"><span>Overview</span><span className="on">Application</span></div></div>
     {done ? <div className="ab-thanks" role="status"><Check /><b>Application submitted</b><p>Thanks for applying to {COMPANY}. We’ll be in touch about next steps.</p></div>
       : <form className="ab-form" onSubmit={e => { e.preventDefault(); }}>
