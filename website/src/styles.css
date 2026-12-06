@@ -642,3 +642,9 @@ p.center.note{margin-top:22px}
 .hb-muted{margin:8px 0 0;font-size:13px;color:var(--ink-3)}
 @media (max-width:760px){.hb-body{grid-template-columns:1fr}.hb-stats{grid-template-columns:repeat(2,1fr)}.hb{padding:16px}}
 .hb .goal i{transform:none}
+
+/* Home "It writes the answers": a question AI is writing sparkles, as in the extension. */
+.sf-in.ai-on{position:relative;overflow:visible;background:linear-gradient(#FBF9FF,#FBF9FF) padding-box,conic-gradient(from var(--ai-a),#3366F0,#8B5CF6,#EC4899,#F5A524,#3366F0) border-box;border:1.5px solid transparent;box-shadow:0 6px 22px -10px rgba(139,92,246,.55);animation:ai-turn 2.6s linear infinite}
+.sf-ai-tag{position:absolute;right:8px;top:-11px;display:flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:999px;font-style:normal;font-size:11px;font-weight:600;color:#fff;background:linear-gradient(135deg,#3366F0,#8B5CF6 60%,#EC4899);box-shadow:0 4px 12px -4px rgba(139,92,246,.6)}
+.sf-ai-tag svg{width:9px;height:9px;fill:#fff;animation:ai-pulse 1.4s ease-in-out infinite}
+.omt-try{margin:22px 0 0;font-size:16px}.omt-try a{font-weight:600;text-decoration:none}

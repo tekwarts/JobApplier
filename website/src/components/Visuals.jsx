@@ -22,13 +22,19 @@ const ESSAYS = [
   ['Why do you want to work at Northwind Labs?', 'Northwind is hiring someone to run fulfillment, and that is exactly what I do: at Harbor Fresh I lead a 45-person team serving 300+ stores and raised on-time delivery from 91% to 98.5%.'],
   ['Tell us about an improvement you led.', 'Orders at Harbor Fresh were too slow to pick. I redesigned our pick paths and led the Manhattan WMS rollout, cutting order cycle time 32% without adding headcount.'],
 ];
+// As in the extension: while AI writes, each question sparkles ("AI writing…") and the dock says there's nothing to do.
+const Spark = ({ className = '' }) => <svg className={className} viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z" /></svg>;
 export function WritesVisual() {
-  const ref = useRef(null), seen = useInView(ref, .4), t = useTicks(seen, 30, 110, 50);
-  const shown = ESSAYS.map(([q, a], i) => [q, t >= 10 + i * 8 ? a : '']), done = t >= 30;
+  const ref = useRef(null), seen = useInView(ref, .4), t = useTicks(seen, 34, 110, 50);
+  // Each answer types itself over 7 ticks, one after the other; the AI step ends when both are in.
+  const shown = ESSAYS.map(([q, a], i) => { const k = Math.max(0, Math.min(1, (t - 8 - i * 9) / 7)); return [q, a.slice(0, Math.round(a.length * k)), k < 1]; }), done = t >= 34, writing = seen && !done;
   return <div ref={ref} className="vis vis-writes">
     <p className="vis-co">Northwind Labs · Operations Manager, Fulfillment</p>
-    {shown.map(([q, a]) => <div key={q} className="sf sf-ai"><label>{q}</label><div className="sf-in big"><span>{a}</span></div></div>)}
-    <Dock className="inline" glyph={done ? <Check /> : <span className="kd-glyph kd-logo">J</span>} main={done ? 'Ready to submit' : 'Filling…'} sub={done ? 'Operations Manager · Northwind Labs' : 'Writing answers from Sam’s résumé…'}
+    {shown.map(([q, a, busy]) => <div key={q} className="sf sf-ai"><label>{q}</label>
+      <div className={`sf-in big${writing && busy ? ' ai-on' : ''}`}><span>{a}</span>
+        {writing && busy ? <><Spark className="ab-star s1" /><Spark className="ab-star s2" /><Spark className="ab-star s3" /><i className="sf-ai-tag"><Spark />AI writing…</i></> : null}</div></div>)}
+    <Dock className="inline" glyph={done ? <Check /> : <span className="kd-glyph tw-ai-glyph" aria-hidden="true"><Spark /></span>}
+      main={done ? 'Ready to submit' : `Writing ${ESSAYS.length} answers`} sub={done ? 'Operations Manager · Northwind Labs' : 'No interruptions. AI handles it for you.'} tone={done ? '' : 'ai'}
       sheet={done ? <Review company="Northwind Labs" rows={ESSAYS.map(([q, a]) => [q, a, true])} /> : null} />
   </div>;
 }

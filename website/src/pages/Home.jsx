@@ -50,7 +50,7 @@ export function Home() {
       <p className="kick">JobFiller for Chrome</p>
       <h1>Fill any job application.<br /><span>In seconds.</span></h1>
       <p className="lede">JobFiller reads your résumé once, then fills Workday, Greenhouse, Lever and every other application, answers included, page after page, all the way to Submit.</p>
-      <div className="cta"><StoreButton className="btn-lg">Add to Chrome — it’s free</StoreButton><a className="more" href="#story">Watch it work ↓</a></div>
+      <div className="cta"><StoreButton className="btn-lg">Add to Chrome — it’s free</StoreButton><a className="more" href="/welcome">Try a practice run →</a></div>
       <div className="stage-demo"><SiteCarousel /></div>
     </div></section>
 
@@ -60,7 +60,7 @@ export function Home() {
     </div></section>
 
     <section className="chapter alt"><div className="wrap split reverse">
-      <Reveal className="words"><p className="num">2</p><h2>It writes the answers.</h2><p>“Why us?” “Tell us about a time…” Every question your profile can’t answer gets an answer written from your résumé and the job post. The dock marks each one AI, so you know what to read before you submit.</p></Reveal>
+      <Reveal className="words"><p className="num">2</p><h2>It writes the answers.</h2><p>“Why us?” “Tell us about a time…” Every question your profile can’t answer gets an answer written from your résumé and the job post, right on the page. No interruptions: nothing to press while AI writes. The dock marks each answer AI, so you know what to read before you submit.</p></Reveal>
       <WritesVisual />
     </div></section>
 
@@ -76,6 +76,7 @@ export function Home() {
 
     <section className="omt"><div className="wrap center">
       <Reveal><p className="kick">One more thing.</p><h2>It presses Submit, too.</h2><p className="lede">After showing you everything the employer will receive. Watch it on Sam’s practice application, or stop it.</p></Reveal>
+      <p className="omt-try"><a href="/welcome">Or try the whole thing yourself, from résumé to history →</a></p>
       <TrySubmit />
     </div></section>
 
