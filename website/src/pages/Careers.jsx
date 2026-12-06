@@ -100,7 +100,7 @@ export function Careers() {
         ['Privacy is the product.', 'Résumés are read on the user’s computer. New features keep it that way.'],
         ['Small and careful.', 'Fewer clicks, fewer settings, clear words. We would rather do one thing well than ten things halfway.'],
       ].map(([t, d], i) => <Reveal key={t} delay={i * 100} className="co-card"><h3>{t}</h3><p>{d}</p></Reveal>)}</div>
-      <p className="co-more">More about us: <a href="/about">About JobFiller</a></p>
+      <p className="co-more">More about us: <a href="/about">Our team and philosophy</a></p>
     </div></section>
   </Page>;
 }
