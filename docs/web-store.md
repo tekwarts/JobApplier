@@ -1,5 +1,10 @@
 # Chrome Web Store submission
 
+## Store item
+
+Item ID **hdpahhemnneghejklmcdcbbgbkjbdimn** (publisher i-X), created 2026-12-05. Its sign-in redirect
+`https://hdpahhemnneghejklmcdcbbgbkjbdimn.chromiumapp.org/**` is on the production Supabase project.
+
 ## Before uploading
 
 Follow `docs/launch-checklist.md`: it sets up the production backend, then builds the upload with
@@ -7,52 +12,68 @@ Follow `docs/launch-checklist.md`: it sets up the production backend, then build
 
 ## Store listing
 
-**Name:** JobFiller: Job Application Autofill
+**Name** (from the manifest, 75 max): JobFiller: Autofill Job Applications and Auto Submit
 
-**Summary** (132 characters max, same as the manifest): Fill job applications on Workday, Greenhouse, Ashby, Lever and more from your résumé. AI answers. Every page, up to Submit.
+**Summary** (from the manifest, 132 max): Autofill any job application: Workday, Greenhouse, Lever, Ashby, iCIMS and thousands of career sites. AI drafts answers you approve.
 
-**Category:** Productivity → Tools. **Language:** English.
+**Category:** Productivity → Workflow & Planning. **Language:** English.
 
 **Description:**
 ```
-Applying for jobs shouldn't mean retyping your résumé into every form.
+Stop retyping your résumé into every job application.
 
-JobFiller reads your résumé once, then fills job applications for you: contact details, full work history and education, dropdowns, screening questions, and your original résumé file. When a form asks something your profile doesn't cover, AI drafts an answer from your résumé and the job post, clearly marked so you can check it.
+JobFiller fills job applications for you on any job site: Workday, Greenhouse, Lever, Ashby, iCIMS, SmartRecruiters and thousands of company career pages. Add your résumé once. From then on, every application fills itself, page by page, in seconds.
 
-Hands-free: JobFiller continues through every page, then shows everything the employer will receive and submits after a short countdown. One click stops it; you can turn it off.
+━━━━━━━━━━━━━━━━━━━━
+✅ AUTOFILL
+Contact details, work history, education, dropdowns, screening questions and your résumé file, on every page of the application, including long multi-page Workday forms. JobFiller even creates and signs in to Workday candidate accounts for you.
 
-WORKS ON
-Workday, Greenhouse, Ashby, Lever, iCIMS, SmartRecruiters, BambooHR, Workable, SuccessFactors, Phenom, Taleo, and most other application forms ("Autofill anyway").
+✨ AI RESPONSES
+"Why do you want to work here?" "Tell us about a project you're proud of." Questions your profile can't answer get a draft written from your résumé and the job post. Rewrite it with one click, edit it, or use it. AI answers are marked "AI" so nothing goes out unchecked.
 
-FEATURES
-• One-click fill, including multi-page Workday applications
-• Creates and signs in to Workday candidate accounts for you
-• AI answers for custom questions, marked "AI" for review
-• Several résumé versions; picks the right one for each job
-• Demographic questions default to "Prefer not to say"; signatures and consent to interview recording are always left to you
-• Application history, tracked automatically
+🚀 AUTOMATIC SUBMIT
+JobFiller moves through every page for you. On the last one it shows exactly what the employer will receive, then presses the site's own Submit button after a short countdown. Any click stops it, and you can turn it off.
+
+📋 HISTORY TRACKING
+Every application is saved automatically: company, role, date and exactly what you sent. Move each one from applied to interviewing to offer.
+
+📊 DASHBOARD
+Your job search at a glance: a weekly goal, your response rate and your runway to an offer. Manage profiles, common answers and job-site logins in one place.
+━━━━━━━━━━━━━━━━━━━━
+
+ALSO
+• One profile per kind of job, each with its own résumé. JobFiller suggests the best match and asks which to use.
+• Common questions answered once: work authorization, sponsorship, notice period, salary, work style.
+• Demographic questions default to "Prefer not to say". Signatures are always left to you.
+• Try it first on a practice application with a sample résumé.
 
 PRIVATE BY DEFAULT
-No account needed to autofill: everything stays in your browser. Sign in with Google (optional) to back up and sync, and to get 50 JobFiller AI responses a month, free. No API key to set up. Job-site passwords never leave your browser. No ads, no tracking, never sold.
+Your profiles stay in your browser. Job-site passwords never leave your computer. No ads, no tracking, and your data is never sold. Sign in with Google to read your résumé with AI and to back up and sync between computers.
 
 PRICING
-Free: unlimited autofill and submission on every site, 50 JobFiller AI responses a month, 2 profiles.
-Premium ($5.99/month): 2,000 JobFiller AI responses a month and unlimited profiles.
+Free: unlimited autofill and automatic submit, 2 profiles, 50 AI responses a month.
+Premium, $5.99/month: 2,000 AI responses a month and unlimited profiles. Cancel anytime.
+
+WORKS ON
+Any job application website. Built-in support for Workday · Greenhouse · Lever · Ashby · iCIMS · SmartRecruiters · BambooHR · Workable · SuccessFactors · Phenom · Taleo · Oracle · Jobvite · Teamtailor and more, plus company career pages. On a form JobFiller hasn't seen before, press "Autofill anyway".
 ```
+
+**Other fields:** Homepage URL `https://jobfiller.app` · Support URL `https://jobfiller.app` · Mature content: No.
 
 ## Images
 
-All in `docs/store/`, made from the website and the extension with Sam Rivera, the practice candidate (no real data).
+Made by `docs/store/src/slides.html` (headless Chrome: `?n=1..5` at 1280×800, `?n=marquee` at 1400×560), mock data only.
 
 | Asset | Size | File |
 |---|---|---|
 | Store icon | 128×128 | `extension/icons/icon128.png` |
-| Screenshot 1 | 1280×800 | `1-fills-every-page.png`: a Workday application, page done, going on to the next |
-| Screenshot 2 | 1280×800 | `2-review-then-submit.png`: what the employer will receive, AI answer marked, countdown with Stop |
-| Screenshot 3 | 1280×800 | `3-profiles.png`: switching profile from the dock |
-| Screenshot 4 | 1280×800 | `4-history.png`: application history, runway to offer |
-| Screenshot 5 | 1280×800 | `5-learn.png`: the first-run lesson |
-| Small promo tile | 440×280 | `promo-tile-440x280.png` |
+| 1 · Autofill | 1280×800 | `docs/store/listing-1.png` |
+| 2 · AI responses | 1280×800 | `docs/store/listing-2.png` |
+| 3 · Automatic submit | 1280×800 | `docs/store/listing-3.png` |
+| 4 · History tracking | 1280×800 | `docs/store/listing-4.png` |
+| 5 · Dashboard | 1280×800 | `docs/store/listing-5.png` |
+| Small promo tile | 440×280 | `docs/store/promo-tile-440x280.png` |
+| Marquee | 1400×560 | `docs/store/marquee-1400x560.png` |
 
 ## Privacy tab
 
@@ -68,7 +89,7 @@ All in `docs/store/`, made from the website and the extension with Sam Rivera, t
 | `webNavigation` | Finds every frame of an application page (many applications are embedded iframes) and follows single-page navigation between steps. |
 | `sidePanel` | Shows fill progress in Chrome's side panel. |
 | `identity` | Optional Google sign-in through `chrome.identity.launchWebAuthFlow`, for backup, sync and JobFiller AI. |
-| Host permissions `https://*/*`, `http://*/*` | Job applications are hosted on thousands of company and applicant-tracking domains (myworkdayjobs.com, greenhouse.io, ashbyhq.com, icims.com and companies' own career sites) that can't be listed in advance. JobFiller fills only pages it recognises as job applications, or pages where the user chooses "Autofill anyway". It also contacts the AI provider the user picks and the JobFiller server. |
+| Host permissions `https://*/*`, `http://*/*` | Job applications are hosted on thousands of company and applicant-tracking domains (myworkdayjobs.com, greenhouse.io, ashbyhq.com, icims.com and companies' own career sites) that can't be listed in advance. JobFiller fills only pages it recognises as job applications, or pages where the user chooses "Autofill anyway". It also contacts the JobFiller server (sign-in, sync and JobFiller AI). |
 
 **Remote code:** No. All code ships in the package. Network calls return data (JSON) only.
 

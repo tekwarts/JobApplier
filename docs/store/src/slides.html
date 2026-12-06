@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Chrome Web Store images: render with headless Chrome (see docs/web-store.md), ?n=1..5 at 1280×800, ?n=marquee at 1400×560. -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0}
+body{width:1280px;height:800px;overflow:hidden;font-family:Inter,system-ui,sans-serif;color:#1B1E24;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1100px 600px at 85% 10%,#E4ECFF 0%,rgba(228,236,255,0) 60%),radial-gradient(900px 500px at 0% 100%,#F1EAFF 0%,rgba(241,234,255,0) 55%),#FAFAFB}
+.slide{position:absolute;inset:0;display:grid;grid-template-columns:420px 1fr;align-items:center;gap:40px;padding:0 56px 0 72px}
+.brand{position:absolute;left:72px;top:52px;display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+.brand img{width:34px;height:34px}
+.eyebrow{font-size:14px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#3366F0;margin:0 0 16px}
+h1{margin:0;font-size:50px;line-height:1.06;letter-spacing:-.03em;font-weight:800}
+h1 em{font-style:normal;background:linear-gradient(90deg,#3366F0,#6A4DF4);-webkit-background-clip:text;background-clip:text;color:transparent}
+p.sub{margin:22px 0 0;font-size:21px;line-height:1.5;color:#4A4F5A}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}.chips span{background:#fff;box-shadow:0 0 0 1px #E6E8EC;border-radius:999px;padding:7px 13px;font-size:14px;font-weight:600;color:#4A4F5A}
+.shot{justify-self:center;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(16,24,40,.06),0 40px 80px -24px rgba(16,24,40,.35);position:relative}
+.shot i{position:absolute;inset:0;background-repeat:no-repeat}
+/* marquee */
+body.wide{width:1400px;height:560px}
+.wide .slide{grid-template-columns:560px 1fr;padding:0 60px 0 80px}
+.wide h1{font-size:58px}
+</style></head><body>
+<script>
+const SRC = 'file:///Users/lixiong/Desktop/JobApplyAssistant/docs/store/', ICON = 'file:///Users/lixiong/Desktop/JobApplyAssistant/extension/icons/icon128.png';
+// [eyebrow, headline html, sub, image, crop x, y, w, h, box w, box h, chips?]
+const S = {
+  1: ['Autofill', 'Fill any job application <em>in seconds.</em>', 'On any job site, every page, from your résumé: contact details, work history, education, dropdowns and screening questions.', '1-fills-every-page.png', 244, 124, 778, 676, 760, 660, ['Workday', 'Greenhouse', 'Lever', 'Ashby', 'iCIMS', '+ any job site']],
+  2: ['AI responses', 'AI writes <em>the hard answers.</em>', '“Why do you want to work here?” gets a draft from your résumé and the job post. Rewrite it, edit it, or use it.', 'src/practice-ai-draft.png', 365, 80, 796, 584, 760, 558],
+  3: ['Automatic submit', 'Submits for you. <em>After you’ve seen everything.</em>', 'JobFiller goes through every page, shows exactly what the employer will receive, then presses Submit after a short countdown. One click stops it.', '2-review-then-submit.png', 244, 124, 778, 676, 760, 660],
+  4: ['History tracking', 'Every application, <em>tracked automatically.</em>', 'Each job you apply to is saved with exactly what you sent. Move it from applied to interview to offer.', '4-history.png', 262, 350, 966, 450, 740, 345],
+  5: ['Dashboard', 'Your job search <em>at a glance.</em>', 'Your weekly goal, response rate and runway to an offer, all on one dashboard.', '4-history.png', 262, 20, 966, 320, 740, 245],
+  marquee: ['JobFiller for Chrome', 'Fill any job application. <em>In seconds.</em>', 'Your résumé in, every page filled. AI drafts the hard answers, and you see everything before it’s sent.', '2-review-then-submit.png', 244, 380, 778, 420, 680, 367],
+};
+const n = new URLSearchParams(location.search).get('n') || '1', [eb, h, sub, img, x, y, w, hgt, bw, bh, chips] = S[n];
+if (n === 'marquee') document.body.className = 'wide';
+const k = Math.min(bw / w, bh / hgt);
+document.body.insertAdjacentHTML('beforeend', `<div class="brand"><img src="${ICON}" alt="">JobFiller</div><div class="slide"><div><p class="eyebrow">${eb}</p><h1>${h}</h1><p class="sub">${sub}</p>${chips ? `<div class="chips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}</div>
+<div class="shot" style="width:${Math.round(w * k)}px;height:${Math.round(hgt * k)}px"><i style="background-image:url('${SRC + img}');background-size:${Math.round(1280 * k * (img.includes('practice') ? 1217 / 1280 : 1))}px auto;background-position:-${Math.round(x * k)}px -${Math.round(y * k)}px"></i></div></div>`);
+</script></body></html>
