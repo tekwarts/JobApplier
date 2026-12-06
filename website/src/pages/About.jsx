@@ -1,6 +1,6 @@
 // About JobFiller (jobfiller.app/about): why it exists, what it stands for, how it makes money, how to reach the team.
 // Every claim here must stay true to the extension (privacy, AI rules, plans); no invented people, numbers or offices.
-import { PLANS, PRIVACY, SUPPORT } from '../config.js';
+import { PLANS } from '../config.js';
 import { Page, StoreButton } from '../components/Layout.jsx';
 import { Reveal } from '../components/Reveal.jsx';
 
@@ -43,7 +43,7 @@ export function About() {
       <Reveal className="co-h"><h2>The team</h2></Reveal>
       <Reveal className="co-body">
         <p>JobFiller is made by a small, independent team. We build for the people who use it, and we test every change on real job sites.</p>
-        <p>We read every message. Write to <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a> with questions, bugs or a site JobFiller doesn’t fill well yet, and to <a href={`mailto:${PRIVACY}`}>{PRIVACY}</a> about your data. Want to work with us? See <a href="/careers">Careers</a>.</p>
+        <p>A person reads every message. <a href="/contact">Write to us</a> with questions, bugs or a site JobFiller doesn’t fill well yet, or <a href="/contact?topic=privacy">about your data</a>. Want to work with us? See <a href="/careers">Careers</a>.</p>
       </Reveal>
     </div></section>
 

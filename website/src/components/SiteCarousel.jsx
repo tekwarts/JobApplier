@@ -81,6 +81,29 @@ function timeline(fields) {
 const Chevron = () => <svg className="ic-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
 const Req = () => <abbr className="req" title="required">*</abbr>;
 
+// JobFiller AI at work, as in the extension: the question being written sparkles ("AI writing…") until its answer
+// lands. Drawn over the page (never inside the site's own markup), following the field as the page scrolls.
+const SPARK = 'M8 1c.6 3.6 2.4 5.4 7 7-4.6 1.6-6.4 3.4-7 7-.6-3.6-2.4-5.4-7-7 4.6-1.6 6.4-3.4 7-7z';
+const Spark = ({ className = '', style }) => <svg className={className} style={style} viewBox="0 0 16 16" aria-hidden="true"><path d={SPARK} /></svg>;
+const AI_BOX = '[data-f="ID"] .wd-in, [data-f="ID"] .lv-area, [data-f="ID"].gh-box';
+function AiGlow({ page, ids }) {
+  const [boxes, setBoxes] = useState([]), key = ids.join(',');
+  useEffect(() => {
+    if (!ids.length) { setBoxes([]); return; }
+    let frame = 0;
+    const draw = () => {
+      const box = page.current, site = box?.parentElement; if (!site) return;
+      const o = site.getBoundingClientRect();
+      setBoxes(ids.map(id => box.querySelector(AI_BOX.replaceAll('ID', id))).filter(Boolean).map(el => { const r = el.getBoundingClientRect(); return { l: r.left - o.left, t: r.top - o.top, w: r.width, h: r.height }; }));
+      frame = requestAnimationFrame(draw);
+    };
+    draw(); return () => cancelAnimationFrame(frame);
+  }, [key]); // eslint-disable-line
+  return boxes.map((b, i) => <div key={i} className="ai-ov" aria-hidden="true" style={{ left: b.l - 4, top: b.t - 4, width: b.w + 8, height: b.h + 8 }}>
+    <Spark className="ab-star s1" /><Spark className="ab-star s2" /><Spark className="ab-star s3" /><i className="sf-ai-tag"><Spark />AI writing…</i></div>);
+}
+const aiDock = (main) => ({ glyph: <span className="kd-glyph tw-ai-glyph" aria-hidden="true"><Spark /></span>, main, sub: 'No interruptions. AI handles it for you.', tone: 'ai' });
+
 // Workday, every step: JobFiller fills a page, presses its "Save and Continue" itself after a moment, fills
 // the next, up to Review, where Submit is left for you. Timeline in ticks, built once per site.
 function workdayTimeline(pages) {
@@ -140,15 +163,18 @@ function WorkdayPage({ site, active }) {
   const job = `${site.job} · ${site.company}`, chip = <ProfileChip profile={site.profile} />;
   // Every line names the page ("Page 2 of 5"), so it's clear Workday is moving on, not stuck on one long page.
   const total = site.pages.length, next = site.pages[step + 1];
+  const writing = t >= FILL && !pg.review && filled >= fields.filter(f => !f.ai).length ? fields.filter(f => f.ai && !on(f.id)).map(f => f.id) : [];
   let dock;
   if (t < FILL) dock = { glyph: <Logo />, main: 'Ready to fill', sub: job, chip, button: { label: 'Fill', press: t >= PRESS, cursor: t >= PRESS - 4 } };
   else if (pg.review) dock = finalDock({ t: t - cur.done, company: site.company, job, profile: site.profile,
     rows: site.pages.filter(p => !p.review).flatMap(p => p.fields.map(f => [f.label, f.value === true ? 'Yes' : f.value, f.ai])) });
+  else if (writing.length) dock = { ...aiDock(`Page ${step + 1} of ${total} · Writing an answer`), chip };
   else if (t < cur.done) dock = { glyph: <Ring p={fields.length ? filled / fields.length : 0} />, main: t < cur.start + 3 ? `Opening page ${step + 1} of ${total}…` : `Page ${step + 1} of ${total} · Filling ${Math.round(filled / fields.length * 100)}%`,
     sub: fields.some(f => f.ai && !on(f.id)) && filled >= fields.filter(f => !f.ai).length ? 'Writing an answer from Sam’s résumé…' : pg.name, chip };
   else dock = { glyph: <Ring p={(t - cur.done) / (cur.press - cur.done)} />, main: `Page ${step + 1} of ${total} done`, sub: next ? `Next: page ${step + 2}, ${next.name}…` : 'Going on…', tone: 'ok', chip, button: { label: 'Stay here', tint: true } };
   return <div className="site site-workday">
     <div className="site-scroll" ref={page}><Workday site={site} step={step} on={on} /></div>
+    <AiGlow page={page} ids={active ? writing : []} />
     {/* Which Workday page this is, always in view (the page's own step list scrolls away); it pops on each new page. */}
     {t >= FILL ? <div className="wd-pager" key={step} aria-live="polite"><b>Page {step + 1} of {total}</b><span>{pg.name}</span>
       <i className="dots" aria-hidden="true">{site.pages.map((p, i) => <i key={p.name} className={i < step ? 'past' : i === step ? 'on' : ''} />)}</i></div> : null}
@@ -206,13 +232,16 @@ function SitePage({ site, active }) {
     const el = box.querySelector(`[data-f="${latest}"]`); if (el) box.scrollTo({ top: Math.max(0, el.offsetTop - 170), behavior: 'smooth' });
   }, [latest]);
   const job = `${site.job} · ${site.company}`;
+  const writing = t >= writeFrom && t >= FILL ? site.fields.filter(f => f.ai && !on(f.id)).map(f => f.id) : [];
   let dock;
   if (t < FILL) dock = { glyph: <Logo />, main: 'Ready to fill', sub: job, chip: <ProfileChip profile={site.profile} />, button: { label: 'Fill', press: t >= PRESS, cursor: t >= PRESS - 4 } };
+  else if (writing.length) dock = { ...aiDock('Writing an answer'), chip: <ProfileChip profile={site.profile} /> };
   else if (!done) dock = { glyph: <Ring p={filled / total} />, main: `Filling · ${Math.round(filled / total * 100)}%`, sub: t >= writeFrom && site.fields.some(f => f.ai && !on(f.id)) ? 'Writing an answer from Sam’s résumé…' : job, chip: <ProfileChip profile={site.profile} /> };
   else dock = finalDock({ t: t - last, company: site.company, job, profile: site.profile, rows: site.fields.map(f => [f.label, f.value, f.ai]) });
   const Skin = { greenhouse: Greenhouse, lever: Lever }[site.key];
   return <div className={`site site-${site.key}`}>
     <div className="site-scroll" ref={page}><Skin site={site} on={on} /></div>
+    <AiGlow page={page} ids={active ? writing : []} />
     <Dock {...dock} />
   </div>;
 }
