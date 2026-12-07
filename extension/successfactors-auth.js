@@ -85,6 +85,9 @@
     return { error: 'The site did not respond.' };
   }
   const signInLink = () => [...document.querySelectorAll('a,button')].find(el => shown(el) && /^(?:please )?sign in$/i.test(text(el)));
+  // Opens the other form (sign in ⇄ create) and waits for it. Loading a new page ends this script; until then no other
+  // run may act on the old form (it would give up or fill the wrong one).
+  async function goTo(link, mode) { link.click(); for (let i = 0; i < 32; i++) { await wait(250); const now = form(); if (now && now.mode === mode) return true; } return false; }
   const createLink = () => [...document.querySelectorAll('a,button')].find(el => shown(el) && /^(?:create (?:an )?account|register|new user)/i.test(text(el)));
 
   async function run(request, onStatus = () => {}) {
@@ -103,7 +106,7 @@
         // SuccessFactors reloads the page after a failed sign-in. Still on the sign-in form after JobFiller's one attempt
         // means the login was not accepted: with auto-create on, an unknown account is created next (once).
         const message = error() || 'The site did not accept the saved email and password.';
-        if (login.autoCreate && !state.create && !state.createTried && createLink() && !/locked|too many|disabled|suspended/i.test(message)) { state.createTried = true; save(state); note('sign-in page again (' + message + ') → Create an account'); createLink().click(); return ''; }
+        if (login.autoCreate && !state.createSubmitted && !state.createTried && createLink() && !/locked|too many|disabled|suspended/i.test(message)) { state.createTried = true; state.create = false; save(state); note('sign-in page again (' + message + ') → Create an account'); await goTo(createLink(), 'create'); return ''; }
         state.stopped = `SuccessFactors sign-in failed: ${message} Finish signing in yourself. JobFiller won't try again on this site in this tab.`; save(state); return state.stopped; }
       state.signin = true; save(state); onStatus('WORKDAY_SIGNING_IN');
       setValue(current.email, login.email); setValue(current.password, login.password);
@@ -113,13 +116,21 @@
       const result = await outcome('signin'); note('sign-in result: ' + JSON.stringify(result));
       if (result.done) { save({ ...load(), signedIn: true }); return ''; }
       const unknown = /incorrect|invalid|not (?:found|recogni[sz]ed|registered|exist)|doesn.t exist|no account|unknown/i.test(result.error);
-      if (login.autoCreate && !state.create && !state.createTried && unknown && createLink()) { state.createTried = true; save(state); createLink().click(); return ''; }
+      if (login.autoCreate && !state.createSubmitted && !state.createTried && unknown && createLink()) { state.createTried = true; state.create = false; save(state); note('sign-in rejected → Create an account'); await goTo(createLink(), 'create'); return ''; }
       state.stopped = `SuccessFactors sign-in failed: ${result.error} Finish signing in yourself. JobFiller won't try again on this site in this tab.`; save(state); return state.stopped;
     }
 
     if (state.create) return '';
     // The registration page may open for someone who already has an account here: try signing in first.
-    if (!state.signin && !state.triedSignIn && signInLink()) { state.triedSignIn = true; save(state); note('registration page → Please sign in first'); signInLink().click(); return ''; }
+    if (!state.signin && !state.triedSignIn && signInLink()) {
+      state.triedSignIn = true; save(state); note('registration page → Please sign in first');
+      // Filling the registration form while the sign-in page loads would mark it done, and the account would never be
+      // created after a rejected sign-in. Only a site that stays here gets it filled.
+      if (await goTo(signInLink(), 'signin')) return '';
+      note('still on the registration page → filling it');
+    }
+    const current2 = form(); if (!current2 || current2.mode !== 'create') return '';
+    Object.assign(current, current2);
     const selection = await request({ type: 'application:auto-profile' }).catch(() => null);
     const profile = selection?.profile || {}, preferences = selection?.preferences || {};
     state.create = true; save(state); onStatus('WORKDAY_CREATING_ACCOUNT'); note('filling the registration form');
@@ -145,7 +156,7 @@
     }
     await wait(300);
     if (!current.submit) { state.stopped = 'JobFiller filled the account form but could not find Create Account. Click it yourself.'; save(state); return state.stopped; }
-    note('Create Account clicked'); current.submit.click();
+    state.createSubmitted = true; save(state); note('Create Account clicked'); current.submit.click();
     const result = await outcome('create'); note('create result: ' + JSON.stringify(result));
     if (result.done) { save({ created: true }); return /verify|activation|confirm your/i.test(document.body.innerText || '') ? 'SuccessFactors account created. Open the confirmation email if the site asks, then continue.' : ''; }
     const exists = /already|exists|in use|registered/i.test(result.error);

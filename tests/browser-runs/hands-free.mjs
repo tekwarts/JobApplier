@@ -23,25 +23,18 @@ const until = async (fn, ms = 20000) => { const end = Date.now() + ms; while (Da
 await open();
 ok('continues past page 1 by itself', await until(async () => (await hash()) === 'Application Questions'), await hash());
 ok('continues past page 2 by itself', await until(async () => (await hash()) === 'Review'), await hash());
-ok('review counts down before submitting', await until(async () => /Submitting in \d+s/.test(await dock()), 8000), await dock());
+ok('review scrolls, then counts down 3 s before submitting', await until(async () => /Sends when the count ends/.test(await dock()), 30000), await dock());
 await page.screenshot({ path: S + 'hf-review.png' });
-const scrolled = await page.evaluate(async () => { const r = document.querySelector('aside[data-applykit-ui]').shadowRoot, dl = r.querySelector('dl'); const a = dl?.scrollTop || 0; await new Promise(x => setTimeout(x, 2500)); return { a, b: dl?.scrollTop || 0, h: dl ? dl.scrollHeight - dl.clientHeight : -1 }; });
+const scrolled = await page.evaluate(async () => { const r = document.querySelector('aside[data-applykit-ui]').shadowRoot, dl = r.querySelector('section'); const a = dl?.scrollTop || 0; await new Promise(x => setTimeout(x, 2500)); return { a, b: dl?.scrollTop || 0, h: dl ? dl.scrollHeight - dl.clientHeight : -1 }; });
 ok('the review list scrolls by itself', scrolled.h <= 0 || scrolled.b > scrolled.a, JSON.stringify(scrolled));
 ok('submits when the countdown ends', await until(sent, 20000), await dock());
 
 // 2. A click on the page during the countdown stops it.
 await open();
-await until(async () => /Submitting in/.test(await dock()), 20000);
+await until(async () => /Sends when the count ends/.test(await dock()), 40000);
 await page.mouse.click(300, 200);
 await wait(16000);
-ok('a click on the page stops the automatic submit', !(await sent()) && /Submit application|Submit/.test(await dock()) && !/Submitting in/.test(await dock()), await dock());
-
-// 3. "Stop" in the dock stops it too.
-await open();
-await until(async () => /Submitting in/.test(await dock()), 20000);
-await page.evaluate(() => { const r = document.querySelector('aside[data-applykit-ui]').shadowRoot; [...r.querySelectorAll('button')].find(b => b.textContent.trim() === 'Stop')?.click(); });
-await wait(16000);
-ok('"Stop" leaves Submit to the user', !(await sent()) && !/Submitting in/.test(await dock()), await dock());
+ok('a click on the page stops the automatic submit', !(await sent()) && /Take your time/.test(await dock()), await dock());
 
 console.log(results.join('\n'));
 await task.finish({ keep: [] });

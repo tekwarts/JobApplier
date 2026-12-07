@@ -54,3 +54,41 @@ html, body { @apply bg-canvas text-ink font-sans antialiased; }
 @keyframes popin { 0% { transform: scale(.55); opacity: 0; } 55% { transform: scale(1.1); opacity: 1; } 75% { transform: scale(.96); } 100% { transform: scale(1); } }
 @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(31,169,113,.35); } 100% { box-shadow: 0 0 0 22px rgba(31,169,113,0); } }
 @keyframes up { from { opacity: 0; transform: translateY(8px); } }
+
+/* ── Dock (dock/Dock.jsx) ── one object in a few sizes: capsule, pill, bar, sheet. Its outline is the progress of the
+   current step: it starts at the top centre and a full loop is 100%. */
+.dock-card { transition: width .46s cubic-bezier(.32,1.22,.42,1), border-radius .46s cubic-bezier(.32,1.22,.42,1), transform .25s, box-shadow .25s; }
+.dock-morph { transition: height .46s cubic-bezier(.32,1.22,.42,1); }
+.dock-edge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
+.dock-edge rect, .dock-edge path { fill: none; stroke-width: 2; }
+.dock-edge .t { stroke: var(--edge); opacity: .16; transition: stroke .4s; }
+.dock-edge .p { stroke: var(--edge); stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .5s ease, stroke .4s, opacity .2s; }
+.dock-edge .p.run { stroke-dasharray: 16 84; animation: edge-run 1.5s linear infinite; transition: stroke .4s; }
+.dock-ai .dock-edge .p { stroke: url(#dock-ai-grad); }
+@keyframes edge-run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+/* Waiting for you: the amber outline breathes. */
+.dock-card::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; z-index: 4;
+  box-shadow: 0 0 0 2px rgba(240,138,43,.55), 0 0 18px 3px rgba(240,138,43,.38); }
+.dock-wait::after { animation: dock-breathe 2.6s ease-in-out infinite; }
+.dock-wait .dock-edge .t { animation: dock-track 2.6s ease-in-out infinite; }
+@keyframes dock-breathe { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes dock-track { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
+.dock-mini { cursor: pointer; }
+.dock-mini:hover { transform: translateY(-3px); }
+.dock-pulse { animation: dock-pulse 1.2s ease-in-out infinite; }
+@keyframes dock-pulse { 50% { opacity: .4; } }
+/* Sheets: a slim scrollbar in the hairline colour, kept clear of a pinned header. */
+.dock-scroll::-webkit-scrollbar { width: 12px; }
+.dock-scroll::-webkit-scrollbar-track { background: transparent; margin: 10px 0; }
+.dock-scroll.has-head::-webkit-scrollbar-track { margin-top: 62px; }
+.dock-scroll::-webkit-scrollbar-thumb { background: #D5D9E0; border-radius: 99px; border: 4px solid transparent; background-clip: padding-box; }
+.dock-scroll::-webkit-scrollbar-thumb:hover { background-color: #AEB4BF; }
+.dock-scroll::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) { .dock-scroll { scrollbar-width: thin; scrollbar-color: #D5D9E0 transparent; } }
+/* Main step buttons: a pill that ends in a round slot (an arrow, or a countdown loop with the seconds). */
+.step-btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 1px 2px rgba(31,79,209,.25), 0 4px 12px rgba(51,102,240,.18); }
+.step-btn:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 1px 2px rgba(31,79,209,.25), 0 6px 16px rgba(51,102,240,.26); }
+.step-btn.warm { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 1px 2px rgba(166,90,12,.25), 0 4px 12px rgba(232,119,26,.2); }
+.step-ring .rt { fill: none; stroke: rgba(255,255,255,.32); stroke-width: 2.2; }
+.step-ring .rp { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 100; }
+@media (prefers-reduced-motion: reduce) { .dock-wait::after { animation: none; opacity: .6; } .dock-edge .p.run { animation: none; stroke-dasharray: 100; stroke-dashoffset: 0; opacity: .5; } }

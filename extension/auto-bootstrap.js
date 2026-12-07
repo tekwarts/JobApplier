@@ -83,7 +83,7 @@
       learnSave:(on)=>learnSave(on),learnSkip:()=>learnSkip(),
       detent:detent=>send({type:'application:capsule-detent',detent}).catch(()=>{}),
       press:()=>pressPrimary(),goSubmit:()=>goToSubmit(),changed:st=>badge(st),
-      stayHere:()=>stayOnStep(),
+      stayHere:()=>stayOnStep(),autoPress:()=>autoPress(),
     });
     host=ui.host;
     send({type:'application:capsule-detent'}).then(r=>{if(r?.detent)ui.setDetent(r.detent);}).catch(()=>{});
@@ -563,10 +563,11 @@
     const items=fieldItems(),filled=items.filter(i=>i.status==='filled').length;
     const p=primaryAction(),step=stepInfo();
     if(!p&&platformName()==='Standard form'&&!/apply|application|career|job/i.test(location.hostname))c.set({kind:'best-effort',filled});
-    else{const auto=autoKey(p,step,filled),wait=auto?(p.final?submitDelay():CONTINUE_DELAY):0;
+    else{const auto=autoKey(p,step,filled),wait=auto&&!p.final?CONTINUE_DELAY:0;
       c.set({kind:'ready',filled,step,primary:p?{label:p.label,final:p.final,verb:p.verb}:null,canGo:!p&&submitCandidates().length>0,summary:p?.final?sendSummary():null,
-        auto:auto?(p.final?'submit':'continue'):'',since:Date.now(),deadline:auto?Date.now()+wait:0});
-      autoGo(auto,wait);}
+        auto:auto?(p.final?'submit':'continue'):'',since:Date.now(),deadline:auto&&!p.final?Date.now()+wait:0});
+      // The last page has no timer here: the dock scrolls the review and asks for Submit (autoPress) 3 s after the end.
+      if(!p.final)autoGo(auto,wait);}
   }
   // Hands-free: once a page is filled with nothing left for the user, JobFiller presses the page's own Continue after a
   // short pause, and on the last page shows everything the employer will receive (the dock grows and scrolls through
@@ -582,15 +583,17 @@
     if(p.final&&reviewModel().length)return '';
     const key=pageKey(p,step);return autoDone.has(key)?'':key;
   }
-  // Time to read the review before Submit: longer for longer applications. The dock scrolls the review during this time
-  // and finishes 3 seconds before Submit (READ_AFTER_SCROLL in Dock.jsx), so the last answers stay on screen for 3 seconds.
-  function submitDelay(){const n=(sendSummary()?.fields||[]).length;return Math.min(17000,8000+n*300);}
   function autoGo(key,wait){
     clearTimeout(autoTimer);if(!key)return;
     autoTimer=setTimeout(()=>{
       if(ui?.state.kind!=='ready'||!ui.state.auto||!ui.state.primary||autoDone.has(key))return;
       autoDone.add(key);pressPrimary();
     },wait);
+  }
+  // Automatic Submit, asked for by the dock once the review has scrolled to its end and 3 seconds have passed.
+  function autoPress(){
+    const st=ui?.state;if(st?.kind!=='ready'||st.auto!=='submit'||!st.primary?.final)return;
+    const key=pageKey(st.primary,st.step);if(autoDone.has(key))return;autoDone.add(key);pressPrimary();
   }
   function stayOnStep(){
     clearTimeout(autoTimer);
@@ -786,8 +789,11 @@
   // page with several different Apply targets (a search-results list), and never sign-in-with-LinkedIn style buttons.
   const APPLY=/^(?:apply|apply now|apply here|apply online|apply for (?:this|the) (?:job|position|role|opportunity|vacancy)|apply (?:to|for) (?:this )?(?:job|position|role)|apply for job|start (?:your |my )?application|i(?:'|’)?m interested)$/i;
   const AUTO_APPLY='applykit:auto-apply:';
+  // Job boards list other companies' jobs: their Apply opens the employer's site or the board's own apply flow
+  // (LinkedIn Easy Apply). JobFiller never presses Apply there; the user chooses where to apply.
+  const JOB_BOARD=/(^|\.)(?:linkedin|indeed|glassdoor|ziprecruiter|monster|simplyhired|careerbuilder|dice|seek|jobstreet|jora|wellfound|angel|handshake|joinhandshake|builtin|otta|welcometothejungle|adzuna|totaljobs|reed|stepstone|naukri|jobbank|workopolis|eluta|talent)\.[a-z.]+$/i;
   function applyTarget(){
-    if(window.top!==window||paused)return null;
+    if(window.top!==window||paused||JOB_BOARD.test(location.hostname)||/(^|\.)google\.[a-z.]+$/i.test(location.hostname))return null;
     const shown=el=>el&&E.visible(el)&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&!el.closest('[data-applykit-ui],nav,footer,[role="dialog"][aria-hidden="true"]');
     if(/(^|\.)myworkday(?:jobs|site)\.com$/i.test(location.hostname)){
       // The chooser offers Autofill with Resume / Apply Manually / Use My Last Application.

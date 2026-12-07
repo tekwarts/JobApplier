@@ -30,6 +30,8 @@ export const ICONS = {
   chevron: ['M4 6l4 4 4-4'],
   chevronRight: ['M6 4l4 4-4 4'],
   chevronUp: ['M4 10l4-4 4 4'],
+  play: ['M5.5 3.8v8.4L12 8z'],
+  pause: ['M5.5 3.5v9', 'M10.5 3.5v9'],
   download: ['M8 3v7.5M5 7.5l3 3 3-3', 'M2.5 10v3.5h11V10'],
   chevronLeft: ['M10 4L6 8l4 4'],
   plus: ['M8 3v10M3 8h10'],

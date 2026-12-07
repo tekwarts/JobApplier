@@ -5,7 +5,8 @@
 
   function all(selector, root = document) {
     const output = [...root.querySelectorAll(selector)];
-    for (const node of root.querySelectorAll('*')) if (node.shadowRoot) output.push(...all(selector, node.shadowRoot));
+    // JobFiller's own dock is never part of the employer's form.
+    for (const node of root.querySelectorAll('*')) if (node.shadowRoot && !node.hasAttribute('data-applykit-ui')) output.push(...all(selector, node.shadowRoot));
     return [...new Set(output)];
   }
   function byId(el, id) { return el.getRootNode?.().getElementById?.(id) || document.getElementById(id); }

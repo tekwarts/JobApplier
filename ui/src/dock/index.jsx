@@ -7,7 +7,7 @@ import css from '../styles.css?inline';
 import { Dock } from './Dock.jsx';
 
 function createStore() {
-  const s = { state: { kind: 'hidden' }, ui: { qOpen: true, qCur: '', picker: false, menu: false, callout: null, leaving: false, hidden: true, lift: 18, enter: 0, folded: false }, done: new Map(), drafts: new Map(), v: 0, listeners: new Set() };
+  const s = { state: { kind: 'hidden' }, ui: { qOpen: true, qCur: '', picker: false, rp: '', rdl: 0, saved: null, editing: null, speed: '', menu: false, callout: null, leaving: false, hidden: true, lift: 18, enter: 0, folded: false }, done: new Map(), drafts: new Map(), v: 0, listeners: new Set() };
   s.emit = () => { s.v++; for (const l of s.listeners) l(); };
   s.subscribe = l => { s.listeners.add(l); return () => s.listeners.delete(l); };
   s.ui$ = patch => { Object.assign(s.ui, patch); s.emit(); };
@@ -70,7 +70,7 @@ function create(handlers = {}) {
     if (key && key === paintedKey && !store.ui.hidden) { store.state = state; return; }
     if (quiet.includes(store.state.kind) && quiet.includes(state.kind)) { store.state = state; return; }
     paintedKey = key;
-    const prevKind = store.state.kind;
+    const prevKind = store.state.kind, prevSince = store.state.since;
     if (prevKind === 'filling' && state.kind === 'filling') state.prev = store.state.total ? store.state.done / store.state.total : 0;
     store.state = state;
     handlers.changed?.(state);
@@ -83,7 +83,11 @@ function create(handlers = {}) {
     if (['error', 'trust'].includes(state.kind)) store.ui.folded = false;
     if (state.kind !== 'review') { store.done.clear(); store.drafts.clear(); store.ui.qCur = ''; }
     // Several profiles: the offer opens on the profile list ("Fill as which profile?"), and stays open.
-    if (state.kind === 'offer' && state.ask && prevKind !== 'offer') { store.ui.picker = true; store.ui.folded = false; }
+    // Several profiles: the offer shows them as one-tap chips above "Fill as …" (one click fills with any profile).
+    if (state.kind === 'offer' && state.ask && prevKind !== 'offer') { store.ui.picker = false; store.ui.folded = false; }
+    // A new review before Submit starts reading from the top (the dock scrolls it, then presses Submit 3 s after the end).
+    if (state.kind === 'ready' && (prevKind !== 'ready' || state.since !== prevSince)) { store.ui.rp = ''; store.ui.rdl = 0; }
+    if (state.kind !== 'review') store.ui.editing = null;
     if (state.kind === 'review') {
       if (prevKind !== 'review') { store.ui.qOpen = true; store.ui.picker = false; }
       // Folded while the user answered on the page: once that question is answered, open again on the next one.

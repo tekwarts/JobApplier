@@ -1,92 +1,102 @@
 {
-  "about": "Job postings the user sent for live testing in ego lite. Test JobFiller on every one of these after changes; never submit an application. Add each new site the user sends.",
-  "sites": [
-    {
-      "platform": "Workday",
-      "company": "TD",
-      "url": "https://td.wd3.myworkdayjobs.com/en-US/td_bank_careers/job/Toronto-Ontario/Software-Engineer-II_R_1525066",
-      "covers": [
-        "auto-Apply",
-        "Apply Manually chooser",
-        "sign-in / create account (needs email verification)"
-      ],
-      "added": "2026-12-04"
-    },
-    {
-      "platform": "BambooHR",
-      "company": "AxisCare",
-      "url": "https://axiscare.bamboohr.com/careers/190",
-      "covers": [
-        "auto-Apply",
-        "fab-Select dropdowns with '–Select–' placeholders (Province, Country)",
-        "Submit button outside <form>",
-        "reCAPTCHA prompt"
-      ],
-      "added": "2026-12-04"
-    },
-    {
-      "platform": "iCIMS",
-      "company": "Quest",
-      "url": "https://careers-quest.icims.com/jobs/13731/intermediate-azure-software-developer/login",
-      "covers": [
-        "login",
-        "candidate profile",
-        "'-Select-' searchable Address dropdown",
-        "How did you hear about us"
-      ],
-      "added": "2026-12-04"
-    },
-    {
-      "platform": "Ashby",
-      "company": "Payward (Kraken)",
-      "url": "https://jobs.ashbyhq.com/Payward/d62250a9-363c-43b0-b3de-958e3cc9f97b/application",
-      "covers": [
-        "Yes/No button questions",
-        "required questions below the fold",
-        "close tab after submit"
-      ],
-      "added": "2026-12-04"
-    },
-    {
-      "platform": "Greenhouse",
-      "company": "Motive",
-      "url": "https://job-boards.greenhouse.io/gomotive/jobs/8905056002",
-      "covers": [
-        "invisible reCAPTCHA (no prompt)",
-        "Canada demographic survey",
-        "profile switch on the ready sheet"
-      ],
-      "added": "2026-12-04"
-    },
-    {
-      "platform": "Ashby",
-      "company": "Altis Labs",
-      "url": "https://jobs.ashbyhq.com/Altis%20Labs/d1d18c4d-8cc1-475a-a778-a3231064f889/application",
-      "covers": [
-        "education history fields"
-      ],
-      "added": "2026-12-04"
-    },
-    {
-      "platform": "Workday",
-      "company": "CIBC",
-      "url": "https://cibc.wd3.myworkdayjobs.com/en-US/search/job/Toronto-ON/Machine-Learning-Engineer_2624850",
-      "covers": [
-        "consent checkboxes 'I have read the above statement' / 'I confirm … true'",
-        "Review step Submit button in the dock",
-        "Canadian voluntary disclosures"
-      ],
-      "added": "2026-12-04"
-    },
-    {
-      "platform": "Phenom",
-      "company": "HelloFresh",
-      "url": "https://careers.hellofresh.com/global/en/apply?jobSeqNo=HELLGLOBAL7921470EXTERNALENGLOBAL&step=2&stepname=jsqQuestions",
-      "covers": [
-        "Phenom multi-step apply",
-        "job-specific questions step"
-      ],
-      "added": "2026-12-04"
-    }
-  ]
+ "about": "Job postings the user sent for live testing in ego lite. Test JobFiller on every one of these after changes; never submit an application. Add each new site the user sends.",
+ "sites": [
+  {
+   "platform": "Workday",
+   "company": "TD",
+   "url": "https://td.wd3.myworkdayjobs.com/en-US/td_bank_careers/job/Toronto-Ontario/Software-Engineer-II_R_1525066",
+   "covers": [
+    "auto-Apply",
+    "Apply Manually chooser",
+    "sign-in / create account (needs email verification)"
+   ],
+   "added": "2026-12-04"
+  },
+  {
+   "platform": "BambooHR",
+   "company": "AxisCare",
+   "url": "https://axiscare.bamboohr.com/careers/190",
+   "covers": [
+    "auto-Apply",
+    "fab-Select dropdowns with '–Select–' placeholders (Province, Country)",
+    "Submit button outside <form>",
+    "reCAPTCHA prompt"
+   ],
+   "added": "2026-12-04"
+  },
+  {
+   "platform": "iCIMS",
+   "company": "Quest",
+   "url": "https://careers-quest.icims.com/jobs/13731/intermediate-azure-software-developer/login",
+   "covers": [
+    "login",
+    "candidate profile",
+    "'-Select-' searchable Address dropdown",
+    "How did you hear about us"
+   ],
+   "added": "2026-12-04"
+  },
+  {
+   "platform": "Ashby",
+   "company": "Payward (Kraken)",
+   "url": "https://jobs.ashbyhq.com/Payward/d62250a9-363c-43b0-b3de-958e3cc9f97b/application",
+   "covers": [
+    "Yes/No button questions",
+    "required questions below the fold",
+    "close tab after submit"
+   ],
+   "added": "2026-12-04"
+  },
+  {
+   "platform": "Greenhouse",
+   "company": "Motive",
+   "url": "https://job-boards.greenhouse.io/gomotive/jobs/8905056002",
+   "covers": [
+    "invisible reCAPTCHA (no prompt)",
+    "Canada demographic survey",
+    "profile switch on the ready sheet"
+   ],
+   "added": "2026-12-04"
+  },
+  {
+   "platform": "Ashby",
+   "company": "Altis Labs",
+   "url": "https://jobs.ashbyhq.com/Altis%20Labs/d1d18c4d-8cc1-475a-a778-a3231064f889/application",
+   "covers": [
+    "education history fields"
+   ],
+   "added": "2026-12-04"
+  },
+  {
+   "platform": "Workday",
+   "company": "CIBC",
+   "url": "https://cibc.wd3.myworkdayjobs.com/en-US/search/job/Toronto-ON/Machine-Learning-Engineer_2624850",
+   "covers": [
+    "consent checkboxes 'I have read the above statement' / 'I confirm … true'",
+    "Review step Submit button in the dock",
+    "Canadian voluntary disclosures"
+   ],
+   "added": "2026-12-04"
+  },
+  {
+   "platform": "Phenom",
+   "company": "HelloFresh",
+   "url": "https://careers.hellofresh.com/global/en/apply?jobSeqNo=HELLGLOBAL7921470EXTERNALENGLOBAL&step=2&stepname=jsqQuestions",
+   "covers": [
+    "Phenom multi-step apply",
+    "job-specific questions step"
+   ],
+   "added": "2026-12-04"
+  },
+  {
+   "platform": "SuccessFactors",
+   "company": "CAA Club Group (caascoP2)",
+   "url": "https://career47.sapsf.com/career?company=caascoP2&site=&lang=en_US&requestParams=R9em8ysEczsowUlXE10ohg%2bJ2Rh42m1S3WoTQRQe04amLVZDQbwRZK9L6OaHLvVCl0A1UKFQ4k2R%0d%0a9WT2pJlmMjM9czY%2fFn0ifQjxCfTSFxAvfAdnq2AWHZhh%2bOb7zs8358NPUfckmlcwh1bBSrdegJ%2b8%0d%0aBFff%2bvbp84M3XzZE7UTsaAv5CUi2NBDbPCH0E6vzpXv6TJTr4aIRzsdh32XRkFqh4UFekNi%2fOL2N%0d%0arMFcts6ZlLl88vHrq%2b8%2fHt08rwmxdEFyJ0iu7Mi3Fzhi0ZRAiJQFJCO8zlReXIv3YuM3cTNJ4iMW%0d%0ae8oPDCMZ0EOPtM6oj0F7ZLH9J47x66%2f3yrDgnFYSWFnDYp9m06wIQTJHOEZCI3Fd8fYmGhdGlmTQ%0d%0afWunCn10fPH6IHJIY0szCIIKDvkciZUPvVZwaQvDtOKVw%2bg4so6ViQ6iHBhx6RSVtDiJ253DXtLt%0d%0a9LpH70K7XnGlGhG8GhGYfEh6HW%2f207Svi1FasJ1ZVvPgwK63UoFOQ7er%2fzm0G7w4Uw61MpUcjVNl%0d%0appgHg8WetESob63KBpWf2Inj5LDda3e64T%2b2pJ05MH%2fT1MoxAPDSnrUr181yEirVoMmG5yzuh4la%0d%0apDo41ycMnuT%2flrz8BVUZy6w%3d&login_ns=register&career_ns=job%5fapplication&career_job_req_id=8817&jobPipeline=LinkedIn&clientId=jobs2web&navBarLevel=JOB%5fSEARCH&brandUrl=CAAClubAutomotive&_s.crb=b1UqoseBkZCLjxn7gZSbN5MAW1kiIUGe9BaSHqyv9Kc%3d",
+   "covers": [
+    "SuccessFactors create-account (login_ns=register) page",
+    "job-site account autofill"
+   ],
+   "added": "2026-12-07"
+  }
+ ]
 }
