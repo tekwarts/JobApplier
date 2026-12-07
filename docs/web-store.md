@@ -22,40 +22,40 @@ Follow `docs/launch-checklist.md`: it sets up the production backend, then build
 ```
 Stop retyping your résumé into every job application.
 
-JobFiller fills job applications for you on any job site: Workday, Greenhouse, Lever, Ashby, iCIMS, SmartRecruiters and thousands of company career pages. Add your résumé once. From then on, every application fills itself, page by page, in seconds.
+JobFiller fills applications for you, page by page, on Workday, Greenhouse, Lever, Ashby, iCIMS and thousands of company career sites. Add your résumé once. From then on, each form fills itself in seconds.
 
 ━━━━━━━━━━━━━━━━━━━━
 ✅ AUTOFILL
-Contact details, work history, education, dropdowns, screening questions and your résumé file, on every page of the application, including long multi-page Workday forms. JobFiller even creates and signs in to Workday candidate accounts for you.
+Contact details, work history, education, dropdowns, screening questions and your résumé file, on every page, including long multi-page Workday forms. JobFiller even creates and signs in to Workday candidate accounts for you.
 
 ✨ AI RESPONSES
-"Why do you want to work here?" "Tell us about a project you're proud of." Questions your profile can't answer get a draft written from your résumé and the job post. Rewrite it with one click, edit it, or use it. AI answers are marked "AI" so nothing goes out unchecked.
+"Why do you want to work here?" "Tell us about a project you're proud of." Questions your profile can't answer get a draft written from your résumé and the job post. Rewrite it with one click, edit it, or use it. Drafts are marked "AI" so nothing goes out unchecked.
 
 🚀 AUTOMATIC SUBMIT
-JobFiller moves through every page for you. On the last one it shows exactly what the employer will receive, then presses the site's own Submit button after a short countdown. Any click stops it, and you can turn it off.
+JobFiller moves through every step for you. On the last one it shows exactly what the employer will receive, then presses the site's own Submit button after a short countdown. Any click stops it, and you can turn it off.
 
 📋 HISTORY TRACKING
-Every application is saved automatically: company, role, date and exactly what you sent. Move each one from applied to interviewing to offer.
+Everything you send is saved automatically: company, role, date and exactly what you sent. Move each one from applied to interviewing to offer.
 
 📊 DASHBOARD
-Your job search at a glance: a weekly goal, your response rate and your runway to an offer. Manage profiles, common answers and job-site logins in one place.
+Your search at a glance: a weekly goal, your response rate and your runway to an offer. Manage profiles, common answers and site logins in one place.
 ━━━━━━━━━━━━━━━━━━━━
 
 ALSO
-• One profile per kind of job, each with its own résumé. JobFiller suggests the best match and asks which to use.
+• One profile per kind of role, each with its own résumé. JobFiller suggests the best match and asks which to use.
 • Common questions answered once: work authorization, sponsorship, notice period, salary, work style.
 • Demographic questions default to "Prefer not to say". Signatures are always left to you.
-• Try it first on a practice application with a sample résumé.
+• Try it first on a practice form with a sample candidate.
 
 PRIVATE BY DEFAULT
-Your profiles stay in your browser. Job-site passwords never leave your computer. No ads, no tracking, and your data is never sold. Sign in with Google to read your résumé with AI and to back up and sync between computers.
+Your data stays in your browser. Site passwords never leave your computer. No ads, no tracking, and nothing is ever sold. Sign in with Google to set up from your CV with AI, and to back up and sync between computers.
 
 PRICING
 Free: unlimited autofill and automatic submit, 2 profiles, 50 AI responses a month.
 Premium, $5.99/month: 2,000 AI responses a month and unlimited profiles. Cancel anytime.
 
 WORKS ON
-Any job application website. Built-in support for Workday · Greenhouse · Lever · Ashby · iCIMS · SmartRecruiters · BambooHR · Workable · SuccessFactors · Phenom · Taleo · Oracle · Jobvite · Teamtailor and more, plus company career pages. On a form JobFiller hasn't seen before, press "Autofill anyway".
+Most application websites, including company career pages. On a form JobFiller hasn't seen before, press "Autofill anyway".
 ```
 
 **Other fields:** Homepage URL `https://jobfiller.app` · Support URL `https://jobfiller.app` · Mature content: No.
@@ -114,6 +114,8 @@ Then tick all three certifications:
 **Privacy policy URL:** `https://jobfiller.app/privacy`
 
 ## Review risks to avoid
+
+- **Keyword spam (first submission rejected, "Yellow Argon").** Google's rules: name at most 5 supported sites in the description (put a longer list in a screenshot or behind a link), and don't repeat any word more than 5 times, even the main one ("job", "résumé", "application", "AI"). Check with: `tr -cs "A-Za-z'é" '\n' < desc.txt | tr A-Z a-z | sort | uniq -c | sort -rn | head`.
 
 - **Broad host permissions mean slower review.** The justification above explains why they are needed.
 - **The listing must describe Submit exactly as it works.** JobFiller submits only an application the user opened and filled, after showing everything and counting down; one click stops it, and it can be turned off. Never say "apply to 100 jobs automatically" or suggest it applies on its own.
