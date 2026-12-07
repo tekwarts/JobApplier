@@ -192,10 +192,10 @@
     if (key === 'country') return countries[text] || text;
     if (key === 'state') return regions[text] || text;
     if (key === 'degree') {
-      if (/^(bachelor|bachelors|bachelor s|bsc|bs|ba|beng|b s|b a)( degree| of .*| s degree)?$/.test(text)) return 'bachelor';
-      if (/^(master|masters|master s|msc|ms|ma|meng|m s|m a)( degree| of .*| s degree)?$/.test(text)) return 'master';
-      if (/^(phd|ph d|doctorate|doctoral|doctor of philosophy)( degree)?$/.test(text)) return 'doctorate';
-      if (/^(associate|associates|aa|as|aas)( degree| of .*)?$/.test(text)) return 'associate';
+      if (/^(bachelor|bachelors|bachelor s|bsc|bs|ba|beng|b s|b a)( degree| of .*| s degree)?( or equivalent)?$/.test(text)) return 'bachelor';
+      if (/^(master|masters|master s|msc|ms|ma|meng|m s|m a)( degree| of .*| s degree)?( or equivalent)?$/.test(text)) return 'master';
+      if (/^(phd|ph d|doctorate|doctoral|doctor of philosophy)( degree)?( or equivalent)?$/.test(text)) return 'doctorate';
+      if (/^(associate|associates|aa|as|aas)( degree| of .*)?( or equivalent)?$/.test(text)) return 'associate';
     }
     return text;
   }

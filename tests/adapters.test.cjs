@@ -30,3 +30,11 @@ test('school pickers match "The University of …" and dash/comma campus names, 
   assert.equal(A.matches('University of Texas - Austin', 'University of Texas at Austin', 'school'), true);
   assert.equal(A.matches('The University of Texas at Dallas', 'University of Texas at Austin', 'school'), false);
 });
+
+test('degree levels match options worded "… or Equivalent" (eBay / Phenom)', () => {
+  const A = require('../extension/adapters.js');
+  assert.equal(A.matches('Bachelors Degree or Equivalent', 'Bachelor of Science', 'degree'), true);
+  assert.equal(A.matches('Masters Degree or Equivalent', 'Master of Science', 'degree'), true);
+  assert.equal(A.matches('Masters Degree or Equivalent', 'Bachelor of Science', 'degree'), false);
+  assert.equal(A.matches('Doctorate or Equivalent', 'PhD', 'degree'), true);
+});

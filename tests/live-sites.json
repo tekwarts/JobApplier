@@ -97,6 +97,35 @@
     "job-site account autofill"
    ],
    "added": "2026-12-07"
+  },
+  {
+   "platform": "Gem",
+   "company": "Blue J",
+   "url": "https://jobs.gem.com/blue-j/am9icG9zdDpck1ybKMakYW6HwhDLlyN_?source=LinkedIn",
+   "covers": [
+    "Gem job page with application form",
+    "dock layout on a narrow form"
+   ],
+   "added": "2026-12-07"
+  },
+  {
+   "platform": "Phenom",
+   "company": "eBay",
+   "url": "https://jobs.ebayinc.com/us/en/apply?jobSeqNo=EBAEBAUSR0075229EXTERNALENUS&utm_source=linkedin&utm_medium=phenom-feeds&step=1&stepname=personalInformation",
+   "covers": [
+    "Phenom apply, personal information step"
+   ],
+   "added": "2026-12-07"
+  },
+  {
+   "platform": "Workday",
+   "company": "General Motors",
+   "url": "https://generalmotors.wd5.myworkdayjobs.com/en-US/Careers_GM/job/Markham%2C-Ontario%2C-Canada/Senior-Software-Engineering---Protocol-Operations---Trust_JR-202621293/apply/applyManually?source=LinkedIn",
+   "covers": [
+    "Workday Review step (no recognised primary button)",
+    "error 'reading final'"
+   ],
+   "added": "2026-12-07"
   }
  ]
 }

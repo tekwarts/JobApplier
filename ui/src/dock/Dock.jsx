@@ -39,8 +39,8 @@ function StepButton({ label, onClick, until, from, tone = 'blue', disabled, titl
     c.style.transition = 'none'; c.style.strokeDashoffset = String(100 * left / total); c.getBoundingClientRect();
     c.style.transition = `stroke-dashoffset ${left}ms linear`; c.style.strokeDashoffset = '0';
   }, [counting, until, from]);
-  return <button type="button" onClick={e => { e.stopPropagation(); onClick?.(); }} disabled={disabled} title={title}
-    className={cx('step-btn inline-flex h-11 max-w-[300px] flex-none items-center gap-2.5 rounded-full pl-5 pr-2.5 text-[15px] font-semibold text-white transition active:scale-[.97] disabled:opacity-50',
+  return <button type="button" onClick={e => { e.stopPropagation(); onClick?.(); }} disabled={disabled} title={title || label}
+    className={cx('step-btn inline-flex h-11 min-w-[96px] max-w-[min(300px,55%)] shrink items-center gap-2.5 rounded-full pl-5 pr-2.5 text-[15px] font-semibold text-white transition active:scale-[.97] disabled:opacity-50',
       tone === 'warm' ? 'warm bg-[#E8771A] hover:bg-[#D86A10]' : 'bg-accent hover:bg-accent-2')}>
     <span className="truncate">{label}</span>
     {counting ? <span className="step-ring relative grid h-6 w-6 flex-none place-items-center" aria-label={`in ${Math.ceil((until - Date.now()) / 1000)} seconds`}>
@@ -50,10 +50,21 @@ function StepButton({ label, onClick, until, from, tone = 'blue', disabled, titl
   </button>;
 }
 const Soft = ({ children, className, ...rest }) => <Button variant="tint" {...rest} className={cx('!h-11 !rounded-full !bg-[#EEF2FB] !px-5 !text-[15px] !text-accent-deep hover:!bg-[#E2E9FA]', className)}>{children}</Button>;
-function Choice({ on, children, n, ...rest }) {
-  return <button type="button" {...rest} className={cx('inline-flex h-10 max-w-full items-center gap-2 truncate rounded-full pr-4 text-[15px] transition', n ? 'pl-[7px]' : 'pl-4',
+function Choice({ on, children, n, className, ...rest }) {
+  // Long answers ("I consent to … during interviews …") wrap in a full-width block instead of being cut off.
+  const long = typeof children === 'string' && children.length > 48;
+  return <button type="button" title={typeof children === 'string' ? children : undefined} {...rest} className={cx(className, 'inline-flex min-w-0 max-w-full items-center gap-2 pr-4 text-left text-[15px] transition',
+    long ? 'w-full rounded-[20px] py-2 leading-snug' : 'h-10 truncate rounded-full', n ? 'pl-[7px]' : 'pl-4',
     on ? 'bg-accent-wash font-semibold text-accent-deep shadow-[inset_0_0_0_1.5px_#3366F0]' : 'bg-white font-medium shadow-[inset_0_0_0_1px_#DADCE1] hover:bg-[#F5F8FF] hover:shadow-[inset_0_0_0_1px_#3366F0]')}>
-    {n ? <kbd className="grid h-[26px] w-[26px] flex-none place-items-center rounded-full bg-tint text-[13px] font-semibold text-ink-2">{n}</kbd> : null}<span className="truncate">{children}</span></button>;
+    {n ? <kbd className="grid h-[26px] w-[26px] flex-none place-items-center self-start rounded-full bg-tint text-[13px] font-semibold text-ink-2" style={long ? { marginTop: 1 } : undefined}>{n}</kbd> : null}<span className={long ? 'min-w-0' : 'truncate'}>{children}</span></button>;
+}
+// Long text, clamped to a few lines with "Show more" (only when it really is longer).
+function Clamp({ lines = 3, className, children }) {
+  const ref = useRef(null), [open, setOpen] = useState(false), [long, setLong] = useState(false);
+  useLayoutEffect(() => { const el = ref.current; if (el && !open) setLong(el.scrollHeight > el.clientHeight + 2); }, [children, open]);
+  return <div className={className}>
+    <div ref={ref} style={open ? undefined : { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden' }}>{children}</div>
+    {long || open ? <button type="button" onClick={() => setOpen(!open)} className="mt-0.5 text-[13px] font-semibold text-accent-deep hover:underline">{open ? 'Show less' : 'Show more'}</button> : null}</div>;
 }
 function StatusDot({ kind, count }) {
   const base = 'grid h-[30px] w-[30px] flex-none place-items-center rounded-full';
@@ -107,7 +118,7 @@ function OfferSheet({ ctl }) {
   }, []);
   return <>
     <p className="m-0 text-[13px] text-ink-3">Or fill with another profile</p>
-    <div className="flex flex-wrap gap-2">{shown.map((p, i) => <Choice key={p.id} n={i + 2} title={p.label} onClick={() => pick(p)}>{p.label || p.firstName}</Choice>)}
+    <div className="flex flex-wrap gap-2">{shown.map((p, i) => <Choice key={p.id} n={i + 2} title={p.label} className="max-w-[240px]" onClick={() => pick(p)}>{p.label || p.firstName}</Choice>)}
       {more ? <Choice onClick={() => store.ui$({ picker: true })}>More…</Choice> : null}</div></>;
 }
 function PickerSheet({ ctl }) {
@@ -182,7 +193,8 @@ function QuestionSheet({ ctl, item }) {
       <div className="flex flex-1 gap-[5px]">{all.map(i => <button key={i.id} type="button" aria-label={(store.done.has(i.id) ? 'Answered: ' : 'Go to: ') + i.question} onClick={() => { if (!store.done.has(i.id)) ctl.go(i.id); }}
         className={cx('h-1.5 w-[22px] rounded-full', store.done.has(i.id) ? 'bg-[#8FD3B0]' : i.id === item.id ? 'bg-accent' : 'bg-[#E3E5E9]')} />)}</div>
       {item.el ? <Round icon="target" label="Show this field on the page" onClick={() => handlers.jump?.(item, true)} /> : null}</div>
-    <div className="break-words text-[18px] font-semibold leading-snug tracking-[-.01em]" title={item.question}>{item.question}{item.ai ? <> <AiMark by={item.ai} /></> : null}</div>
+    <Clamp lines={4} className="break-words text-[18px] font-semibold leading-snug tracking-[-.01em]">{item.question}{item.ai ? <> <AiMark by={item.ai} /></> : null}</Clamp>
+    {item.detail ? <Clamp lines={3} className="-mt-1.5 text-[13px] leading-relaxed text-ink-3">{item.detail}</Clamp> : null}
     {item.provenance ? <p className="-mt-1.5 m-0 text-[13px] leading-relaxed text-ink-3">{item.provenance}</p> : null}
     {item.choices?.length && item.multi ? <>
         <p role="status" className="-mt-1 m-0 text-[13px] text-ink-3">{moving ? 'Moving on… tick more to stay.' : 'Tick all that apply.'}</p>
@@ -212,7 +224,8 @@ function QuestionSheet({ ctl, item }) {
           {draft.busy ? <span role="status" className="pointer-events-none absolute left-4 top-3 flex items-center gap-2 text-[14px] font-semibold"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="#8B5CF6" style={{ animation: 'ai-pulse 1.4s ease-in-out infinite' }}><path d={STAR} /></svg><span className="ai-text">AI is writing a draft…</span></span> : null}</div>
         {draft.error ? <p role="alert" className="-mt-1 m-0 text-[13px] text-warn">{draft.error}</p>
           : <p className="-mt-1 m-0 flex items-center gap-2 text-[13px] text-ink-3">{keptAI ? <><AiMark by={keptAI} />Draft from your profile, résumé and the job. Edit it to make it yours.</> : null}
-            <span className="flex-1" />{handlers.draft ? <Button variant="tint" size="sm" className="!h-8 !rounded-full !bg-[#EEF2FB] !px-3.5 !text-accent-deep" disabled={draft.busy} onClick={() => writeAI(item, true)}>{draft.busy ? 'Writing…' : text.trim() ? 'Rewrite' : 'Write with AI'}</Button> : null}</p>}</>
+            <span className="flex-1" />{handlers.draft ? <Button variant="tint" size="sm" className="!h-8 !rounded-full !bg-[#EEF2FB] !px-3.5 !text-accent-deep" disabled={draft.busy} onClick={() => writeAI(item, true)}>{draft.busy ? 'Writing…' : text.trim() ? 'Rewrite' : 'Write with AI'}</Button> : null}</p>}
+        <div className="flex justify-end"><StepButton label="Use this answer" disabled={!text.trim() || draft.busy} onClick={use} /></div></>
       : item.loading ? <p role="status" className="m-0 flex items-center gap-2 text-[14px] text-ink-3"><Icon name="clock" size={13} />Reading the choices…</p>
       : item.el?.type === 'file' ? <div className="flex flex-wrap gap-2"><Choice onClick={onPage}>Attach it on the page</Choice></div>
       : <><div className="flex gap-2">
@@ -364,7 +377,7 @@ export function Dock({ ctl }) {
       mode = 'sheet'; sheetKey = 'q:' + item.id; sheet = <QuestionSheet ctl={ctl} item={item} />;
       main = `${left.length} left`;
       sub = ui.saved ? <>Saved for next time · <button type="button" className="font-semibold text-accent-deep hover:underline" onClick={() => { const id = ui.saved.id; store.done.delete(id); store.ui$({ saved: null }); ctl.go(id); }}>Undo</button></>
-        : item.choices?.length && !item.multi && item.choices.length <= 9 ? `Tap an answer or press 1–${item.choices.length}` : item.essay ? 'Your answer goes onto the page' : 'Answer here or on the page';
+        : item.choices?.length && !item.multi && item.choices.length <= 9 ? `Tap an answer or press 1–${item.choices.length}` : item.essay ? 'Write it, then press Use this answer' : 'Answer here or on the page';
       right = left.length > 1 ? <Soft onClick={() => ctl.go(ctl.nextAfter(item.id))}>Skip</Soft> : null;
     } else {
       mode = 'sheet'; sheetKey = 'checks'; sheet = <ChecksSheet items={checks} ctl={ctl} />;
@@ -400,7 +413,8 @@ export function Dock({ ctl }) {
   if (mode === 'pill') { if (!pillSince.current) pillSince.current = Date.now(); if (Date.now() - pillSince.current < 700 && !['pill', 'mini'].includes(lastMode.current)) { mode = 'bar'; sub = ''; } }
   else pillSince.current = 0;
   lastMode.current = mode;
-  const showAvatar = ['offer', 'review', 'ready', 'best-effort', 'filling'].includes(kind) && mode !== 'pill' && !(kind === 'offer');
+  const narrow = typeof innerWidth === 'number' && innerWidth < 520;
+  const showAvatar = ['offer', 'review', 'ready', 'best-effort', 'filling'].includes(kind) && mode !== 'pill' && kind !== 'offer' && !narrow;
   const menuOk = Boolean(handlers.menu) && !['submitting', 'submitted', 'saved', 'learn', 'trust'].includes(kind);
   const say = typeof sub === 'string' && sub ? `${main}. ${sub}` : main;
   const folded = ui.folded && mode !== 'done';
@@ -426,12 +440,12 @@ export function Dock({ ctl }) {
           className={cx('dock-scroll flex max-h-[min(440px,58vh)] animate-up flex-col gap-3 overflow-auto overscroll-contain px-[18px] pb-4 pt-[18px] [&>*]:flex-none', mode !== 'done' && 'border-b border-line-2', sheetHead && 'has-head')}>{sheet}</section> : null}
         {mode !== 'done' ? <div role="group" aria-label="JobFiller" className={cx('flex items-center gap-2.5', mode === 'mini' ? 'min-h-[48px] py-1.5 pl-2.5 pr-3.5' : mode === 'pill' ? 'min-h-[56px] py-2 pl-3 pr-[18px]' : 'min-h-[66px] py-2.5 pl-3.5 pr-2.5')}>
           <StatusDot kind={dot} count={count} />
-          <div className="flex min-w-0 flex-1 flex-col leading-[1.3]" aria-live="polite">
-            <span className={cx('truncate text-[15px] font-semibold', ai && mode !== 'mini' && 'ai-text w-fit')}>{main}</span>
+          <div className="flex min-w-[64px] flex-1 flex-col leading-[1.3]" aria-live="polite" title={typeof sub === 'string' && sub ? `${main} · ${sub}` : main}>
+            <span className={cx('truncate text-[15px] font-semibold', ai && mode !== 'mini' && 'ai-text max-w-full')}>{main}</span>
             {sub && mode !== 'mini' && mode !== 'pill' ? <span className="truncate text-[13px] text-ink-3">{sub}</span> : null}</div>
           {mode === 'mini' ? <Icon name="chevronUp" size={14} strokeWidth={2} className="text-ink-4" />
             : <>{mode !== 'pill' ? <Round icon="chevron" label="Minimize (Esc)" onClick={e => { e.stopPropagation(); fold(true); }} /> : null}
-              {menuOk && mode !== 'pill' ? <Round icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}
+              {menuOk && mode !== 'pill' && !narrow ? <Round icon="more" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }} /> : null}
               {showAvatar ? avatar(kind !== 'filling') : null}{right}</>}
         </div> : sheet}
       </Morph>

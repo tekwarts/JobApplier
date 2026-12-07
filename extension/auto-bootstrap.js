@@ -12,7 +12,13 @@
   state.filledKeys=counts;
   const send=async message=>{const reply=await chrome.runtime.sendMessage(message);if(!reply?.ok)throw Error(reply?.error||'JobFiller could not load the selected application profile.');return reply.result;};
   // Listbox buttons count as fields: some steps (Workday "Application Questions") contain nothing else.
-  function fields(){return E.all('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed],button[aria-haspopup="listbox"]');}
+  // Plain "Select an option" buttons that open a list of options (Gem) are dropdowns too: marked like the engine marks
+  // them, so they are asked in the dock when the profile has no answer.
+  const PLACEHOLDER_BUTTON=/^(?:select|choose|pick)(?: an?| one| your)?(?: option| answer| one)?\.{0,3}$/i;
+  function fields(){
+    for(const b of E.all('button[type="button"]:not([data-applykit-listbox])'))if(!b.closest('[data-applykit-ui]')&&PLACEHOLDER_BUTTON.test(String(b.textContent||'').replace(/^[\s\-–—_.:·•]+|[\s\-–—_.:·•]+$/g,'')))b.setAttribute('data-applykit-listbox','');
+    return E.all('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed],button[aria-haspopup="listbox"],button[data-applykit-listbox]');
+  }
   // "Autofill anyway": the user told JobFiller this page is an application although it doesn't look like one.
   // Kept for this site in this tab, so the next steps of the same form fill too.
   const FORCED='applykit:forced';
@@ -146,7 +152,9 @@
     if(ui?.state.kind==='offer'){offerPick=id;ui.set({...ui.state,version:versionName(p),bestId:id,best:false});if(ui.state.ask)fillOffer();return;}
     useProfile(id);
   }
-  function fillOffer(){const st=ui?.state;if(st?.kind==='offer'&&st.bestId&&st.bestId!==activeProfile)return useProfile(st.bestId);fillNow();}
+  // When JobFiller asked which profile to use, Fill is that choice: tell the background (as a pick from the list does),
+  // or the next run is asked again and the dock goes straight back to "Ready to fill".
+  function fillOffer(){const st=ui?.state;if(st?.kind==='offer'&&(st.ask||st.bestId&&st.bestId!==activeProfile))return useProfile(st.bestId||activeProfile);fillNow();}
   function fillNow(){
     try{sessionStorage.setItem(ACCEPTED,trustKey());}catch{}
     // Only the page itself counts as a filled site; embedded frames (reCAPTCHA, tag managers, widgets) never do.
@@ -230,7 +238,7 @@
   // Dropdowns (div/button role=combobox, react-select inputs) list their options only when asked; they are read once,
   // when the question becomes current in the dock. Type-to-search boxes (city lookups) have no fixed list.
   const comboChoices=new Map(),multiOpen=new Set();
-  const customCombo=el=>el&&(E.isIcims?.(el)||el.tagName!=='SELECT'&&(el.getAttribute('role')==='combobox'||el.getAttribute('aria-haspopup')==='listbox'));
+  const customCombo=el=>el&&(E.isIcims?.(el)||el.tagName!=='SELECT'&&(el.getAttribute('role')==='combobox'||el.getAttribute('aria-haspopup')==='listbox'||el.hasAttribute('data-applykit-listbox')));
   const placeholderOption=l=>/^(?:select|select one|select\.\.\.|choose|please select|--|—)$/i.test(String(l).trim());
   async function loadComboChoices(item){
     const el=item?.el,key=el&&E.identity(el);if(!customCombo(el)||comboChoices.has(key))return;
@@ -265,7 +273,7 @@
     if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.length)return null;const now=clean(E.displayValue(el)||''),picked=new Set(c.multi?c.chosen:[now]);
       const list=c.labels.map(label=>({label:label.slice(0,80),on:picked.has(label)}));list.multi=c.multi;return list;}
     if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!placeholderOption(o.textContent));return opts.length&&opts.length<=200?opts.map(o=>({label:o.textContent.trim().slice(0,80),on:o.selected&&el.value!==''})):null;}
-    if(el.type==='radio'){const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];return peers.length>1&&peers.length<=12?peers.map(r=>({label:clean(E.label(r)).slice(0,60)||r.value,on:r.checked})):null;}
+    if(el.type==='radio'){const peers=radioPeers(el).filter(r=>E.visible(r)||r.labels?.[0]&&E.visible(r.labels[0]));return peers.length>1&&peers.length<=12?peers.map(r=>({label:clean(E.label(r)).slice(0,300)||r.value,on:r.checked})):null;}
     return null;
   }
   // index: one option; an array of indexes: the ticked options of a multi-select (others are un-ticked).
@@ -304,8 +312,8 @@
     const toggles=toggleButtons(el);
     if(toggles){const b=toggles[index];if(!b)return;label=clean(b.textContent);b.click();for(const m of toggles){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);}}
     else if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));const o=opts[index];if(!o)return;label=o.textContent.trim();setValue(el,o.value);}
-    else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];const r=peers[index];if(!r)return;label=clean(E.label(r))||r.value;r.click();}
-    for(const m of el.type==='radio'&&el.name?[...document.getElementsByName(el.name)]:[el]){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);state.machineParsed.delete(m);}
+    else{const peers=radioPeers(el).filter(r=>E.visible(r)||r.labels?.[0]&&E.visible(r.labels[0]));const r=peers[index];if(!r)return;label=clean(E.label(r))||r.value;r.click();}
+    for(const m of el.type==='radio'?radioPeers(el):[el]){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);state.machineParsed.delete(m);}
     const question=clean(E.questionFor(el)||item.question);
     if(remember&&question&&label){remembered.add(question);send({type:'application:save-answer',question,answer:label,country:context?.country||null}).catch(()=>{});}
     else if(label)recordLearn(el,label);
@@ -326,7 +334,7 @@
       // One password answer fills the box and its re-enter box, so only the first is asked.
       if(i.secret&&items.some(x=>x.secret))continue;
       const inline=inlineable(i.el)&&!isEssay(i.el),choices=choicesFor(i.el);
-      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',inline,essay:isEssay(i.el),choices,multi:Boolean(choices?.multi),loading:comboChoices.get(E.identity(i.el))==='loading',
+      items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',detail:i.detail||'',inline,essay:isEssay(i.el),choices,multi:Boolean(choices?.multi),loading:comboChoices.get(E.identity(i.el))==='loading',
         provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
         remember:(inline||choices||customCombo(i.el))&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))&&ApplyKitQuestions.classify?.(i.label)!=='LEGAL_CONSENT'?{label:scopeLabel(),on:true}:null,
         suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined,
@@ -371,6 +379,8 @@
     return out;
   }
   async function aiAnswer(gen){
+    // Dropdowns whose options only show in a pop-up list (Gem): read their options first, so AI can answer them too.
+    for(const item of reviewModel())if(item.level==='needs'&&item.el?.isConnected&&customCombo(item.el)&&!E.isReactSelect?.(item.el)&&!comboChoices.has(E.identity(item.el))&&!neverToAI(item.question)){if(gen!==generation||state.cancelled)return false;await loadComboChoices(item);}
     const list=aiCandidates();if(!list.length)return false;
     for(const x of list)aiAsked.add(x.key);
     const c=capsule(),quiet=['review','ready','learn','submitted','saved','submitting','trust','paused','offer'].includes(c.state.kind);
@@ -397,6 +407,7 @@
         const toggles=toggleButtons(el);
         if(toggles){if(!toggles[index])continue;toggles[index].click();for(const b of toggles)counts.add(E.identity(b));}
         else if(bx){if(!bx[index])continue;bx[index].click();for(const b of bx)counts.add(E.identity(b));}
+        else if(customCombo(el)&&!E.isReactSelect?.(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.[index])continue;if(!await E.selectCombo(el,c.labels[index],'answer',selection?.profile||{},state).catch(()=>false))continue;state.expected.set(el,E.displayValue(el));}
         else if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));if(!opts[index])continue;setValue(el,opts[index].value);}
         else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];if(!peers[index])continue;peers[index].click();for(const r of peers)counts.add(E.identity(r));}
       }else{setValue(el,a.answer);state.expected.set(el,E.displayValue(el));}
@@ -563,20 +574,23 @@
     const items=fieldItems(),filled=items.filter(i=>i.status==='filled').length;
     const p=primaryAction(),step=stepInfo();
     if(!p&&platformName()==='Standard form'&&!/apply|application|career|job/i.test(location.hostname))c.set({kind:'best-effort',filled});
-    else{const auto=autoKey(p,step,filled),wait=auto&&!p.final?CONTINUE_DELAY:0;
+    else{const auto=autoKey(p,step,filled),wait=auto&&!p.final?Math.max(CONTINUE_DELAY,AFTER_UPLOAD-(Date.now()-uploadAt)):0;
       c.set({kind:'ready',filled,step,primary:p?{label:p.label,final:p.final,verb:p.verb}:null,canGo:!p&&submitCandidates().length>0,summary:p?.final?sendSummary():null,
         auto:auto?(p.final?'submit':'continue'):'',since:Date.now(),deadline:auto&&!p.final?Date.now()+wait:0});
       // The last page has no timer here: the dock scrolls the review and asks for Submit (autoPress) 3 s after the end.
-      if(!p.final)autoGo(auto,wait);}
+      if(p&&!p.final)autoGo(auto,wait);}
   }
   // Hands-free: once a page is filled with nothing left for the user, JobFiller presses the page's own Continue after a
   // short pause, and on the last page shows everything the employer will receive (the dock grows and scrolls through
   // it), then presses Submit when the countdown ends. Any click or key on the page, or "Stop" in the dock, stops it
   // there and leaves the button to the user. Never twice on the same page (one the site sends back to stays for the
   // user). Settings: automatic.continueSteps and automatic.submitForMe (both on by default).
-  const CONTINUE_DELAY=1500;let autoTimer=0;const autoDone=new Set();
+  // Sites that read the résumé after it is attached (eBay/Phenom "Resume Import") need a moment before Continue: pressing
+  // it right away gets "Resume Import is mandatory". The pause counts from the attachment.
+  const CONTINUE_DELAY=1500,AFTER_UPLOAD=8000;let autoTimer=0,uploadAt=0;const autoDone=new Set();
   const autoPrefs=()=>context?.preferences?.automatic||selection?.preferences?.automatic||{};
-  const pageKey=(p,step)=>`${location.pathname}|${step?.index??''}|${step?.name||''}|${p?.label||''}|${p?.final?'submit':'continue'}`;
+  // The query counts: Phenom (eBay) keeps one path for every step and changes only ?step=…&stepname=….
+  const pageKey=(p,step)=>`${location.pathname}${location.search.replace(/[?&](?:utm_[a-z]+|source|src|ref)=[^&]*/gi,'')}|${step?.index??''}|${step?.name||''}|${p?.label||''}|${p?.final?'submit':'continue'}`;
   function autoKey(p,step,filled){
     if(!p||!(filled||lastReport||autoDone.size))return '';
     const prefs=autoPrefs();if(p.final?prefs.submitForMe===false:prefs.continueSteps===false)return '';
@@ -695,6 +709,37 @@
   // drawn by CSS, so it is not in the label text.
   const ACK=/^(?:i (?:have )?read\b|i confirm\b|i acknowledge\b|i certify\b|i attest\b|i understand\b|i declare\b)/i;
   function isAck(el){const t=clean(E.label(el)||'');return ACK.test(t)&&ApplyKitQuestions.classify?.(t)==='LEGAL_CONSENT'&&!/\b(?:market|newsletter|email me|receive (?:emails|updates|communications)|job alerts|text messages|sms)\b/i.test(t);}
+  // Radios that belong together: by name, or (sites that give radios no name, e.g. Gem) the radios of the nearest block
+  // that holds several.
+  function radioPeers(el){
+    if(el?.type!=='radio')return [el];
+    if(el.name)return [...document.getElementsByName(el.name)].filter(r=>r.type==='radio');
+    for(let n=el.parentElement,i=0;n&&n!==document.body&&i<8;n=n.parentElement,i++){const rs=[...n.querySelectorAll('input[type=radio]')];if(rs.length>1)return rs.length<=12&&rs.every(r=>!r.name)?rs:[el];}
+    return [el];
+  }
+  // The block that holds one question: the widest ancestor around these controls with no other field in it.
+  function questionBox(members){
+    const set=new Set(members);let box=null;
+    for(let n=members[0]?.parentElement,i=0;n&&n!==document.body&&i<10;n=n.parentElement,i++){
+      if([...n.querySelectorAll('input:not([type=hidden]),textarea,select,[role="combobox"],[role="radio"],button[aria-pressed]')].some(c=>!set.has(c)))break;box=n;}
+    return box;
+  }
+  // The question's own words in its block (not the options' labels): its title (the first text element) and, apart, any
+  // longer explanation under it (a policy, a description).
+  function boxQuestion(box){
+    if(!box)return {title:'',detail:''};const w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT);let title='',titleEl=null,detail='';
+    for(let n=w.nextNode();n;n=w.nextNode()){
+      if(!n.nodeValue.trim()||n.parentElement?.closest('label'))continue;
+      if(!titleEl){titleEl=n.parentElement.closest('h1,h2,h3,h4,h5,h6,legend,p,div,span')||n.parentElement;
+        while(titleEl.parentElement&&titleEl.parentElement!==box&&clean(titleEl.parentElement.textContent)===clean(titleEl.textContent))titleEl=titleEl.parentElement;
+        title=clean(titleEl.textContent);continue;}
+      if(titleEl.contains(n))continue;
+      if(detail.length<1200)detail+=n.nodeValue+' ';
+    }
+    return {title:title.replace(/\s*\*\s*$/,''),detail:clean(detail).slice(0,1200)};
+  }
+  // A separate required marker (Gem: <span class="requiredAsterisk">*</span>) beside the question, not in its text.
+  const starred=box=>Boolean(box&&[...box.querySelectorAll('[class*="required" i],[class*="asterisk" i]')].some(x=>x.textContent.trim()==='*'));
   function labelRequired(el){
     const box=el.closest?.('.ashby-application-form-field-entry,[data-field-path]');
     return Boolean(box&&box.querySelector('label[class*="required"],legend[class*="required"],[class*="question-title"][class*="required"]'));
@@ -727,16 +772,19 @@
       const ack=el.type==='checkbox'&&isAck(el);
       let group=el;
       if(choice&&!ack){const box=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-automation-id^="formField"],.ashby-application-form-field-entry,[data-field-path],.field,.application-question');if(box&&box.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]').length>1)group=box;}
+      let nameless=false,detail='';
+      if(el.type==='radio'&&group===el){const peers=radioPeers(el);if(peers.length>1){const box=questionBox(peers);if(box){group=box;nameless=!el.name;}}}
       if(seen.has(group))continue;seen.add(group);
       const members=group===el?[el]:[...group.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]')];
       const picked=choice?members.filter(m=>m.checked||m.getAttribute('aria-checked')==='true'||m.getAttribute('aria-pressed')==='true'):[];
-      const question=String((group===el?E.label(el)||E.questionFor(el):E.questionFor(el)||E.label(el))||'Untitled field').replace(/\s+/g,' ').trim();
+      const asked=nameless?boxQuestion(group):null;detail=asked?.detail||'';
+      const question=String(asked?.title||(group===el?E.label(el)||E.questionFor(el):E.questionFor(el)||E.label(el))||'Untitled field').replace(/\s+/g,' ').trim();
       const value=choice?(group===el?(picked.length?'Checked':''):picked.map(m=>m.tagName==='INPUT'?E.label(m):m.textContent.trim()).join(', ')):String(E.displayValue(el)||'').trim();
-      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el)||ack;
+      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el)||ack||starred(group!==el?group:questionBox([el]));
       const invalid=members.some(m=>m.getAttribute('aria-invalid')==='true');
       const ours=members.some(m=>state.expected.has(m)||counts.has(E.identity(m)))&&!members.some(m=>state.manual.has(m));
       const status=invalid?'invalid':value?(ours?'filled':'yours'):required?'missing':'empty';
-      out.push({el,label:question.replace(/\s*\*\s*$/,'').slice(0,400),value:value.length>90?value.slice(0,87)+'…':value,required,status});
+      out.push({el,label:question.replace(/\s*\*\s*$/,'').slice(0,400),...(detail?{detail}:{}),value:value.length>90?value.slice(0,87)+'…':value,required,status});
     }
     return out;
   }
@@ -760,9 +808,10 @@
       const group=el.closest?.('fieldset,[role="group"],[role="radiogroup"],.ashby-application-form-field-entry,[data-field-path]');
       const choice=el.type==='radio'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
       // Group-level "required" markers only apply to radio-style choices; Workday groups whole sections.
-      const required=el.required||el.getAttribute('aria-required')==='true'||choice&&Boolean(group?.querySelector('label[class*="required"],[aria-required="true"]'))||labelRequired(el);
+      const peers=el.type==='radio'?radioPeers(el):[el];
+      const required=el.required||el.getAttribute('aria-required')==='true'||choice&&Boolean(group?.querySelector('label[class*="required"],[aria-required="true"]'))||labelRequired(el)||starred(questionBox(peers));
       // Radios without a group box (Lever) are answered when any radio with the same name is checked.
-      const sameName=el.type==='radio'&&el.name?[...document.getElementsByName(el.name)].some(r=>r.checked):false;
+      const sameName=el.type==='radio'&&peers.length>1?peers.some(r=>r.checked):false;
       // A checkbox group ("select the province…") is answered when any of its boxes is ticked.
       const boxGroup=el.type==='checkbox'?el.closest('fieldset,[role="group"],.application-question,[data-field-path],.field,ul'):null;
       const anyBox=boxGroup&&boxGroup.querySelectorAll('input[type="checkbox"]').length>1?Boolean(boxGroup.querySelector('input[type="checkbox"]:checked')):false;
@@ -911,7 +960,7 @@
       if(!upload||state.forceUpload||upload.status==='manual-upload-required'&&next.resume&&ApplyKitUpload.candidates().length&&!state.uploadedResumeId){
         const before=snapshot();status('UPLOADING_RESUME');
         upload=await ApplyKitUpload.attach(next.resume,state,{force:state.forceUpload,autoConsent:next.preferences?.automatic?.autoConsent===true,onStatus:value=>{upload=value;status(value.status==='uploading'?'WAITING_FOR_RESUME_PARSING':'UPLOADING_RESUME');}});state.forceUpload=false;
-        status('WAITING_FOR_RESUME_PARSING');parsingChanges(before);
+        status('WAITING_FOR_RESUME_PARSING');parsingChanges(before);if(['file-selected','attachment-confirmed','server-upload-completed'].includes(upload?.status))uploadAt=Date.now();
       }
       if(state.cancelled||currentGeneration!==generation)return;
       // Only show filling progress when this page has fields not handled yet; otherwise the pass is a quiet check.

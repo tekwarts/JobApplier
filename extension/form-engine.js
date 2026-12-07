@@ -513,7 +513,9 @@
       let question = questionFor(el);
       // A lone checkbox under a caption that says nothing ("Stay Connected") is answered by its own text ("I understand …").
       if (el.type === 'checkbox' && boxes.length < 2 && ApplyKitQuestions.classify(question) === 'UNKNOWN' && label(el) && ApplyKitQuestions.classify(label(el)) !== 'UNKNOWN') question = label(el);
-      if (choices.length > 1 && ApplyKitQuestions.classify(question) === 'UNKNOWN') { const withChoices = question + ' ' + choices.join(' '); if (ApplyKitQuestions.classify(withChoices) !== 'UNKNOWN') question = withChoices; }
+      // Only a few statement-like choices ("Yes, I have a disability…"); a long list (states, countries) is data, and its
+      // names would make "State" look like some other question.
+      if (choices.length > 1 && choices.length <= 12 && ApplyKitQuestions.classify(question) === 'UNKNOWN') { const withChoices = question + ' ' + choices.join(' '); if (ApplyKitQuestions.classify(withChoices) !== 'UNKNOWN') question = withChoices; }
       const resolution = ApplyKitQuestions.resolve(question, options, profile, {...pageContext,inputType:el.type});
       if (resolution.intent !== 'UNKNOWN' || resolution.resolvedAnswer !== null) return {label:primary,key:'answer',value:resolution.manualReview?null:resolution.resolvedAnswer,resolution};
     }
@@ -658,7 +660,9 @@
       // A failed commit (an answer existed but did not stick, e.g. a widget that hydrated late) may retry, up to
       // three attempts in total; fields that filled, were preserved or have no answer are not revisited.
       // Choice buttons (Yes/No, aria-pressed, role=radio) share their question's identity; key each option separately.
-      const correcting = Boolean(state.machineParsed?.has(el)), seenKey = identity(el) + (isRadio ? ':' + (text(el) || label(el)) : '');
+      // An empty dropdown whose options change (State after Country: Canadian provinces → US states) counts as a new field.
+      const optionsKey = el.tagName === 'SELECT' && !el.value ? ':' + el.options.length + ':' + (el.options[1]?.text || '') + ':' + (el.options[el.options.length - 1]?.text || '') : '';
+      const correcting = Boolean(state.machineParsed?.has(el)), seenKey = identity(el) + (isRadio ? ':' + (text(el) || label(el)) : '') + optionsKey;
       const retry = () => { if ((state.attempts.get(el) || 0) < 3) state.seen?.delete(seenKey); };
       if (state.seen) { if (state.seen.has(seenKey) && !correcting) continue; state.seen.add(seenKey); state.machineParsed?.delete(el); }
       const field = fieldValue(el, profile, map.get(el), groups, opts.context), { key, value } = field;
