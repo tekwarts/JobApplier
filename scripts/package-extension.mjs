@@ -56,6 +56,9 @@ if (env !== 'dev') {
   let js = readFileSync(path, 'utf8');
   js = js.replace(/supabaseUrl: '[^']*'/, `supabaseUrl: '${cfg.supabaseUrl}'`).replace(/supabaseAnonKey: '[^']*'/, `supabaseAnonKey: '${cfg.supabaseAnonKey}'`);
   if (cfg.storeUrl) js = js.replace(/storeUrl: '[^']*'/, `storeUrl: '${cfg.storeUrl}'`);
+  // The API address always comes from deploy/<env>.json (empty: the Supabase Edge Functions), never from the dev config.
+  if (cfg.apiUrl && !/^https:\/\/[a-z0-9.-]+\.run\.app$/.test(cfg.apiUrl)) fail(`deploy/${env}.json: apiUrl must be the Cloud Run https://….run.app address`);
+  js = js.replace(/apiUrl: '[^']*'/, `apiUrl: '${cfg.apiUrl || ''}'`);
   writeFileSync(path, js);
 }
 

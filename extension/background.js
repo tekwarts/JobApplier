@@ -300,7 +300,7 @@ async function resumeTextOf(resume){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
-  const allowed=['application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:set-automatic'];
+  const allowed=['application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:classify','application:set-automatic'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
@@ -358,6 +358,9 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       if(chrome.storage.session)await chrome.storage.session.set({[pickKey(sender.tab.id)]:{profileId:message.profileId,jobKey:job?.key||'',at:Date.now()}});
       if(job?.title&&message.learn!==false){const picks=[{title:job.title,profileId:message.profileId,at:new Date().toISOString()},...(saved.profilePicks||[]).filter(p=>p.title!==job.title)].slice(0,200);await chrome.storage.local.set({profilePicks:picks});}
       return {selected:message.profileId};}
+    // Which closed question each application question is, from the JobFiller API's embeddings. Only the employer's
+    // question text is sent (no profile data), signed in or not, and never counted against the plan. Results are cached.
+    if(message.type==='application:classify')return classifyQuestions(message.questions);
     // Questions the profile could not answer go, with the profile in use, to JobFiller AI (counted against the plan).
     if(message.type==='application:ai-answers'){
       const {aiSettings:ai={}}=await chrome.storage.local.get('aiSettings');
@@ -410,6 +413,25 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     });await chrome.storage.local.set({profiles});return {saved:true};
   })().then(result=>respond({ok:true,result}),error=>respond({ok:false,error:error.message}));return true;
 });
+async function classifyQuestions(questions){
+  const cfg=globalThis.ApplyKitConfig||{};
+  const items=(Array.isArray(questions)?questions:[]).slice(0,60).filter(q=>typeof q?.question==='string'&&q.question.trim().length>=3)
+    .map(q=>({id:String(q.id??''),question:q.question.trim().slice(0,1500),rules:String(q.rules||'UNKNOWN').slice(0,40)}));
+  if(!cfg.apiUrl||!cfg.supabaseAnonKey||!items.length)return {results:[]};
+  const key=q=>ApplyKitQuestions.normalize(q.question)+'|'+q.rules;
+  const {intentCache:cache={}}=await chrome.storage.local.get('intentCache');
+  const ask=items.filter(q=>!(key(q) in cache));
+  if(ask.length){
+    try{
+      const r=await fetch(cfg.apiUrl.replace(/\/$/,'')+'/v1/classify',{method:'POST',signal:AbortSignal.timeout(5000),headers:{'content-type':'application/json',apikey:cfg.supabaseAnonKey},
+        body:JSON.stringify({questions:ask.map((q,i)=>({id:String(i),question:q.question,rules:q.rules}))})});
+      if(r.ok){const {results=[]}=await r.json();for(const x of results){const q=ask[Number(x.id)];if(q)cache[key(q)]=x.intent||'';}
+        const keys=Object.keys(cache);for(const k of keys.slice(0,Math.max(0,keys.length-3000)))delete cache[k];
+        await chrome.storage.local.set({intentCache:cache});}
+    }catch{}  // Offline or unavailable: the rules decide alone.
+  }
+  return {results:items.map(q=>({id:q.id,intent:cache[key(q)]||null}))};
+}
 // The employer a saved answer was learned on, for "Learned from Citi" in Answers: the board name on hosted job boards,
 // the tenant on Workday-style hosts, otherwise the site's own name.
 function learnedFrom(url){

@@ -967,6 +967,7 @@
       const fresh=fields().some(el=>E.visible(el)&&!['file','hidden','reset','image','password','search'].includes(el.type)&&!(el.type==='submit'&&!el.hasAttribute('aria-pressed'))&&![...state.seen].some(key=>key===E.identity(el)||key.startsWith(E.identity(el)+':'))||state.machineParsed.has(el));
       if(fresh)status('SCANNING_FIELDS → CLASSIFYING_QUESTIONS → RESOLVING_ANSWERS → FILLING_FIELDS');
       const overwrite=Boolean(state.overwriteNext);
+      await classifyQuestions();
       const report=await E.fill(next.profile,null,{progressive:true,overwrite,addHistory:true,context},state);
       if(overwrite)state.lastOverwrite={filled:report.filled,preserved:report.preserved,unmatched:report.unmatched,cancelled:state.cancelled};
       if(!state.cancelled&&currentGeneration===generation)state.overwriteNext=false;
@@ -981,6 +982,23 @@
     finally{running=false;if(pending){pending=false;schedule();}}
   }
   function schedule(){clearTimeout(timer);timer=setTimeout(run,250);watchSubmission();}
+  // Before filling, the page's questions go to the JobFiller API once each; where its embeddings clearly know the
+  // question better than the rules (new wordings), the question engine uses that intent. Profile fields are not sent.
+  const classified=new Set();
+  async function classifyQuestions(){
+    const Q=globalThis.ApplyKitQuestions;if(!Q?.hint)return;
+    const list=[];
+    for(const el of fields()){
+      if(list.length>=60)break;
+      if(!E.visible(el)||['file','hidden','password','submit','search','reset','image'].includes(el.type))continue;
+      const question=clean(E.questionFor(el)||'');if(question.length<3||question.length>1500||classified.has(question))continue;
+      const key=ApplyKitRules.classify(E.label(el),el.autocomplete||'');if(key&&key!=='answer')continue;
+      classified.add(question);list.push({id:String(list.length),question,rules:Q.rulesIntent(question)});
+    }
+    if(!list.length)return;
+    const reply=await Promise.race([send({type:'application:classify',questions:list}).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),6000))]);
+    for(const x of reply?.results||[]){const q=list[Number(x.id)];if(q&&x.intent)Q.hint(q.question,x.intent);}
+  }
   // Applications dashboard: record each job once per page, then mark it submitted on the site's confirmation.
   const TRACKED='applykit:tracked';let trackedKey='',submissionTimer=0,historyAdded=false;
   function tracked(){try{return JSON.parse(sessionStorage.getItem(TRACKED)||'null');}catch{return null;}}

@@ -19,7 +19,16 @@
   }
   // A clarifying follow-up after the question ("… For example, any non-compete agreements?") is used only when the
   // question itself is not recognized.
+  // Intents found by the JobFiller API's embeddings (see backend/app/embeddings.py), keyed by the normalized question.
+  // They are only set when the embeddings clearly beat these rules, which still decide every answer.
+  const hints = new Map();
+  function hint(question, intent) { if (intent) hints.set(normalize(question), intent); else hints.delete(normalize(question)); }
   function classify(question) {
+    const hinted = hints.get(normalize(question));
+    if (hinted) return hinted;
+    return rulesIntent(question);
+  }
+  function rulesIntent(question) {
     const intent = classifyText(core(question));
     if (intent !== 'UNKNOWN' || core(question) === String(question ?? '').replace(/\s+/g,' ').trim()) return intent;
     // The follow-up only clarifies the question ("For example, any non-compete agreements?"). A follow-up that asks
@@ -483,6 +492,6 @@
     }
     return result;
   }
-  const api = {optionFallback,degreeLevel,core,normalize,isNonDisclosure,jurisdiction,classify,resolve,optionMatch,professionalYears,technology,seniority,DEFAULT_SALARY};
+  const api = {hint,rulesIntent,optionFallback,degreeLevel,core,normalize,isNonDisclosure,jurisdiction,classify,resolve,optionMatch,professionalYears,technology,seniority,DEFAULT_SALARY};
   globalThis.ApplyKitQuestions = api; if (typeof module !== 'undefined') module.exports = api;
 })();

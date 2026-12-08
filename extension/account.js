@@ -85,7 +85,8 @@
   }
   async function call(fn, body) {
     const access = await token(); if (!access) throw new Error('Sign in to JobFiller first.');
-    return api(`/functions/v1/${fn}`, { method: 'POST', token: access, body });
+    const base = cfg().apiUrl;
+    return api(base ? `${base.replace(/\/$/, '')}/v1/${fn}` : `/functions/v1/${fn}`, { method: 'POST', token: access, body });
   }
   async function billing(action) {
     const { url } = await call('billing', { action });

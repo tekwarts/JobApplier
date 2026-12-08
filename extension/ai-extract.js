@@ -85,7 +85,8 @@ ${JSON.stringify(SCHEMA)}`;
       const base = globalThis.ApplyKitConfig?.supabaseUrl;
       if (!base) throw new Error('JobFiller AI is not set up in this build.');
       let response;
-      try { response = await fetch(new URL('/functions/v1/ai', base), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, apikey: globalThis.ApplyKitConfig.supabaseAnonKey },
+      const api = globalThis.ApplyKitConfig.apiUrl;
+      try { response = await fetch(api ? `${api.replace(/\/$/, '')}/v1/ai` : new URL('/functions/v1/ai', base), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, apikey: globalThis.ApplyKitConfig.supabaseAnonKey },
         body: JSON.stringify({ task: job.name === 'resume_profile' ? 'cv' : 'answers', system: job.system, user: job.user, schema: job.schema, name: job.name }) }); }
       catch { throw new Error('Could not reach JobFiller AI. Check your connection.'); }
       const json = await response.json().catch(() => ({}));

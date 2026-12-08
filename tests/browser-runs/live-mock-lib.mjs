@@ -42,6 +42,8 @@ export async function useMock(page, { extra = {}, resume = true, real = false, a
         window.__realSettings = { auto: x.result.auto, ask: x.result.ask, automatic: pr.automatic };
         // Like the background after a pick in this tab: no more asking which profile.
         return { ok: true, result: { ...x.result, profile, resume, preferences: pr, ...(picked ? { ask: false, choice: { reason: 'picked', detail: 'You chose it for this job' } } : {}) } }; }
+      // Question classification carries only the employer's question text: the real background and API answer it.
+      if (m.type === 'application:classify') return realSend(m);
       if (m.type === 'application:select-profile') { picked = true; return { ok: true, result: { selected: m.profileId } }; }
       if (AI && m.type === 'application:ai-answers') { await new Promise(r => setTimeout(r, 2500));
         return { ok: true, result: { provider: 'applykit', model: 'mock', answers: (m.questions || []).map(q => ({ id: q.id,

@@ -31,7 +31,9 @@ export function Privacy() {
 </ul>
 
 <h2>Web pages JobFiller reads</h2>
-<p>To fill a form, JobFiller reads the job application page you are on: its form fields, their labels and options, and the job description. It runs this way only on pages it recognises as job applications, or where you tap “Autofill anyway”. It does not read or record your browsing history. Pages are processed in your browser; page content is sent elsewhere only as described in “AI answers” below.</p>
+<p>To fill a form, JobFiller reads the job application page you are on: its form fields, their labels and options, and the job description. It runs this way only on pages it recognises as job applications, or where you tap “Autofill anyway”. It does not read or record your browsing history. Pages are processed in your browser; page content is sent elsewhere only as described in “Recognising questions” and “AI answers” below.</p>
+<h2>Recognising questions</h2>
+<p>To recognise screening questions worded in new ways (for example a non-compete or sponsorship question), JobFiller sends the text of the application’s questions, as the employer wrote them, to our server, which compares them with known questions using Google Cloud’s Vertex AI. Only the question text is sent: never your profile, résumé or answers. This works whether or not you are signed in. Neither our server nor Google stores the questions; your browser keeps the results to avoid asking again.</p>
 
 <h2>Your JobFiller account (optional)</h2>
 <p>If you choose “Continue with Google”, we use Google Sign-In to create your account. We receive your Google account ID, name, email address and profile photo. We do not receive your Google password or access to your Gmail, Drive or other Google data.</p>
@@ -41,7 +43,7 @@ export function Privacy() {
 <p>When a form asks something your profile doesn’t answer, JobFiller can draft an answer with an AI model. To do this it sends the questions, a trimmed copy of the job posting, and the profile and résumé text you are applying with. Questions about gender, race, ethnicity, sexual orientation, disability or veteran status, and consent or signature questions, are never sent to AI.</p>
 <p><b>Consent boxes.</b> By default JobFiller ticks standard acknowledgements such as “I certify that this information is true”. Signatures, and consent to interview recording or biometric analysis, are always left for you.</p>
 <ul>
-  <li><b>JobFiller AI</b> (signed in) is the only AI JobFiller uses. Requests pass through our server to OpenAI’s API. Our server does not store the text of requests or answers. We keep only the date, model and token counts, to apply plan limits. OpenAI does not use API data to train its models; see OpenAI’s API data policy.</li>
+  <li><b>JobFiller AI</b> (signed in) is the only AI JobFiller uses. Requests pass through our server (hosted on Google Cloud) to OpenAI’s API. Our server does not store the text of requests or answers. We keep only the date, model and token counts, to apply plan limits. OpenAI does not use API data to train its models; see OpenAI’s API data policy.</li>
 </ul>
 
 <h2>Payments</h2>
@@ -52,6 +54,7 @@ export function Privacy() {
   <tr><th>Provider</th><th>Purpose</th><th>Data</th></tr>
   <tr><td>Supabase</td><td>Account sign-in, database and file storage</td><td>Account details, synced data, résumé backups, AI token counts</td></tr>
   <tr><td>Google</td><td>Sign-in</td><td>Your Google account ID, name, email and photo</td></tr>
+  <tr><td>Google Cloud</td><td>Our server (Cloud Run) and question recognition (Vertex AI)</td><td>Requests passing through; question text for recognition, not stored</td></tr>
   <tr><td>OpenAI</td><td>JobFiller AI answers and résumé reading</td><td>The request text described above, not stored by us</td></tr>
   <tr><td>Stripe</td><td>Payments</td><td>Billing details you give Stripe</td></tr>
 </table></div>

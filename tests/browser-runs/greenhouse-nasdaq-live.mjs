@@ -28,6 +28,7 @@ const vals = await page.evaluate(() => [...document.querySelectorAll('input:not(
 }));
 console.log(vals.join("\n"));
 console.log("resume area:", await page.evaluate(() => [...document.querySelectorAll(".file-upload, [class*=upload]")].map(e => e.innerText.replace(/\s+/g," ").slice(0,120)).join(" || ")));
+console.log("intents:", await lib.evalExt(page, m.ctx, "new Promise(r => chrome.storage.local.get('intentCache', x => r(JSON.stringify(Object.entries(x.intentCache||{}).filter(([k,v]) => v).slice(0,20)))))"));
 console.log("blocked:", await page.evaluate(() => sessionStorage.getItem('__blockedSubmit')));
 await page.screenshot({ path: "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/dceb79a5-9389-4fd6-9a49-9c496eb49a7d/scratchpad/nasdaq1.png" });
 console.log({ taskSpaceId: task.spaceId });
