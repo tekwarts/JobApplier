@@ -8,4 +8,4 @@ verify_jwt = false
 # khapojhdjleopeoleapdokdocjngncom is the unpacked development build; add the Web Store ID after the first upload.
 [auth]
 site_url = "https://jobfiller.app"
-additional_redirect_urls = ["https://khapojhdjleopeoleapdokdocjngncom.chromiumapp.org/**", "https://jobfiller.app/**"]
+additional_redirect_urls = ["https://khapojhdjleopeoleapdokdocjngncom.chromiumapp.org/**", "https://jobfiller.app/**", "http://localhost:5173/**"]

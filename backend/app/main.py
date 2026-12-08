@@ -7,6 +7,7 @@ server-side keys (OpenAI, Stripe, Supabase service role) and the Vertex AI quest
   POST /v1/delete-account  deletes the caller's account and everything stored for it
   POST /v1/classify        which closed question each application question is (embeddings), not counted
 """
+import asyncio
 import json
 import logging
 import re
@@ -22,16 +23,18 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from . import supabase as db
 from .embeddings import Classifier, VertexEmbedder
 from .settings import settings
+from .admin import router as admin_router
 
 log = logging.getLogger("jobfiller")
 app = FastAPI(title="JobFiller API", docs_url=None, redoc_url=None, openapi_url=None)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["POST", "OPTIONS"],
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
                    allow_headers=["authorization", "apikey", "content-type", "x-client-info"])
 
 # Always gpt-6-luna, the cheapest model that does the job (same as MODEL in extension/ai-extract.js).
 MODEL = "gpt-6-luna"
 TASKS = {"answers", "cv"}
 classifier = Classifier(VertexEmbedder())
+app.include_router(admin_router)
 
 
 def err(message: str, status: int, **extra) -> JSONResponse:
@@ -59,12 +62,17 @@ async def ai(request: Request, authorization: str | None = Header(None)):
         return err("Bad request", 400)
     if len(system) > 12000 or len(prompt) > 60000 or len(json.dumps(schema)) > 20000 or not re.fullmatch(r"[a-z_]{1,40}", name):
         return err("Request too large", 413)
-    try:
-        verdict = await db.rpc("use_ai_response", {"uid": user["id"], "free_limit": settings.free_limit, "premium_limit": settings.premium_limit})
-    except httpx.HTTPError:
-        return err("Account check failed. Try again.", 500)
-    if verdict != "ok":
-        return err("limit", 402, message="You have used this month’s JobFiller AI responses.")
+    # Admins (owners and those they add on the admin page) use JobFiller AI without the monthly allowance; their
+    # requests are still logged in ai_usage so the dashboard shows what they cost.
+    from .admin import role_of
+    unlimited = bool(await role_of(user.get("email")))
+    if not unlimited:
+        try:
+            verdict = await db.rpc("use_ai_response", {"uid": user["id"], "free_limit": settings.free_limit, "premium_limit": settings.premium_limit})
+        except httpx.HTTPError:
+            return err("Account check failed. Try again.", 500)
+        if verdict != "ok":
+            return err("limit", 402, message="You have used this month’s JobFiller AI responses.")
 
     try:
         r = await db.client().post("https://api.openai.com/v1/chat/completions", timeout=120, headers={"authorization": f"Bearer {settings.openai_key}"}, json={
@@ -80,7 +88,8 @@ async def ai(request: Request, authorization: str | None = Header(None)):
     if r is None or r.status_code != 200:
         # OpenAI's own reason goes to the log (never to the user), so a bad key, quota or model shows up there.
         log.error("OpenAI %s %s %s", getattr(r, "status_code", "unreachable"), MODEL, (out.get("error") or {}).get("message", ""))
-        await db.rpc("refund_ai_response", {"uid": user["id"]})
+        if not unlimited:
+            await db.rpc("refund_ai_response", {"uid": user["id"]})
         return err("AI request failed. Try again in a moment.", 502)
     choice, usage = (out.get("choices") or [{}])[0], out.get("usage") or {}
     await db.insert("ai_usage", {"user_id": user["id"], "task": task, "model": MODEL, "input_tokens": usage.get("prompt_tokens", 0),
@@ -217,6 +226,13 @@ def _allow(key: str, cost: int) -> bool:
     return True
 
 
+async def _bump(questions: int, overrides: int, chars: int) -> None:
+    try:
+        await db.rpc("bump_classify", {"q": questions, "o": overrides, "c": chars})
+    except Exception as e:  # noqa: BLE001 — statistics never fail a request
+        log.warning("bump_classify: %s", e)
+
+
 @app.post("/v1/classify")
 async def classify(request: Request, apikey: str | None = Header(None)):
     if not settings.anon_key or apikey != settings.anon_key:
@@ -234,7 +250,10 @@ async def classify(request: Request, apikey: str | None = Header(None)):
     if not _allow(who, len(clean)):
         return err("Too many questions; try again in a minute.", 429)
     try:
-        return {"results": await classifier.classify(clean)}
+        results = await classifier.classify(clean)
+        # Daily totals for the admin page: counts only, never the questions.
+        asyncio.create_task(_bump(len(clean), sum(1 for r in results if r["intent"]), sum(len(c["question"]) for c in clean)))
+        return {"results": results}
     except Exception as e:  # The extension falls back to its rules on any failure.
         log.error("classify failed: %s", e)
         return err("Classification is unavailable.", 503)

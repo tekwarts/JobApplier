@@ -118,3 +118,78 @@ def test_stripe_webhook_updates_plan(client, monkeypatch):
     r = client.post("/v1/stripe-webhook", content=payload, headers={"stripe-signature": f"t={t},v1={sig}", "content-type": "application/json"})
     assert r.status_code == 200
     assert seen[0][1]["plan"] == "pro" and seen[0][1]["plan_interval"] == "year" and seen[0][2] == {"stripe_customer_id": "cus_1"}
+
+
+def test_admin_requires_allowlisted_email(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@example.com")
+    assert client.get("/v1/admin/health").status_code == 401
+    assert client.get("/v1/admin/health", headers={"authorization": "Bearer good"}).status_code == 403
+
+
+def test_admin_overview_aggregates(client, monkeypatch):
+    from app import admin
+    monkeypatch.setenv("ADMIN_EMAILS", "A@example.com")
+    now = "2026-12-07T12:00:00+00:00"
+
+    async def users():
+        return [{"id": "u1", "email": "a@example.com", "created_at": now, "last_sign_in_at": now},
+                {"id": "u2", "email": "b@example.com", "created_at": now, "last_sign_in_at": None}]
+
+    async def rows(table, cols, params=None, page=1000):
+        return {"accounts": [{"user_id": "u1", "plan": "pro", "ai_used": 1900, "period_start": now, "plan_renews_at": None, "created_at": now},
+                             {"user_id": "u2", "plan": "free", "ai_used": 3, "period_start": now, "plan_renews_at": None, "created_at": now}],
+                "ai_usage": [{"user_id": "u1", "at": now, "task": "answers", "input_tokens": 1_000_000, "cached_tokens": 500_000, "output_tokens": 100_000}],
+                "classify_daily": []}[table]
+    monkeypatch.setattr(admin, "_users", users)
+    monkeypatch.setattr(admin, "_rows", rows)
+    r = client.get("/v1/admin/overview", headers={"authorization": "Bearer good"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["users"]["total"] == 2 and d["revenue"]["premium"] == 1 and d["revenue"]["mrr"] == 5.99
+    assert abs(d["ai"]["cost"] - (0.05 + 0.005 + 0.05)) < 1e-9          # 0.5M input, 0.5M cached, 0.1M output
+    assert d["ai"]["nearLimit"][0]["email"] == "a@example.com"
+
+
+def test_owner_adds_admin_and_admin_ai_is_unlimited(client, monkeypatch):
+    from app import admin
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@example.com")
+    store = []
+
+    async def added(force=False):
+        return set(store)
+    monkeypatch.setattr(admin, "added_admins", added)
+
+    async def user_of(h):
+        return {"Bearer good": {"id": "u1", "email": "a@example.com"}, "Bearer boss": {"id": "b1", "email": "Boss@example.com"}}.get(h)
+    monkeypatch.setattr(db, "user_of", user_of)
+    # a@example.com is nobody yet; the owner cannot be removed; only owners change the list.
+    assert client.get("/v1/admin/me", headers={"authorization": "Bearer good"}).status_code == 403
+    assert client.get("/v1/admin/me", headers={"authorization": "Bearer boss"}).json()["role"] == "owner"
+    assert client.delete("/v1/admin/admins/boss@example.com", headers={"authorization": "Bearer boss"}).status_code == 409
+    store.append("a@example.com")
+    assert client.get("/v1/admin/me", headers={"authorization": "Bearer good"}).json()["role"] == "admin"
+    assert client.post("/v1/admin/admins", json={"email": "c@example.com"}, headers={"authorization": "Bearer good"}).status_code == 403
+    # An admin's AI request skips the allowance check entirely.
+    calls = []
+
+    async def rpc(name, args):
+        calls.append(name)
+        return "limit"
+    monkeypatch.setattr(db, "rpc", rpc)
+
+    class R:
+        status_code = 200
+        content = b"1"
+        def json(self):
+            return {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}], "usage": {}}
+
+    class C:
+        async def post(self, *a, **k):
+            return R()
+    monkeypatch.setattr(db, "client", lambda: C())
+
+    async def insert(t, v):
+        pass
+    monkeypatch.setattr(db, "insert", insert)
+    r = client.post("/v1/ai", json={"task": "answers", "system": "s", "user": "u", "schema": {"type": "object"}, "name": "x"}, headers={"authorization": "Bearer good"})
+    assert r.status_code == 200 and calls == []

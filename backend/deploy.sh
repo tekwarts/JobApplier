@@ -22,6 +22,6 @@ S="jobfiller-$ENV"
 gcloud run deploy "$SERVICE" --quiet --project "$PROJECT" --region "$REGION" --source "$ROOT/backend" \
   --service-account "jobfiller-api@$PROJECT.iam.gserviceaccount.com" \
   --allow-unauthenticated --min-instances 0 --max-instances 4 --memory 512Mi --cpu 1 --concurrency 40 \
-  --set-env-vars "SUPABASE_URL=$SUPABASE_URL,SUPABASE_ANON_KEY=$ANON,SITE_URL=$SITE,GOOGLE_CLOUD_PROJECT=$PROJECT,VERTEX_REGION=us-central1,STRIPE_PRICE_PREMIUM_MONTH=${STRIPE_PRICE_PREMIUM_MONTH:-}" \
+  --set-env-vars "^|^SUPABASE_URL=$SUPABASE_URL|SUPABASE_ANON_KEY=$ANON|SITE_URL=$SITE|GOOGLE_CLOUD_PROJECT=$PROJECT|VERTEX_REGION=us-central1|STRIPE_PRICE_PREMIUM_MONTH=${STRIPE_PRICE_PREMIUM_MONTH:-}|ADMIN_EMAILS=${ADMIN_EMAILS:?set ADMIN_EMAILS to the admin page emails, comma-separated}" \
   --set-secrets "SUPABASE_SERVICE_ROLE_KEY=$S-supabase-service-key:latest,OPENAI_API_KEY=$S-openai-key:latest,STRIPE_SECRET_KEY=$S-stripe-key:latest,STRIPE_WEBHOOK_SECRET=$S-stripe-webhook-secret:latest"
 gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)'
