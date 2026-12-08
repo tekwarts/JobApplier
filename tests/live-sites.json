@@ -126,6 +126,29 @@
     "error 'reading final'"
    ],
    "added": "2026-12-07"
+  },
+  {
+   "platform": "Greenhouse",
+   "company": "Nasdaq",
+   "url": "https://job-boards.greenhouse.io/nasdaq/jobs/4536337009",
+   "covers": [
+    "non-compete / contractual restrictions",
+    "previous employment with N/A option",
+    "citizenship & residency country lists",
+    "FINRA / securities licence screening",
+    "'If No, enter N/A' follow-ups",
+    "data-protection notice checkbox"
+   ],
+   "added": "2026-12-07"
+  },
+  {
+   "platform": "ADP Workforce Now",
+   "company": "(ADP WFN client)",
+   "url": "https://workforcenow.adp.com/mascsr/applicant/mdf/recruitment/postLogin.html?cid=7ea870be-b6a1-44b8-ad4c-1e7250f907d6&ccId=19000101_000001&type=MP&lang=en_CA&jobId=615773&jobId=615773&requisitionId=9201323768113_4&params=jobId&OTP_login=true",
+   "covers": [
+    "ADP Workforce Now applicant flow (OTP login)"
+   ],
+   "added": "2026-12-07"
   }
  ]
 }

@@ -148,6 +148,9 @@
     el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
   }
+  function insertText(el, value) {
+    try { el.focus?.({ preventScroll: true }); el.select?.(); return globalThis.document?.execCommand?.('insertText', false, String(value)) === true && el.value === String(value); } catch { return false; }
+  }
   // Workday copies a typed answer into its form model only when the field loses focus; without that, Save reports
   // "is required and must have a value" although the box shows the answer. Search boxes are never committed this way.
   function commit(el) {
@@ -720,7 +723,8 @@
       const historyFix = Boolean(map.get(el)) && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && displayValue(el) && !A.matches(displayValue(el), value, key, profile) && normalizeLoose(displayValue(el)) !== normalizeLoose(value);
       // A phone box beside a dialing-code picker must hold the local number; a site pre-fill with "+1 …" fails validation.
       const phoneFix = key === 'phone' && state.manual && !state.manual.has(el) && !state.manualKeys?.has(identity(el)) && /^\s*\+/.test(displayValue(el)) && (hasDialPicker(el) || /\btel-national\b/.test(el.autocomplete || '')) && !/^\s*\+/.test(String(value));
-      if (displayValue(el) && !opts.overwrite && !correcting && !presetCountry && !historyFix && !phoneFix) { report.preserved++; state.touched.add(el); continue; }
+      const dialOnly = key === 'phone' && /^\s*\+\d{1,4}\s*$/.test(displayValue(el));
+      if (displayValue(el) && !dialOnly && !opts.overwrite && !correcting && !presetCountry && !historyFix && !phoneFix) { report.preserved++; state.touched.add(el); continue; }
       try {
         if(!combo(el))state.attempts.set(el,(state.attempts.get(el)||0)+1);
         let success = false;
@@ -744,8 +748,12 @@
           // intl-tel-input phone boxes (Greenhouse) pick the country inside the first input event, after the page
           // already read an empty number; a second input event stores the full number in the form state.
           if (el.matches?.('.iti__tel-input, [data-intl-tel-input-id]')) { await wait(60); el.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }
+          // Inputs that throw away script-set values (ADP Workforce Now resets them inside the input event) accept the
+          // browser's own text insertion, which reaches the page as a native input event.
+          if (el.value !== String(value) && insertText(el, value)) await wait(30);
           commit(el);
-          success = el.value === String(value);
+          // Phone boxes reformat as they go ("+1 512-555-0142" → "+1 512 555 0142"): the digits decide.
+          success = el.value === String(value) || key === 'phone' && el.value.replace(/\D/g, '') === String(value).replace(/\D/g, '');
           // A site that rejects the formatted number (HelloFresh: "This Phone Number Format is not Allowed") gets one retry
           // with plain local digits.
           if (key === 'phone' && success && await until(() => el.getAttribute?.('aria-invalid') === 'true', 500)) {

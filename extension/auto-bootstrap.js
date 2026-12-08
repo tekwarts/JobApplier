@@ -950,7 +950,7 @@
       if(changed&&next.resume&&next.resume.id!==prior.resume?.id){state.forceUpload=true;state.uploadedResumeId=null;}
       selection=next;context={...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
       track();
-      if(!state.initialized){state.initialized=true;for(const el of fields()){const populated=['radio','checkbox'].includes(el.type)?el.checked:Boolean(E.displayValue(el));if(populated&&ApplyKitRules.classify(E.label(el),el.autocomplete||'')!=='country'){state.manual.add(el);state.manualKeys.add(E.identity(el));}}}
+      if(!state.initialized){state.initialized=true;for(const el of fields()){const populated=['radio','checkbox'].includes(el.type)?el.checked:Boolean(E.displayValue(el))&&!/^\s*\+\d{1,4}\s*$/.test(E.displayValue(el));if(populated&&ApplyKitRules.classify(E.label(el),el.autocomplete||'')!=='country'){state.manual.add(el);state.manualKeys.add(E.identity(el));}}}
       if(changed){state.touched=new WeakSet();state.attempts=new WeakMap();upload=null;}
       if(selection.profile.id!==activeProfile){activeProfile=selection.profile.id;}
       for(const [el,value] of state.expected){

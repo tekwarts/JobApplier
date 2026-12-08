@@ -24,7 +24,7 @@
       availability: { noticePeriod: '2 weeks', immediate: false, fullTime: true, contract: true, partTime: false,
         workHours: 'Monday to Friday, 9:00 AM – 5:00 PM; flexible when needed', commitment: 'Long term',
         backgroundCheck: true, drugScreening: true, referenceCheck: true },
-      eligibility: { legalAge: true, driversLicense: true, criminalConviction: false, governmentOfficial: false },
+      eligibility: { legalAge: true, driversLicense: true, criminalConviction: false, governmentOfficial: false, securitiesLicense: false, regulatoryDiscipline: false, citizenship: '', otherPermanentResidence: 'None', otherResidence: 'None' },
       companies: {}, answers: [],
       technicalExperience: Object.fromEntries(TECHNOLOGIES.map(name => [name, { years: null }])),
     };

@@ -19,7 +19,8 @@ export function topics(country) {
     ['rights', 'Right to work', 'shield', 'violet', [
       [c + 'workAuthorized', `Are you legally authorized to work in ${country}?`, 'boolean'], [c + 'requiresSponsorship', 'Do you need visa sponsorship now?', 'boolean'],
       [c + 'futureSponsorship', 'Will you need sponsorship in the future?', 'boolean'], ['eligibility.legalAge', 'Are you at least 18 years old?', 'boolean'],
-      ['eligibility.driversLicense', "Do you have a valid driver's license?", 'boolean'], ['eligibility.criminalConviction', 'Have you been convicted of a crime?', 'boolean']]],
+      ['eligibility.driversLicense', "Do you have a valid driver's license?", 'boolean'], ['eligibility.criminalConviction', 'Have you been convicted of a crime?', 'boolean'],
+      ['eligibility.citizenship', 'Which countries are you a citizen of?', 'text', `Blank = ${country} if you need no sponsorship there`]]],
     ['pay', 'Pay', 'coin', 'amber', [
       ['compensation.expectedRange', 'What are your salary expectations?', 'salary', 'e.g. 120,000–140,000'], ['compensation.currency', 'Currency', 'currency'],
       ['compensation.negotiable', 'Is your salary negotiable?', 'boolean']]],
@@ -37,7 +38,8 @@ export function topics(country) {
       ['employment.relativesAtEmployer', 'Does a relative or partner work here?', 'boolean'], ['employment.conflictOfInterest', 'Do you have a conflict of interest?', 'boolean']]],
     ['checks', 'Checks', 'doc', 'gray', [
       ['availability.backgroundCheck', 'Will you consent to a background check?', 'boolean'], ['availability.drugScreening', 'Will you complete a drug screening?', 'boolean'],
-      ['availability.referenceCheck', 'Will you complete reference checks?', 'boolean'], ['employment.nonCompete', 'Do you have a non-compete agreement?', 'text', 'e.g. No']]],
+      ['availability.referenceCheck', 'Will you complete reference checks?', 'boolean'], ['employment.nonCompete', 'Do you have a non-compete agreement?', 'text', 'e.g. No'],
+      ['eligibility.securitiesLicense', 'Do you hold securities licenses (e.g. FINRA)?', 'boolean'], ['eligibility.regulatoryDiscipline', 'Any regulator disciplinary actions (FINRA, SEC)?', 'boolean']]],
     ['private', 'Diversity', 'user', 'pink', Object.entries(DEMO).map(([k, label]) => ['demographics.' + k, label, 'demo'])],
   ];
 }

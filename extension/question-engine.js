@@ -31,8 +31,9 @@
     const q = normalize(question);
     // "If the answer to the above question is Yes, please provide details…" only applies after a Yes answer.
     if (/^if you (?:selected|chose|picked|answered) ["“”]?[a-z0-9 ]{1,40}["“”]? (?:above|in the (?:previous|above) question)\b/.test(q)) return 'CONDITIONAL_DETAILS';
-    if (/^(?:if (?:(?:the |your )?answer (?:to (?:the |this )?(?:above|previous|prior|preceding) question )?is |you (?:answered|selected|said) )?yes\b|if so\b|if applicable\b)/.test(q) && /\b(?:provide|explain|describe|details?|specify|list|elaborate|include|tell)\b/.test(q)) return 'CONDITIONAL_DETAILS';
+    if (/^(?:if (?:(?:the |your )?answer (?:to (?:the |this )?(?:above|previous|prior|preceding) question )?is |you (?:answered|selected|said) )?yes\b|if so\b|if applicable\b)/.test(q) && /\b(?:provide|explain|describe|details?|specify|list|elaborate|include|tell|disclose|indicate|attach|enter|share|state|upload)\b/.test(q)) return 'CONDITIONAL_DETAILS';
     if (/\b(?:consent|authorize|authorise|certify|attest|signature|acknowledge|agree to|accept the terms)\b/.test(q)) return 'LEGAL_CONSENT';
+    if (/^(?:job )?(?:applicant |candidate )?(?:data protection|privacy|data privacy|gdpr)(?: notice| statement| policy| consent)?$/.test(q)) return 'LEGAL_CONSENT';
     if (/^i accept$|^(?:yes )?i (?:have read and )?accept\b|^i understand (?:that|and)\b|^i (?:have read and )?understood?\b/.test(q)) return 'LEGAL_CONSENT';
     // "I have read the above statement." (CIBC's voluntary-survey notice) acknowledges a notice.
     if (/^i (?:have )?read (?:and understood? )?(?:the|this|these) (?:above |preceding |following )?(?:statement|notice|policy|information|terms|disclosure)s?\b/.test(q)) return 'LEGAL_CONSENT';
@@ -40,13 +41,20 @@
     // Attestations ("The information I have provided … is accurate and fully discloses …") are acknowledgements.
     if (/\b(?:information|answers|statements?|details)\b(?: \w+){0,4} provided\b.*\b(?:accurate|true|correct|complete)\b|\b(?:true|accurate) (?:and|&) (?:complete|correct)\b/.test(q)) return 'LEGAL_CONSENT';
     // "If I am not selected, I am interested in being considered for other similar roles" (talent pool).
-    if (/\b(?:considered|consideration) for (?:other|future|similar|additional)\b|\btalent (?:pool|community|network)\b|\b(?:interested|consider(?:ed)?|contact(?:ed)?)\b.*\b(?:other|future) (?:similar )?(?:roles|positions|opportunities|openings|jobs)\b/.test(q)) return 'TALENT_POOL';
+    if (/\b(?:considered|consideration) for (?:other|future|similar|additional)\b|\btalent (?:pool|community|network)\b|\b(?:interested|consider(?:ed)?|contact(?:ed)?)\b.*\b(?:other|future) (?:similar )?(?:job |career |employment )?(?:roles|positions|opportunities|openings|jobs)\b/.test(q)) return 'TALENT_POOL';
     if (/^(?:did|have|do) you (?:include|included|provide|provided|add|added|attach|attached|share|shared|enter|entered|list|listed|submit|submitted)\b.*\b(?:linked ?in|github|git hub|portfolio|personal (?:website|site))\b/.test(q)) return 'PROFILE_LINK_INCLUDED';
     if (/\b(?:senior government officials?|government officials?|public officials?|foreign officials?|politically exposed|pep|sgo|government (?:employees?|employment|officers?))\b/.test(q)) return 'GOVERNMENT_OFFICIAL';
     if (/\b(?:senior commercial (?:person|persons|personnel)|scp)\b/.test(q)) return 'SENIOR_COMMERCIAL';
     if (/\bconflicts? of interest\b|\boutside (?:business|employment|business activities|activities|directorships?)\b|\b(?:financial|ownership|business) interests? in\b|\b(?:director|officer|board member) (?:of|at|for|on) (?:another|any other|a competitor|any competitor)\b/.test(q)) return 'CONFLICT_OF_INTEREST';
     if (/\b(?:relatives?|family members?|immediate family|related to|spouses?|in laws?|household members?|covered relationships?|romantic|intimate relationship)\b/.test(q) && /\b(?:work|works|working|employ|employed|employees?|staff|management|officers?|directors?)\b/.test(q)) return 'FAMILY_RELATIONSHIP';
     if (/\b(?:know|acquainted with|friends? with|(?:personal|close|social) relationships? with)\b.*\b(?:anyone|someone|any ?one|any (?:current )?(?:employees?|persons?|individuals?|people|staff)|current employees?|employees?|staff|people)\b/.test(q) && !/\b(?:refer|referred|referral)\b/.test(q)) return 'KNOWS_EMPLOYEE';
+    if (/\bnon (?:compete|competition|solicit|solicitation)\b|\brestrictive covenants?\b|\b(?:contractual|contract|legal|policy) (?:or (?:policy|contractual|legal) )?(?:restrictions?|obligations?|limitations?)\b|\bemployment agreement restrictions?\b/.test(q)) return 'NON_COMPETE';
+    // Financial-industry screening (Nasdaq, banks): securities licences and regulator discipline.
+    if (/\b(?:securities|finra|series \d+|sec) (?:licen[cs]es?|registrations?)\b|\b(?:hold|register)\b.*\bsecurities licen[cs]es?\b|\bsecurities licen[cs]es? or registrations?\b/.test(q)) return 'SECURITIES_LICENSE';
+    if (/\b(?:disciplinary actions?|sanctions?)\b/.test(q) && /\b(?:finra|securities|sec|regulator|regulatory|exchange|self regulatory|professional body|licensing body)\b/.test(q)) return 'REGULATORY_DISCIPLINE';
+    // Country lists: "Please list each country where you hold citizenship / held permanent resident status / resided…".
+    if (/\b(?:each|which|all|list|the) countr(?:y|ies)\b/.test(q) && /\bpermanent resident\b/.test(q) && /\bnot (?:a )?citizen\b/.test(q) && !/\bresided but\b/.test(q)) return 'OTHER_PERMANENT_RESIDENCE';
+    if (/\b(?:each|which|all|list|the) countr(?:y|ies)\b/.test(q) && /\bresided\b/.test(q) && /\bnot (?:a )?citizen\b/.test(q)) return 'OTHER_RESIDENCE';
     if (/\b(?:sexual orientation)\b/.test(q)) return 'SEXUAL_ORIENTATION';
     if (/\b(?:[2s]*lgbt[qia+]*|queer community)\b/.test(q)) return 'LGBTQ_IDENTIFICATION';
     if (/\bgender identity\b/.test(q)) return 'GENDER_IDENTITY';
@@ -192,6 +200,10 @@
     if (/^(?:immediately|immediate|asap|now)$/.test(a)) { const hits = texts.filter(o => /\bimmediate(?:ly)?\b/.test(normalize(o)) && !/\bnot\b/.test(normalize(o))); return hits.length === 1 ? hits[0] : null; }
     const weeks = /^(\d+) weeks?(?: notice)?$/.exec(a);
     if (weeks) { const hits = texts.filter(o => new RegExp(`\\b${weeks[1]} ?\\+? weeks?\\b`).test(normalize(o))); return hits.length === 1 ? hits[0] : null; }
+    // "No" on a list without a No ("Former Employee / Former Intern / … / N/A"): the not-applicable option.
+    // "Yes" to a one-box acknowledgement whose only option is the notice's own name ("Job Applicant Data Protection Notice").
+    if (a === 'yes' && texts.length === 1 && !/\b(?:no|not|decline|dont|disagree)\b/.test(normalize(texts[0]))) return texts[0];
+    if (a === 'no') { const hits = texts.filter(o => /^(?:n a|na|none|not applicable|never|none of the above|i have not|i have never|no(?: [a-z]+){0,3})$/.test(normalize(o))); return hits.length === 1 ? hits[0] : null; }
     const tiers = SOURCE_FALLBACK.find(([re]) => re.test(a))?.[1];
     if (!tiers) return null;
     const labels = options.map(o => typeof o === 'string' ? o : o?.text ?? o?.label ?? '').filter(o => !/^other\b/i.test(normalize(o)));
@@ -241,8 +253,37 @@
       if (preferences.automatic?.autoConsent === true && !/\b(?:signature|sign(?:ed)? (?:your|my|full)? ?name|type your (?:full )?name|initials)\b/.test(fullQ) && !/\b(?:biometric|facial|voice (?:print|characteristics)|recording|recorded|record (?:my|the|your) interview|deepfake)\b/.test(fullQ)) return done('Yes','consent-preference',1);
       result.reason = 'Legal consent and submission are manual only.'; return result;
     }
+    // "If you answered Yes, please give details. If you answered No, enter N/A": the No branch has a set answer.
+    if (intent === 'CONDITIONAL_DETAILS' && /\bif (?:you (?:answered|selected|said|chose)|(?:the |your )?answer (?:is|was)) no\b[^?]*?\b(?:enter|write|type|put|input|answer|state)\b (?:n a|na|none|not applicable)\b/.test(fullQ)) return done('N/A','conditional-no-answer',0.95);
     if (intent === 'CONDITIONAL_DETAILS') { result.reason = 'Details are only needed after answering Yes to the previous question.'; return result; }
     if (fixedPrivate.has(intent)) return done('Prefer not to answer','mandatory-non-disclosure',1);
+    if (intent === 'SECURITIES_LICENSE') return done(preferences.eligibility.securitiesLicense,'eligibility-preference',1);
+    if (intent === 'REGULATORY_DISCIPLINE') return done(preferences.eligibility.regulatoryDiscipline,'eligibility-preference',1);
+    if (intent === 'OTHER_PERMANENT_RESIDENCE' || intent === 'OTHER_RESIDENCE') return done(preferences.eligibility[intent === 'OTHER_RESIDENCE' ? 'otherResidence' : 'otherPermanentResidence'] || 'None','eligibility-preference',0.95);
+    if (intent === 'CITIZENSHIP') {
+      // Citizenship: your answer in Common Q&A, otherwise your home country when you can work there with no sponsorship
+      // now or later (set it in Common Q&A if you are a permanent resident there, not a citizen).
+      const home = profile.country || preferences.location?.country, homeFacts = preferences.countries?.[home] || {};
+      const unrestricted = facts => facts && facts.workAuthorized === true && facts.requiresSponsorship !== true && facts.futureSponsorship !== true;
+      const saved = String(preferences.eligibility.citizenship || '').split(/\s*[,;/]\s*|\s+and\s+/).map(v => v.trim()).filter(Boolean);
+      const list = saved.length ? saved : unrestricted(homeFacts) && home ? [home] : [];
+      const named = jurisdiction(question);
+      // "Are you a U.S. citizen, national, lawful permanent resident, asylee or refugee?" (US-person status).
+      if (named && /\bpermanent resident|green card|asylee|refugee\b/.test(fullQ) && /^(?:are|is) you\b/.test(q)) {
+        const facts = preferences.countries?.[named];
+        if (list.includes(named) || unrestricted(facts)) return done('Yes','citizenship-preference',0.95);
+        if (facts?.futureSponsorship === true || facts?.requiresSponsorship === true || facts?.workAuthorized === false) return done('No','citizenship-preference',0.95);
+        return result;
+      }
+      if (named && /^(?:are|is) you\b/.test(q)) return list.length ? done(list.includes(named) ? 'Yes' : 'No','citizenship-preference',saved.length ? 1 : 0.85) : result;
+      // Lists and free text ("Please list each country where you hold citizenship", "Nationality").
+      if (!named && list.length) {
+        const texts = options.map(o => typeof o === 'string' ? o : o.text ?? o.label ?? '');
+        if (!texts.length) return done(list.join(', '),'citizenship-preference',saved.length ? 1 : 0.85);
+        const pick = list.map(c => texts.find(t => normalize(t) === normalize(c) || optionMatch(t, c) || (c === 'United States' && /^(?:us|usa|u s|united states(?: of america)?)$/.test(normalize(t))))).find(Boolean);
+        if (pick) return done(pick,'citizenship-preference',saved.length ? 1 : 0.85);
+      }
+    }
     const authorizationIntent=['WORK_AUTHORIZATION','VISA_SPONSORSHIP','FUTURE_SPONSORSHIP','IMMIGRATION_STATUS','CITIZENSHIP','WORK_PERMIT','TRAVEL_VISA'].includes(intent);
     if(authorizationIntent&&!country){result.reason='Job jurisdiction is unknown; a Canadian answer cannot be assumed.';return result;}
     const allAnswers = [...(preferences.answers || []), ...(profile.customAnswers || []).map(a => ({ ...a, profileId:profile.id }))];
