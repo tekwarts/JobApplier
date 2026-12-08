@@ -413,24 +413,36 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     });await chrome.storage.local.set({profiles});return {saved:true};
   })().then(result=>respond({ok:true,result}),error=>respond({ok:false,error:error.message}));return true;
 });
+// Intents from the JobFiller API (embeddings and its list of corrections, only where they beat the rules), cached per
+// question and rules intent. The API decides how long a result is kept and how long to wait for one (`client` in each
+// reply, used from the next request on), and the cache is dropped when it reports a new classifier version.
+const CLASSIFY_DEFAULTS={timeoutMs:6000,ttlDays:14};
 async function classifyQuestions(questions){
   const cfg=globalThis.ApplyKitConfig||{};
   const items=(Array.isArray(questions)?questions:[]).slice(0,60).filter(q=>typeof q?.question==='string'&&q.question.trim().length>=3)
     .map(q=>({id:String(q.id??''),question:q.question.trim().slice(0,1500),rules:String(q.rules||'UNKNOWN').slice(0,40)}));
   if(!cfg.apiUrl||!cfg.supabaseAnonKey||!items.length)return {results:[]};
-  const key=q=>ApplyKitQuestions.normalize(q.question)+'|'+q.rules;
-  const {intentCache:cache={}}=await chrome.storage.local.get('intentCache');
-  const ask=items.filter(q=>!(key(q) in cache));
+  const now=Date.now(),key=q=>ApplyKitQuestions.normalize(q.question)+'|'+q.rules;
+  let {intentCache:cache={},intentCacheVersion:version='',classifyClient:client={}}=await chrome.storage.local.get(['intentCache','intentCacheVersion','classifyClient']);
+  const setting=(name,min,max)=>{const v=Number(client?.[name]);return Number.isFinite(v)?Math.min(max,Math.max(min,v)):CLASSIFY_DEFAULTS[name];};
+  const ttl=setting('ttlDays',0,90)*864e5;
+  const fresh=q=>Array.isArray(cache[key(q)])&&now-cache[key(q)][1]<ttl;
+  const ask=items.filter(q=>!fresh(q));
   if(ask.length){
     try{
-      const r=await fetch(cfg.apiUrl.replace(/\/$/,'')+'/v1/classify',{method:'POST',signal:AbortSignal.timeout(5000),headers:{'content-type':'application/json',apikey:cfg.supabaseAnonKey},
+      const r=await fetch(cfg.apiUrl.replace(/\/$/,'')+'/v1/classify',{method:'POST',signal:AbortSignal.timeout(setting('timeoutMs',1000,15000)),
+        headers:{'content-type':'application/json',apikey:cfg.supabaseAnonKey,'x-jobfiller-version':chrome.runtime.getManifest?.().version||''},
         body:JSON.stringify({questions:ask.map((q,i)=>({id:String(i),question:q.question,rules:q.rules}))})});
-      if(r.ok){const {results=[]}=await r.json();for(const x of results){const q=ask[Number(x.id)];if(q)cache[key(q)]=x.intent||'';}
+      if(r.ok){
+        const {results=[],version:latest='',client:next}=await r.json();
+        if(latest&&latest!==version){cache={};version=latest;}
+        for(const x of results){const q=ask[Number(x.id)];if(q)cache[key(q)]=[x.intent||'',now];}
         const keys=Object.keys(cache);for(const k of keys.slice(0,Math.max(0,keys.length-3000)))delete cache[k];
-        await chrome.storage.local.set({intentCache:cache});}
+        await chrome.storage.local.set({intentCache:cache,intentCacheVersion:version,...(next&&typeof next==='object'?{classifyClient:next}:{})});
+      }
     }catch{}  // Offline or unavailable: the rules decide alone.
   }
-  return {results:items.map(q=>({id:q.id,intent:cache[key(q)]||null}))};
+  return {results:items.map(q=>({id:q.id,intent:fresh(q)&&cache[key(q)][0]||null}))};
 }
 // The employer a saved answer was learned on, for "Learned from Citi" in Answers: the board name on hosted job boards,
 // the tenant on Workday-style hosts, otherwise the site's own name.

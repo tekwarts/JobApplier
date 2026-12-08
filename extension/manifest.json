@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JobFiller: Autofill Job Applications and Auto Submit",
-  "version": "4.0.4",
+  "version": "4.0.5",
   "externally_connectable": { "matches": ["https://jobfiller.app/*", "http://localhost/*"] },
   "description": "Autofill any job application: Workday, Greenhouse, Lever, Ashby, iCIMS and thousands of career sites. AI drafts answers you approve.",
   "icons": {

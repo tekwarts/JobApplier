@@ -1,14 +1,14 @@
 """API tests with Supabase, OpenAI, Stripe and Vertex replaced by fakes."""
 import json
-import math
 import re
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import llm, main
 from app import supabase as db
-from app.embeddings import Classifier
+from app.embeddings import VERSION, Classifier, decide
 from app.intents import INTENTS
 from app.settings import settings
 
@@ -16,7 +16,6 @@ from app.settings import settings
 class WordEmbedder:
     """Bag-of-words vectors: similar wording → similar vectors, enough to exercise the decision logic."""
     async def embed(self, texts):
-        vocab = {}
         out = []
         for t in texts:
             v = [0.0] * 512
@@ -26,10 +25,20 @@ class WordEmbedder:
         return out
 
 
+def fake_openai(monkeypatch, reply: dict) -> None:
+    """OpenAI, as LangChain's ChatOpenAI reaches it, answering every request with `reply`."""
+    full = {"id": "x", "object": "chat.completion", "created": 1, "model": "m", "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}, **reply}
+    for c in full["choices"]:
+        c.setdefault("index", 0)
+        c["message"].setdefault("role", "assistant")
+    monkeypatch.setattr(llm, "OPENAI_HTTP", httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=full))))
+
+
 @pytest.fixture
 def client(monkeypatch):
     object.__setattr__(settings, "anon_key", "pub")
-    monkeypatch.setattr(main, "classifier", Classifier(WordEmbedder()))
+    object.__setattr__(settings, "openai_key", "sk-test")
+    main.app.state.classifier = Classifier(WordEmbedder())
     main._recent.clear()
     users = {"Bearer good": {"id": "u1", "email": "a@example.com"}}
 
@@ -53,23 +62,14 @@ def test_ai_validates_and_counts(client, monkeypatch):
     monkeypatch.setattr(db, "rpc", rpc)
     assert client.post("/v1/ai", json={"task": "x"}, headers={"authorization": "Bearer good"}).status_code == 400
 
-    class R:
-        status_code = 200
-        content = b"1"
-        def json(self):
-            return {"choices": [{"message": {"content": "{\"answers\":[]}"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 3}}
-
-    class C:
-        async def post(self, *a, **k):
-            return R()
-    monkeypatch.setattr(db, "client", lambda: C())
+    fake_openai(monkeypatch, {"choices": [{"message": {"content": "{\"answers\":[]}"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 3}})
     inserted = []
 
     async def insert(t, v):
         inserted.append((t, v))
     monkeypatch.setattr(db, "insert", insert)
-    r = client.post("/v1/ai", json={"task": "answers", "system": "s", "user": "u", "schema": {"type": "object"}, "name": "application_answers"}, headers={"authorization": "Bearer good"})
-    assert r.status_code == 200 and r.json()["content"] == "{\"answers\":[]}"
+    r = client.post("/v1/ai", json={"task": "answers", "system": "s", "user": "u", "schema": {"type": "object", "properties": {"answers": {"type": "array", "items": {"type": "string"}}}, "required": ["answers"], "additionalProperties": False}, "name": "application_answers"}, headers={"authorization": "Bearer good"})
+    assert r.status_code == 200 and json.loads(r.json()["content"]) == {"answers": []}
     assert calls == ["use_ai_response"] and inserted[0][0] == "ai_usage"
 
 
@@ -78,23 +78,35 @@ def test_classify_needs_public_key_and_limits(client):
     assert client.post("/v1/classify", json=q).status_code == 401
     assert client.post("/v1/classify", json={"questions": []}, headers={"apikey": "pub"}).status_code == 400
     r = client.post("/v1/classify", json=q, headers={"apikey": "pub"})
-    assert r.status_code == 200 and r.json()["results"][0]["id"] == "a"
+    assert r.status_code == 200 and r.json()["results"][0]["id"] == "a" and r.json()["version"] == VERSION
 
 
 def test_decide_rules():
     best = {"NON_COMPETE": 0.93, "AVAILABILITY": 0.70, "OPEN_ENDED": 0.4}
-    assert Classifier.decide(best, "AVAILABILITY")["intent"] == "NON_COMPETE"   # strong, well ahead of the rules' pick
-    assert Classifier.decide({"NON_COMPETE": 0.88, "AVAILABILITY": 0.85}, "AVAILABILITY")["intent"] is None  # too close
-    assert Classifier.decide({"SALARY_EXPECTATION": 0.84, "NOTICE_PERIOD": 0.6}, "UNKNOWN")["intent"] == "SALARY_EXPECTATION"
-    assert Classifier.decide({"SALARY_EXPECTATION": 0.70, "NOTICE_PERIOD": 0.6}, "UNKNOWN")["intent"] is None  # too weak
-    assert Classifier.decide({"OPEN_ENDED": 0.95, "NON_COMPETE": 0.5}, "UNKNOWN")["intent"] is None          # essays stay open
-    assert Classifier.decide({"WORK_AUTHORIZATION": 0.99, "GENDER": 0.1}, "GENDER")["intent"] is None        # rules-only intents
+    assert decide(best, "AVAILABILITY")["intent"] == "NON_COMPETE"   # strong, well ahead of the rules' pick
+    assert decide({"NON_COMPETE": 0.88, "AVAILABILITY": 0.85}, "AVAILABILITY")["intent"] is None  # too close
+    assert decide({"SALARY_EXPECTATION": 0.84, "NOTICE_PERIOD": 0.6}, "UNKNOWN")["intent"] == "SALARY_EXPECTATION"
+    assert decide({"SALARY_EXPECTATION": 0.70, "NOTICE_PERIOD": 0.6}, "UNKNOWN")["intent"] is None  # too weak
+    assert decide({"OPEN_ENDED": 0.95, "NON_COMPETE": 0.5}, "UNKNOWN")["intent"] is None          # essays stay open
+    assert decide({"WORK_AUTHORIZATION": 0.99, "GENDER": 0.1}, "GENDER")["intent"] is None        # rules-only intents
+    # A slightly lower score is enough with a large lead, never with a small one.
+    assert decide({"RELOCATION": 0.785, "WORK_ARRANGEMENT": 0.69}, "UNKNOWN")["intent"] == "RELOCATION"
+    assert decide({"RELOCATION": 0.785, "WORK_ARRANGEMENT": 0.76}, "UNKNOWN")["intent"] is None
+    # Essays and experience questions never replace the rules.
+    assert decide({"TECHNOLOGY_EXPERIENCE": 0.95, "OPEN_ENDED": 0.5}, "UNKNOWN")["intent"] is None
+    # The rules' essay intents are compared with OPEN_ENDED, not with nothing.
+    assert decide({"WORK_AUTHORIZATION": 0.90, "OPEN_ENDED": 0.88}, "MOTIVATION")["intent"] is None
+    assert decide({"WORK_AUTHORIZATION": 0.90, "OPEN_ENDED": 0.60}, "MOTIVATION")["intent"] == "WORK_AUTHORIZATION"
+    # A rules intent the embeddings have no examples for is never overruled.
+    assert decide({"WORK_AUTHORIZATION": 0.99, "OPEN_ENDED": 0.1}, "SOMETHING_NEW")["intent"] is None
 
 
 async def test_classifier_matches_examples():
     c = Classifier(WordEmbedder())
     [r] = await c.classify([{"id": "1", "question": INTENTS["NON_COMPETE"][0], "rules": "UNKNOWN"}])
     assert r["match"] == "NON_COMPETE" and r["score"] > 0.99
+    [e] = await c.explain([{"id": "1", "question": INTENTS["SALARY_EXPECTATION"][0], "rules": "UNKNOWN"}])
+    assert e["top"][0]["intent"] == "SALARY_EXPECTATION" and len(e["top"]) == 5 and e["intent"] == "SALARY_EXPECTATION"
 
 
 def test_stripe_webhook_updates_plan(client, monkeypatch):
@@ -127,7 +139,6 @@ def test_admin_requires_allowlisted_email(client, monkeypatch):
 
 
 def test_admin_overview_aggregates(client, monkeypatch):
-    from app import admin
     monkeypatch.setenv("ADMIN_EMAILS", "A@example.com")
     now = "2026-12-07T12:00:00+00:00"
 
@@ -140,8 +151,8 @@ def test_admin_overview_aggregates(client, monkeypatch):
                              {"user_id": "u2", "plan": "free", "ai_used": 3, "period_start": now, "plan_renews_at": None, "created_at": now}],
                 "ai_usage": [{"user_id": "u1", "at": now, "task": "answers", "input_tokens": 1_000_000, "cached_tokens": 500_000, "output_tokens": 100_000}],
                 "classify_daily": []}[table]
-    monkeypatch.setattr(admin, "_users", users)
-    monkeypatch.setattr(admin, "_rows", rows)
+    monkeypatch.setattr(db, "list_users", users)
+    monkeypatch.setattr(db, "select_all", rows)
     r = client.get("/v1/admin/overview", headers={"authorization": "Bearer good"})
     assert r.status_code == 200, r.text
     d = r.json()
@@ -177,19 +188,10 @@ def test_owner_adds_admin_and_admin_ai_is_unlimited(client, monkeypatch):
         return "limit"
     monkeypatch.setattr(db, "rpc", rpc)
 
-    class R:
-        status_code = 200
-        content = b"1"
-        def json(self):
-            return {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}], "usage": {}}
-
-    class C:
-        async def post(self, *a, **k):
-            return R()
-    monkeypatch.setattr(db, "client", lambda: C())
+    fake_openai(monkeypatch, {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}], "usage": {}})
 
     async def insert(t, v):
         pass
     monkeypatch.setattr(db, "insert", insert)
-    r = client.post("/v1/ai", json={"task": "answers", "system": "s", "user": "u", "schema": {"type": "object"}, "name": "x"}, headers={"authorization": "Bearer good"})
+    r = client.post("/v1/ai", json={"task": "answers", "system": "s", "user": "u", "schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}, "name": "x"}, headers={"authorization": "Bearer good"})
     assert r.status_code == 200 and calls == []

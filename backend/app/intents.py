@@ -2,8 +2,10 @@
 
 The names match the intents in extension/question-engine.js, which turns an intent into an answer. Embeddings only
 decide WHICH question is being asked; the extension still works out Yes/No, negation ("do you NOT require…") and the
-country from the question text. OPEN_ENDED holds essay questions so they are never mistaken for a closed one.
-Add a wording here when a real application phrases a question in a new way.
+country from the question text. OPEN_ENDED holds essay questions so they are never mistaken for a closed one, and the
+KEEP_RULES intents are only there to be compared with (see embeddings.decide).
+Add a wording here when a real application phrases a question in a new way, then check it with `python -m eval.run`;
+held-out wordings in eval/cases.json must not be copied here.
 """
 
 INTENTS: dict[str, list[str]] = {
@@ -31,6 +33,14 @@ INTENTS: dict[str, list[str]] = {
         "Will you need visa sponsorship at any time in the future?",
         "Will you now, or in the future, need the company to sponsor an immigration case?",
     ],
+    "WORK_PERMIT": [
+        "Do you require a work permit to work in this country?",
+        "Do you need a work permit?",
+    ],
+    "TRAVEL_VISA": [
+        "Will you require a visa to travel to the US for business?",
+        "Do you need a visa to travel for work?",
+    ],
     "CITIZENSHIP": [
         "Are you a U.S. citizen?",
         "Please list each country where you hold citizenship.",
@@ -39,6 +49,7 @@ INTENTS: dict[str, list[str]] = {
         "Are you a Canadian citizen or permanent resident?",
         "Are you a U.S. citizen, national, lawful permanent resident, asylee or refugee?",
         "Do you hold dual citizenship?",
+        "What citizenship(s) do you hold?",
     ],
     "IMMIGRATION_STATUS": [
         "What is your current immigration status?",
@@ -84,6 +95,7 @@ INTENTS: dict[str, list[str]] = {
         "Would you be open to relocating for this position?",
         "Are you able to move to the job location?",
         "Do you require relocation assistance?",
+        "Would you relocate to the city where this job is based?",
     ],
     "WORK_ARRANGEMENT": [
         "Are you willing to work onsite?",
@@ -92,11 +104,39 @@ INTENTS: dict[str, list[str]] = {
         "Are you open to remote work?",
         "Can you commute to our office daily?",
         "Are you able to work from our Toronto office three times per week?",
+        "This position is fully in-office. Is that okay with you?",
+    ],
+    "WORK_FROM_LOCATION": [
+        "Which state will you be working from?",
+        "Please select the location you intend to work from.",
+    ],
+    "WORK_LOCATION": [
+        "Which office location do you prefer?",
+        "What time zone are you in?",
     ],
     "BUSINESS_TRAVEL": [
         "Are you willing to travel for work?",
         "This role requires up to 25% travel. Are you comfortable with that?",
         "Are you able to travel occasionally for business?",
+    ],
+    "TRAVEL_PERCENTAGE": [
+        "What percentage of travel are you willing to do?",
+        "How much travel are you open to?",
+        "Up to what percentage of time can you travel?",
+    ],
+    "EXTENDED_HOURS": [
+        "Are you willing to work overtime?",
+        "Can you work evenings and weekends when needed?",
+        "Are you available for on-call shifts?",
+        "Are you comfortable with rotating night shifts?",
+    ],
+    "WORK_HOURS": [
+        "Please list the days and hours you are available to work.",
+        "Which shifts are you available for?",
+    ],
+    "COMMITMENT_DURATION": [
+        "How long can you commit to this position?",
+        "How long do you plan to stay in this role?",
     ],
     "AVAILABILITY": [
         "When can you start?",
@@ -104,6 +144,7 @@ INTENTS: dict[str, list[str]] = {
         "Are you available to start immediately?",
         "Are you available for full-time employment?",
         "Are you open to a contract position?",
+        "How quickly could you start a new role?",
     ],
     "NOTICE_PERIOD": [
         "What is your notice period?",
@@ -140,6 +181,7 @@ INTENTS: dict[str, list[str]] = {
         "Where did you find this job posting?",
         "How did you learn about us?",
         "Source",
+        "How did you come across this job?",
     ],
     "FAMILY_RELATIONSHIP": [
         "Do you have any relatives working for this company?",
@@ -149,6 +191,11 @@ INTENTS: dict[str, list[str]] = {
     "KNOWS_EMPLOYEE": [
         "Do you know anyone who currently works here?",
         "Do you have a personal relationship with any of our employees?",
+        "Do you have any friends who work at the company?",
+    ],
+    "CONTACT_METHOD": [
+        "What is your preferred method of contact?",
+        "How would you like us to contact you?",
     ],
     "CONFLICT_OF_INTEREST": [
         "Do you have any outside business activities?",
@@ -156,10 +203,14 @@ INTENTS: dict[str, list[str]] = {
         "Do you hold a directorship or ownership interest in another business?",
         "Do you have outside employment?",
     ],
+    "CONFIDENTIAL_INFO": [
+        "Have you been entrusted with confidential information in previous roles?",
+    ],
     "GOVERNMENT_OFFICIAL": [
         "Are you or a close relative a government official?",
         "Are you a politically exposed person?",
         "Have you been employed by a government agency in the last two years?",
+        "Do you hold, or have you held, a public office or a role at a state-owned company?",
     ],
     "SECURITY_CLEARANCE": [
         "Do you hold an active security clearance?",
@@ -182,6 +233,15 @@ INTENTS: dict[str, list[str]] = {
         "What is the highest level of education you have completed?",
         "Highest degree obtained",
         "Do you have a bachelor's degree?",
+    ],
+    "PROFESSIONAL_EXPERIENCE": [
+        "How many years of professional experience do you have?",
+        "How many years of relevant work experience do you have for this role?",
+    ],
+    "TECHNOLOGY_EXPERIENCE": [
+        "How many years of experience do you have with Java?",
+        "How many years have you used React professionally?",
+        "Do you have hands-on experience with Kubernetes?",
     ],
     "CURRENT_RESIDENCE": [
         "Where do you currently reside?",
@@ -212,3 +272,17 @@ RULES_ONLY = {"GENDER", "GENDER_IDENTITY", "SEX", "SEXUAL_ORIENTATION", "LGBTQ_I
               "HISPANIC_LATINO", "VETERAN_STATUS", "PROTECTED_VETERAN_STATUS", "MILITARY_SERVICE", "DISABILITY_STATUS",
               "VISIBLE_MINORITY", "INDIGENOUS_IDENTIFICATION", "PRONOUNS", "AGE_RANGE", "LEGAL_CONSENT",
               "CONDITIONAL_DETAILS", "REFERRER_NAME"}
+
+# Matches that never replace the rules: essays, and experience questions, whose answers (a number of years) would be
+# wrong in an essay box such as "How many years of DevOps experience do you have, and at what scale?".
+KEEP_RULES = {"OPEN_ENDED", "PROFESSIONAL_EXPERIENCE", "TECHNOLOGY_EXPERIENCE"}
+
+# The rules' own essay intents, compared with OPEN_ENDED.
+RULES_ALIAS = {"MOTIVATION": "OPEN_ENDED", "COMPANY_INTEREST": "OPEN_ENDED"}
+
+# Fixes for wordings that are known to go wrong, checked before the embeddings and always applied (except to the
+# RULES_ONLY intents): (pattern, intent). The pattern is searched in the question lowercased with punctuation removed
+# (embeddings.normalize). Intent "UNKNOWN" overrules a wrong rules match without naming another, so the question goes
+# to JobFiller AI or to the user. Every intent here must be one the extension's question engine knows.
+# Example: (r"\bat least 21\b", "UNKNOWN")
+CORRECTIONS: list[tuple[str, str]] = []

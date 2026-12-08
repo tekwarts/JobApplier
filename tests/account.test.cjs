@@ -76,3 +76,28 @@ test('first sync unites lists by id (this device wins) and keeps local settings'
 test('passwords, API keys and tokens are never synced', () => {
   for (const key of ['workdayAccount', 'aiSettings', 'aiLog', 'authSession', 'account', 'syncMeta']) assert.ok(!Sync.KEYS.includes(key), key);
 });
+
+test('with the JobFiller API, JobFiller AI gets the raw input (the server builds the prompt) and reports its model', async () => {
+  const calls = [];
+  globalThis.ApplyKitConfig.apiUrl = 'https://api.example';
+  try {
+    globalThis.fetch = async (url, init) => { calls.push({ url: String(url), body: JSON.parse(init.body) });
+      return { ok: true, status: 200, json: async () => ({ content: '{"answers":[{"id":"q1","answer":"Yes"}]}', model: 'gemini-x', usage: {} }) }; };
+    const settings = { provider: 'applykit', keys: { applykit: 'tok' }, models: {} };
+    const profile = { firstName: 'Jordan', email: 'j@example.com', demographics: { GENDER: 'Woman' }, technicalSkills: ['Kafka'], applicationPreferences: { answers: [{ question: 'q', answer: 'a' }] } };
+    const result = await AI.answer(settings, { profile, resumeText: 'Jordan\nKafka', job: { jobTitle: 'Engineer' }, questions: [{ id: 'q1', question: 'Licence?', kind: 'choice', options: ['Yes', 'No'] }] });
+    assert.deepEqual(result.answers, [{ id: 'q1', answer: 'Yes' }]);
+    assert.equal(result.model, 'gemini-x');
+    assert.equal(calls[0].url, 'https://api.example/v1/ai');
+    const { body } = calls[0];
+    assert.deepEqual(Object.keys(body).sort(), ['input', 'task']);
+    assert.equal(body.task, 'answers');
+    assert.deepEqual(body.input.candidate, { technicalSkills: ['Kafka'] }, 'no contact details, demographics or saved answers');
+    assert.deepEqual(body.input.questions, [{ id: 'q1', question: 'Licence?', kind: 'choice', options: ['Yes', 'No'] }]);
+    assert.equal(body.input.resumeText, 'Jordan\nKafka');
+    globalThis.fetch = async (url, init) => { calls.push({ body: JSON.parse(init.body) }); return { ok: true, status: 200, json: async () => ({ content: '{"firstName":"Jordan"}', model: 'gemini-x' }) }; };
+    const cv = await AI.extract(settings, 'Jordan Rivers');
+    assert.deepEqual(calls[1].body, { task: 'cv', input: { resumeText: 'Jordan Rivers' } });
+    assert.equal(cv.model, 'gemini-x');
+  } finally { delete globalThis.ApplyKitConfig.apiUrl; }
+});

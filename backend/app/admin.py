@@ -12,16 +12,17 @@
 Owners are the ADMIN_EMAILS of the server's environment and cannot be removed from the page. Every admin (owner or
 added) sees this dashboard and uses JobFiller AI without the monthly allowance (see /v1/ai).
 """
-import re
 import asyncio
 import os
+import re
 import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
-from . import supabase as db
+from . import llm, supabase as db
+from .embeddings import thresholds
 from .settings import settings
 
 router = APIRouter(prefix="/v1/admin")
@@ -57,7 +58,7 @@ async def added_admins(force: bool = False) -> set[str]:
     global _admins
     if force or time.time() - _admins[0] > 30:
         try:
-            _admins = (time.time(), {r["email"] for r in await _rows("admins", "email")})
+            _admins = (time.time(), {r["email"] for r in await db.select_all("admins", "email")})
         except Exception:  # noqa: BLE001 — the table may not exist yet; owners still work
             _admins = (time.time(), set())
     return _admins[1]
@@ -89,44 +90,6 @@ async def require_owner(user: dict = Depends(require_admin)) -> dict:
 
 
 # ── Data (service role) ──────────────────────────────────────────────────────────────────────────────────────────────
-async def _rows(table: str, columns: str, params: dict | None = None, page: int = 1000) -> list[dict]:
-    out, start = [], 0
-    while True:
-        r = await db.client().get(f"{settings.supabase_url}/rest/v1/{table}", params={"select": columns, **(params or {})},
-                                  headers={"apikey": settings.service_key, "authorization": f"Bearer {settings.service_key}",
-                                           "range-unit": "items", "range": f"{start}-{start + page - 1}"})
-        if r.status_code == 416:   # asked past the last row (the table holds an exact multiple of `page`)
-            return out
-        r.raise_for_status()
-        batch = r.json()
-        out += batch
-        if len(batch) < page:
-            return out
-        start += page
-
-
-async def _users() -> list[dict]:
-    out, page = [], 1
-    while True:
-        r = await db.client().get(f"{settings.supabase_url}/auth/v1/admin/users", params={"page": page, "per_page": 1000},
-                                  headers={"apikey": settings.service_key, "authorization": f"Bearer {settings.service_key}"})
-        r.raise_for_status()
-        batch = r.json().get("users", [])
-        out += batch
-        if len(batch) < 1000:
-            return out
-        page += 1
-
-
-def _ts(value: str | None) -> float | None:
-    if not value:
-        return None
-    try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
-    except ValueError:
-        return None
-
-
 def _day(ts: float) -> str:
     return datetime.fromtimestamp(ts, timezone.utc).date().isoformat()
 
@@ -141,23 +104,23 @@ async def overview(days: int = 30, _: dict = Depends(require_admin)):
     now = time.time()
     since = now - days * DAY
     users, accounts, usage, classify = await asyncio.gather(
-        _users(), _rows("accounts", "user_id,plan,ai_used,period_start,plan_renews_at,created_at"),
-        _rows("ai_usage", "user_id,at,task,input_tokens,cached_tokens,output_tokens", {"at": f"gte.{datetime.fromtimestamp(since, timezone.utc).isoformat()}", "order": "at.asc"}),
-        _rows("classify_daily", "day,requests,questions,overrides,chars", {"day": f"gte.{date.fromtimestamp(since).isoformat()}", "order": "day.asc"}))
+        db.list_users(), db.select_all("accounts", "user_id,plan,ai_used,period_start,plan_renews_at,created_at"),
+        db.select_all("ai_usage", "user_id,at,task,input_tokens,cached_tokens,output_tokens", {"at": f"gte.{datetime.fromtimestamp(since, timezone.utc).isoformat()}", "order": "at.asc"}),
+        db.select_all("classify_daily", "day,requests,questions,overrides,chars", {"day": f"gte.{date.fromtimestamp(since).isoformat()}", "order": "day.asc"}))
     plan = {a["user_id"]: a for a in accounts}
     days_list = [(date.fromtimestamp(now) - timedelta(days=i)).isoformat() for i in range(days - 1, -1, -1)]
 
     signups = defaultdict(int)
     for u in users:
-        t = _ts(u.get("created_at"))
+        t = db.timestamp(u.get("created_at"))
         if t and t >= since:
             signups[_day(t)] += 1
-    seen = {u["id"]: _ts(u.get("last_sign_in_at")) or 0 for u in users}
+    seen = {u["id"]: db.timestamp(u.get("last_sign_in_at")) or 0 for u in users}
     ai_days = defaultdict(lambda: {"answers": 0, "cv": 0, "input": 0, "cached": 0, "output": 0, "cost": 0.0, "users": set()})
     last_ai: dict[str, float] = {}
     per_user = defaultdict(lambda: {"requests": 0, "cost": 0.0})
     for row in usage:
-        t = _ts(row["at"]) or now
+        t = db.timestamp(row["at"]) or now
         d = ai_days[_day(t)]
         d["answers" if row["task"] == "answers" else "cv"] += 1
         d["input"] += row["input_tokens"]
@@ -189,8 +152,8 @@ async def overview(days: int = 30, _: dict = Depends(require_admin)):
     top = sorted(per_user.items(), key=lambda kv: kv[1]["requests"], reverse=True)[:10]
     return {
         "generatedAt": datetime.now(timezone.utc).isoformat(), "days": days, "prices": PRICES,
-        "users": {"total": len(users), "new7": sum(1 for u in users if (_ts(u.get("created_at")) or 0) >= now - 7 * DAY),
-                  "new30": sum(1 for u in users if (_ts(u.get("created_at")) or 0) >= now - 30 * DAY),
+        "users": {"total": len(users), "new7": sum(1 for u in users if (db.timestamp(u.get("created_at")) or 0) >= now - 7 * DAY),
+                  "new30": sum(1 for u in users if (db.timestamp(u.get("created_at")) or 0) >= now - 30 * DAY),
                   "active1": active(1), "active7": active(7), "active30": active(30), "plans": dict(plans)},
         "revenue": {"premium": premium, "mrr": round(premium * PREMIUM_MONTH, 2), "price": PREMIUM_MONTH,
                     "conversion": round(premium / len(users), 4) if users else 0},
@@ -199,23 +162,24 @@ async def overview(days: int = 30, _: dict = Depends(require_admin)):
                "cacheRate": round(sum(v["cached"] for v in ai_days.values()) / tokens_in, 4) if tokens_in else 0,
                "nearLimit": near,
                "top": [{"email": emails.get(uid, uid), "plan": (plan.get(uid) or {}).get("plan", "free"), "requests": v["requests"], "cost": round(v["cost"], 4)} for uid, v in top]},
-        "series": [{"day": d, "signups": signups.get(d, 0),
-                    "answers": ai_days[d]["answers"] if d in ai_days else 0, "cv": ai_days[d]["cv"] if d in ai_days else 0,
-                    "input": ai_days[d]["input"] if d in ai_days else 0, "cached": ai_days[d]["cached"] if d in ai_days else 0,
-                    "output": ai_days[d]["output"] if d in ai_days else 0, "cost": round(ai_days[d]["cost"], 5) if d in ai_days else 0,
-                    "aiUsers": len(ai_days[d]["users"]) if d in ai_days else 0,
-                    "classified": (embed.get(d) or {}).get("questions", 0), "overrides": (embed.get(d) or {}).get("overrides", 0),
-                    "embedCost": round((embed.get(d) or {}).get("chars", 0) * PRICES["embed_chars"] / 1e6, 5)}
-                   for d in days_list],
+        "series": [_series_day(d, signups.get(d, 0), ai_days.get(d), embed.get(d) or {}) for d in days_list],
     }
+
+
+def _series_day(day: str, signups: int, ai: dict | None, embed: dict) -> dict:
+    ai = ai or {"answers": 0, "cv": 0, "input": 0, "cached": 0, "output": 0, "cost": 0.0, "users": ()}
+    return {"day": day, "signups": signups, "answers": ai["answers"], "cv": ai["cv"], "input": ai["input"], "cached": ai["cached"],
+            "output": ai["output"], "cost": round(ai["cost"], 5), "aiUsers": len(ai["users"]),
+            "classified": embed.get("questions", 0), "overrides": embed.get("overrides", 0),
+            "embedCost": round(embed.get("chars", 0) * PRICES["embed_chars"] / 1e6, 5)}
 
 
 @router.get("/users")
 async def users(_: dict = Depends(require_admin)):
     since = datetime.fromtimestamp(time.time() - 30 * DAY, timezone.utc).isoformat()
     all_users, accounts, usage = await asyncio.gather(
-        _users(), _rows("accounts", "user_id,plan,ai_used,period_start,plan_renews_at,plan_interval,pass_ends_at,stripe_customer_id"),
-        _rows("ai_usage", "user_id,at,input_tokens,cached_tokens,output_tokens", {"at": f"gte.{since}"}))
+        db.list_users(), db.select_all("accounts", "user_id,plan,ai_used,period_start,plan_renews_at,plan_interval,pass_ends_at,stripe_customer_id"),
+        db.select_all("ai_usage", "user_id,at,input_tokens,cached_tokens,output_tokens", {"at": f"gte.{since}"}))
     acc = {a["user_id"]: a for a in accounts}
     staff = owners() | await added_admins()
     agg = defaultdict(lambda: {"requests": 0, "cost": 0.0, "last": None})
@@ -241,11 +205,11 @@ async def users(_: dict = Depends(require_admin)):
 @router.get("/users/{user_id}")
 async def user_detail(user_id: str, _: dict = Depends(require_admin)):
     since = time.time() - 30 * DAY
-    rows = await _rows("ai_usage", "at,task,model,input_tokens,cached_tokens,output_tokens",
+    rows = await db.select_all("ai_usage", "at,task,model,input_tokens,cached_tokens,output_tokens",
                        {"user_id": f"eq.{user_id}", "at": f"gte.{datetime.fromtimestamp(since, timezone.utc).isoformat()}", "order": "at.desc"})
     by = defaultdict(lambda: {"answers": 0, "cv": 0, "cost": 0.0, "tokens": 0})
     for r in rows:
-        d = by[_day(_ts(r["at"]) or since)]
+        d = by[_day(db.timestamp(r["at"]) or since)]
         d["answers" if r["task"] == "answers" else "cv"] += 1
         d["tokens"] += r["input_tokens"] + r["output_tokens"]
         d["cost"] += cost(r["input_tokens"], r["cached_tokens"], r["output_tokens"])
@@ -256,22 +220,15 @@ async def user_detail(user_id: str, _: dict = Depends(require_admin)):
 
 @router.post("/classify")
 async def lab(request: Request, _: dict = Depends(require_admin)):
-    from .embeddings import ACCEPT, LEAD, MARGIN, OVERRIDE, Classifier
-    from .main import classifier
-
     body = await request.json()
-    items = [i for i in (body.get("questions") or []) if isinstance(i, dict) and str(i.get("question", "")).strip()][:40]
-    out = []
-    for i in items:
-        best = await classifier.scores(str(i["question"]).strip()[:1500])
-        ranked = sorted(best.items(), key=lambda kv: kv[1], reverse=True)
-        decision = Classifier.decide(best, i.get("rules") or "UNKNOWN")
-        out.append({"id": i.get("id"), "top": [{"intent": k, "score": round(v, 4)} for k, v in ranked[:5]], **decision})
-    return {"results": out, "thresholds": {"accept": ACCEPT, "margin": MARGIN, "override": OVERRIDE, "lead": LEAD}}
+    items = [{"id": i.get("id"), "question": str(i["question"]).strip()[:1500], "rules": i.get("rules")}
+             for i in (body.get("questions") or []) if isinstance(i, dict) and str(i.get("question", "")).strip()][:40]
+    results = await request.app.state.classifier.explain(items) if items else []
+    return {"results": results, "thresholds": thresholds()}
 
 
 @router.get("/health")
-async def health(_: dict = Depends(require_admin)):
+async def health(request: Request, _: dict = Depends(require_admin)):
     async def check(name, coro):
         t = time.perf_counter()
         try:
@@ -281,25 +238,20 @@ async def health(_: dict = Depends(require_admin)):
             return {"name": name, "ok": False, "error": str(e)[:200], "ms": round((time.perf_counter() - t) * 1000)}
 
     async def supabase_ok():
-        r = await db.client().get(f"{settings.supabase_url}/rest/v1/accounts", params={"select": "user_id", "limit": 1},
-                                  headers={"apikey": settings.service_key, "authorization": f"Bearer {settings.service_key}"})
+        r = await db.client().get(f"{settings.supabase_url}/rest/v1/accounts", params={"select": "user_id", "limit": 1}, headers=db.admin_headers())
         return r.status_code == 200
 
-    async def openai_ok():
-        r = await db.client().get("https://api.openai.com/v1/models/gpt-6-luna", headers={"authorization": f"Bearer {settings.openai_key}"})
-        return r.status_code == 200
 
     async def vertex_ok():
-        from .main import classifier
-        return len(await classifier.embedder.embed(["health check"])) == 1
+        return len(await request.app.state.classifier.embedder.embed(["health check"])) == 1
 
     async def stripe_ok():
         r = await db.client().get("https://api.stripe.com/v1/subscriptions", params={"limit": 1}, auth=(settings.stripe_key, ""))
         return r.status_code == 200
 
-    checks = await asyncio.gather(check("Supabase", supabase_ok()), check("OpenAI", openai_ok()), check("Vertex AI embeddings", vertex_ok()), check("Stripe", stripe_ok()))
+    checks = await asyncio.gather(check("Supabase", supabase_ok()), check(f"AI ({settings.ai_provider})", llm.ping()), check("Vertex AI embeddings", vertex_ok()), check("Stripe", stripe_ok()))
     return {"revision": os.environ.get("K_REVISION", "local"), "service": os.environ.get("K_SERVICE", "local"),
-            "supabase": settings.supabase_url, "model": "gpt-6-luna", "embeddingModel": settings.embedding_model,
+            "supabase": settings.supabase_url, "model": llm.model_name(), "aiProvider": settings.ai_provider, "embeddingModel": settings.embedding_model,
             "limits": {"free": settings.free_limit, "premium": settings.premium_limit}, "stripePrice": settings.stripe_price or None,
             "webhookSecret": settings.stripe_webhook_secret.startswith("whsec_"), "prices": PRICES, "checks": checks}
 
@@ -315,7 +267,7 @@ async def me(user: dict = Depends(require_admin)):
 
 @router.get("/admins")
 async def list_admins(_: dict = Depends(require_admin)):
-    rows = await _rows("admins", "email,added_by,added_at", {"order": "added_at.asc"})
+    rows = await db.select_all("admins", "email,added_by,added_at", {"order": "added_at.asc"})
     return {"owners": sorted(owners()), "admins": rows}
 
 
@@ -326,9 +278,7 @@ async def add_admin(request: Request, user: dict = Depends(require_owner)):
         raise HTTPException(400, "Enter a valid email address.")
     if email in owners():
         raise HTTPException(409, "That email is already an owner.")
-    r = await db.client().post(f"{settings.supabase_url}/rest/v1/admins", json={"email": email, "added_by": user.get("email", "")},
-                               headers={"apikey": settings.service_key, "authorization": f"Bearer {settings.service_key}", "prefer": "resolution=ignore-duplicates,return=minimal"})
-    r.raise_for_status()
+    await db.insert("admins", {"email": email, "added_by": user.get("email", "")}, ignore_duplicates=True)
     await added_admins(force=True)
     return await list_admins(user)
 
@@ -338,8 +288,6 @@ async def remove_admin(email: str, user: dict = Depends(require_owner)):
     email = email.strip().lower()
     if email in owners():
         raise HTTPException(409, "Owners are set on the server (ADMIN_EMAILS) and can't be removed here.")
-    r = await db.client().delete(f"{settings.supabase_url}/rest/v1/admins", params={"email": f"eq.{email}"},
-                                 headers={"apikey": settings.service_key, "authorization": f"Bearer {settings.service_key}"})
-    r.raise_for_status()
+    await db.delete("admins", email=email)
     await added_admins(force=True)
     return await list_admins(user)

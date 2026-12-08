@@ -416,7 +416,7 @@
     }
     return filled>0;
   }
-  const aiName=provider=>provider==='openai'||provider==='applykit'?'ChatGPT':'AI';
+  const aiName=provider=>provider==='applykit'?'JobFiller AI':provider==='openai'?'ChatGPT':'AI';  // the server may switch JobFiller AI's model
   // A draft for the question the user is answering in the dock. It only goes into the dock's text box; the user edits it
   // and presses Use. To save tokens: an answer the automatic pass already wrote is reused for free, and one request drafts
   // every essay still waiting in the dock (the profile, résumé and job are sent once, not once per question).
@@ -996,7 +996,7 @@
       classified.add(question);list.push({id:String(list.length),question,rules:Q.rulesIntent(question)});
     }
     if(!list.length)return;
-    const reply=await Promise.race([send({type:'application:classify',questions:list}).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),6000))]);
+    const reply=await Promise.race([send({type:'application:classify',questions:list}).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),16000))]);  // the background enforces the API's own timeout
     for(const x of reply?.results||[]){const q=list[Number(x.id)];if(q&&x.intent)Q.hint(q.question,x.intent);}
   }
   // Applications dashboard: record each job once per page, then mark it submitted on the site's confirmation.

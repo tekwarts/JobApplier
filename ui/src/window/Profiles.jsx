@@ -240,7 +240,7 @@ export function AddProfile({ open, onClose, S, act, go, toast }) {
   return <Dialog open={open} onClose={onClose} title="New profile">
     {gate ? <div className="grid justify-items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-[#D3D6DC] px-6 py-8 text-center">
       <Tile icon="spark" tone="blue" size={48} round /><b className="text-[15px]">Sign in, then drop your CV</b>
-      <span className="max-w-[340px] text-[13px] text-ink-3">JobFiller AI (ChatGPT) reads your CV into a profile: jobs, dates, schools and skills. It’s free, and you check everything before it’s used.</span>
+      <span className="max-w-[340px] text-[13px] text-ink-3">JobFiller AI reads your CV into a profile: jobs, dates, schools and skills. It’s free, and you check everything before it’s used.</span>
       <GoogleButton onClick={signIn} busy={signing} /></div>
     : busy ? <Reading name={busy.name} ai={busy.ai} who={who} />
     : <label onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); read(e.dataTransfer?.files?.[0]); }}

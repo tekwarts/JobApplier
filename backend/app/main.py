@@ -1,5 +1,6 @@
 """JobFiller API (FastAPI on Cloud Run). Supabase stays the sign-in, database and storage; this service holds the
-server-side keys (OpenAI, Stripe, Supabase service role) and the Vertex AI question classifier.
+server-side keys (OpenAI, Stripe, Supabase service role), the AI prompts and model, and the question classifier, so
+all of these improve without a Chrome Web Store release (see docs/backend-owned.md).
 
   POST /v1/ai              JobFiller AI (answers, résumé reads), counted against the plan's monthly allowance
   POST /v1/billing         Stripe Checkout (Premium) or the Customer Portal
@@ -19,21 +20,19 @@ import stripe
 from fastapi import FastAPI, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
+from langchain_core.messages import HumanMessage, SystemMessage
 
-from . import supabase as db
-from .embeddings import Classifier, VertexEmbedder
+from . import ai_tasks, llm, supabase as db
+from .admin import role_of, router as admin_router
+from .embeddings import VERSION, Classifier, VertexEmbedder
 from .settings import settings
-from .admin import router as admin_router
 
 log = logging.getLogger("jobfiller")
 app = FastAPI(title="JobFiller API", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
                    allow_headers=["authorization", "apikey", "content-type", "x-client-info"])
 
-# Always gpt-6-luna, the cheapest model that does the job (same as MODEL in extension/ai-extract.js).
-MODEL = "gpt-6-luna"
-TASKS = {"answers", "cv"}
-classifier = Classifier(VertexEmbedder())
+app.state.classifier = Classifier(VertexEmbedder())   # shared with the admin question lab
 app.include_router(admin_router)
 
 
@@ -47,24 +46,33 @@ async def health():
 
 
 # ── JobFiller AI ─────────────────────────────────────────────────────────────────────────────────────────────────────
-# The extension builds the prompt; this adds the server's key, a fixed model and output cap, and counts one response
-# against the plan's monthly allowance. Prompts and answers are passed through and never stored; only token counts.
+# The extension sends a task name and its raw input; the Task in ai_tasks builds the LangChain prompt and llm sends it
+# to the configured chat model (AI_PROVIDER / AI_MODEL), so prompts and models change here, never in a store release.
+# Extensions up to 4.0.4 send their own prompt ({system, user, schema, name}), which still works. One response is
+# counted against the plan's monthly allowance; prompts and answers are never stored, only token counts.
 @app.post("/v1/ai")
 async def ai(request: Request, authorization: str | None = Header(None)):
     user = await db.user_of(authorization)
     if not user:
         return err("Sign in to JobFiller again.", 401)
-    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else None
-    if not isinstance(body, dict):
+    body = await _json(request)
+    name, data = body.get("task"), body.get("input")
+    task = ai_tasks.TASKS.get(name)
+    if not task:
         return err("Bad request", 400)
-    task, system, prompt, schema, name = (body.get(k) for k in ("task", "system", "user", "schema", "name"))
-    if task not in TASKS or not isinstance(system, str) or not isinstance(prompt, str) or not schema or not isinstance(name, str):
-        return err("Bad request", 400)
-    if len(system) > 12000 or len(prompt) > 60000 or len(json.dumps(schema)) > 20000 or not re.fullmatch(r"[a-z_]{1,40}", name):
+    try:
+        if isinstance(data, dict):
+            if len(json.dumps(data)) > 120000:
+                return err("Request too large", 413)
+            messages = task.messages(data)
+        else:
+            messages, schema, schema_name = _legacy_prompt(body)
+    except ai_tasks.TooLarge:
         return err("Request too large", 413)
+    except (ValueError, KeyError):
+        return err("Bad request", 400)
     # Admins (owners and those they add on the admin page) use JobFiller AI without the monthly allowance; their
     # requests are still logged in ai_usage so the dashboard shows what they cost.
-    from .admin import role_of
     unlimited = bool(await role_of(user.get("email")))
     if not unlimited:
         try:
@@ -73,34 +81,33 @@ async def ai(request: Request, authorization: str | None = Header(None)):
             return err("Account check failed. Try again.", 500)
         if verdict != "ok":
             return err("limit", 402, message="You have used this month’s JobFiller AI responses.")
-
+    # A page's requests share the provider's cache of their long identical start.
+    options = {"cache_key": f"{user['id']}:{name}", "user": user["id"]}
     try:
-        r = await db.client().post("https://api.openai.com/v1/chat/completions", timeout=120, headers={"authorization": f"Bearer {settings.openai_key}"}, json={
-            # One prompt-cache key per user and task, so a page's requests share OpenAI's cache of their long identical start.
-            "model": MODEL, "reasoning_effort": "low", "max_completion_tokens": 8000 if task == "cv" else 2000,
-            "prompt_cache_key": f"{user['id']}:{task}", "user": user["id"],
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-            "response_format": {"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}},
-        })
-        out = r.json() if r.content else {}
-    except (httpx.HTTPError, ValueError):
-        r, out = None, {}
-    if r is None or r.status_code != 200:
-        # OpenAI's own reason goes to the log (never to the user), so a bad key, quota or model shows up there.
-        log.error("OpenAI %s %s %s", getattr(r, "status_code", "unreachable"), MODEL, (out.get("error") or {}).get("message", ""))
-        if not unlimited:
+        if isinstance(data, dict):
+            result = await task.run(messages, data, **options)
+        else:
+            result = await llm.complete(messages, schema, schema_name, max_tokens=task.max_tokens, **options)
+    except llm.LLMError as e:
+        if e.detail:
+            log.error("AI %s", e.detail)   # the provider's own reason goes to the log, never to the user
+        if e.refund and not unlimited:
             await db.rpc("refund_ai_response", {"uid": user["id"]})
-        return err("AI request failed. Try again in a moment.", 502)
-    choice, usage = (out.get("choices") or [{}])[0], out.get("usage") or {}
-    await db.insert("ai_usage", {"user_id": user["id"], "task": task, "model": MODEL, "input_tokens": usage.get("prompt_tokens", 0),
-                                 "cached_tokens": (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0),
-                                 "output_tokens": usage.get("completion_tokens", 0)})
-    message = choice.get("message") or {}
-    if message.get("refusal"):
-        return err("The AI declined the request.", 422)
-    if choice.get("finish_reason") == "length":
-        return err("The AI answer was cut off.", 422)
-    return {"content": message.get("content") or "", "model": MODEL, "usage": usage}
+        return err(e.message, e.status)
+    u = result.usage
+    await db.insert("ai_usage", {"user_id": user["id"], "task": name, "model": result.model, "input_tokens": u["prompt_tokens"],
+                                 "cached_tokens": u["prompt_tokens_details"]["cached_tokens"], "output_tokens": u["completion_tokens"]})
+    return {"content": json.dumps(result.reply, ensure_ascii=False), "model": result.model, "usage": u}
+
+
+def _legacy_prompt(body: dict) -> tuple[list, dict, str]:
+    """Extensions up to 4.0.4 send the whole prompt and schema."""
+    system, prompt, schema, name = (body.get(k) for k in ("system", "user", "schema", "name"))
+    if not isinstance(system, str) or not isinstance(prompt, str) or not isinstance(schema, dict) or not isinstance(name, str):
+        raise ValueError("Bad request")
+    if len(system) > 12000 or len(prompt) > 60000 or len(json.dumps(schema)) > 20000 or not re.fullmatch(r"[a-z_]{1,40}", name):
+        raise ai_tasks.TooLarge
+    return [SystemMessage(system), HumanMessage(prompt)], schema, name
 
 
 # ── Billing ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -164,7 +171,7 @@ async def stripe_webhook(request: Request, stripe_signature: str | None = Header
         renews = item.get("current_period_end") or sub.get("current_period_end")
         customer = str(sub["customer"])
         row = await db.select_one("accounts", "pass_ends_at", stripe_customer_id=customer) or {}
-        pass_left = bool(row.get("pass_ends_at")) and _ts(row["pass_ends_at"]) > time.time()
+        pass_left = (db.timestamp(row.get("pass_ends_at")) or 0) > time.time()
         interval = ((item.get("price") or {}).get("recurring") or {}).get("interval")
         try:
             await db.update("accounts", {
@@ -183,11 +190,6 @@ def _plain(obj) -> dict:
     if hasattr(obj, "to_dict"):
         return obj.to_dict()
     return json.loads(json.dumps(obj, default=dict))
-
-
-def _ts(iso: str) -> float:
-    from datetime import datetime
-    return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
 
 
 # ── Delete account ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -214,10 +216,15 @@ async def delete_account(authorization: str | None = Header(None)):
 # Questions are the employer's own wording (no profile data). Works signed out too: callers present the extension's
 # public key, and each address is rate-limited. Results are not stored.
 _recent: dict[str, deque] = defaultdict(deque)
+_background: set[asyncio.Task] = set()
 
 
 def _allow(key: str, cost: int) -> bool:
-    now, window = time.monotonic(), _recent[key]
+    now = time.monotonic()
+    if len(_recent) > 10000:  # forget addresses with nothing in the last minute
+        for k in [k for k, w in _recent.items() if not w or now - w[-1] > 60]:
+            del _recent[k]
+    window = _recent[key]
     while window and now - window[0] > 60:
         window.popleft()
     if len(window) + cost > settings.classify_per_minute:
@@ -250,10 +257,15 @@ async def classify(request: Request, apikey: str | None = Header(None)):
     if not _allow(who, len(clean)):
         return err("Too many questions; try again in a minute.", 429)
     try:
-        results = await classifier.classify(clean)
+        results = await request.app.state.classifier.classify(clean)
         # Daily totals for the admin page: counts only, never the questions.
-        asyncio.create_task(_bump(len(clean), sum(1 for r in results if r["intent"]), sum(len(c["question"]) for c in clean)))
-        return {"results": results}
+        task = asyncio.create_task(_bump(len(clean), sum(1 for r in results if r["intent"]), sum(len(c["question"]) for c in clean)))
+        _background.add(task)   # held until done, so it is not garbage-collected mid-flight
+        task.add_done_callback(_background.discard)
+        # The extension drops its cached results when the version (examples, corrections, thresholds, model) changes,
+        # and uses `client` (after 4.0.4) for its next requests.
+        return {"results": results, "version": VERSION,
+                "client": {"timeoutMs": settings.classify_timeout_ms, "ttlDays": settings.classify_ttl_days}}
     except Exception as e:  # The extension falls back to its rules on any failure.
         log.error("classify failed: %s", e)
         return err("Classification is unavailable.", 503)

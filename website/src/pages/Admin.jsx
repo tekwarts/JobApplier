@@ -126,12 +126,12 @@ function Usage({ d }) {
     <div className="jfa-stats">
       <Stat label={`AI requests · ${d.days} days`} value={num(a.requests)} sub={`${num(tok)} tokens`} />
       <Stat label={`AI cost · ${d.days} days`} value={tiny(a.cost)} sub={`gpt-6-luna at ${usd(d.prices.input)} / ${usd(d.prices.cached)} / ${usd(d.prices.output)} per 1M in / cached / out`} />
-      <Stat label="Prompt cache hit rate" value={pct(a.cacheRate)} sub="share of input tokens served from OpenAI's cache" />
+      <Stat label="Prompt cache hit rate" value={pct(a.cacheRate)} sub="share of input tokens served from the provider's prompt cache" />
       <Stat label={`Questions classified · ${d.days} days`} value={num(classified)} sub={`${num(over)} changed by embeddings · ${tiny(embed)} Vertex`} />
     </div>
     <Panel title="AI requests"><Bars title="Requests per day" data={s} series={[{ key: 'answers', label: 'Answers', color: BLUE }, { key: 'cv', label: 'Résumé reads', color: ORANGE }]} /></Panel>
     <div className="jfa-grid2">
-      <Panel title="AI spend"><Bars title="OpenAI cost per day" data={s} format={v => tiny(v)} series={[{ key: 'cost', label: 'Cost', color: BLUE }]} /></Panel>
+      <Panel title="AI spend"><Bars title="AI cost per day" data={s} format={v => tiny(v)} series={[{ key: 'cost', label: 'Cost', color: BLUE }]} /></Panel>
       <Panel title="Question classifier"><Bars title="Questions classified per day" data={s} series={[{ key: 'classified', label: 'Classified', color: BLUE }]} /></Panel>
     </div>
     <div className="jfa-grid2">
@@ -235,7 +235,7 @@ function Lab({ env }) {
       </div>
       {err && <Note tone="bad">{err}</Note>}
     </Panel>
-    {rows && <Panel title="Results" right={thr && <span className="jfa-muted">Embeddings decide when rules found nothing and score ≥ {thr.accept} (lead ≥ {thr.margin}), or overrule the rules at ≥ {thr.override} (lead ≥ {thr.lead}).</span>}>
+    {rows && <Panel title="Results" right={thr && <span className="jfa-muted">Embeddings decide when rules found nothing and score ≥ {thr.accept} (lead ≥ {thr.margin}){thr.acceptLeading != null && <> or ≥ {thr.acceptLeading} (lead ≥ {thr.marginLeading})</>}, or overrule the rules at ≥ {thr.override} (lead ≥ {thr.lead}).</span>}>
       <div className="jfa-lab">{rows.map(r => <article key={r.id} className="jfa-q">
         <p className="jfa-q-text">{r.question}{r.options.length > 0 && <small>{r.options.join(' · ')}</small>}</p>
         <div className="jfa-q-grid">
