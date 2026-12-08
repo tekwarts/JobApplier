@@ -57,7 +57,7 @@ const intentName = i => i ? i.toLowerCase().replace(/_/g, ' ').replace(/^./, c =
 
 // ── Pieces ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 function Stat({ label, value, sub }) {
-  return <div className="ad-stat"><div className="ad-stat-label">{label}</div><div className="ad-stat-value">{value}</div>{sub && <div className="ad-stat-sub">{sub}</div>}</div>;
+  return <div className="jfa-stat"><div className="jfa-stat-label">{label}</div><div className="jfa-stat-value">{value}</div>{sub && <div className="jfa-stat-sub">{sub}</div>}</div>;
 }
 // Columns per day, one series or a stack of two; hover shows the day's values. One baseline, rounded data-ends.
 function Bars({ data, series, format = num, height = 168, title, note }) {
@@ -70,13 +70,13 @@ function Bars({ data, series, format = num, height = 168, title, note }) {
   const nice = (() => { const p = 10 ** Math.floor(Math.log10(max)), m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
   const step = (W - pad.l - pad.r) / data.length, bw = Math.max(2, Math.min(24, step - 2)), y = v => pad.t + (H - pad.t - pad.b) * (1 - v / nice);
   const ticks = [0, nice / 2, nice];
-  return <figure className="ad-chart">
+  return <figure className="jfa-chart">
     <figcaption><b>{title}</b>{note && <span>{note}</span>}
-      {series.length > 1 && <span className="ad-legend">{series.map(s => <i key={s.key}><em style={{ background: s.color }} />{s.label}</i>)}</span>}</figcaption>
-    {!data.some(d => total(d) > 0) && <p className="ad-empty">Nothing in this period yet.</p>}
-    <div className="ad-plot" ref={box} hidden={!data.some(d => total(d) > 0)}>
+      {series.length > 1 && <span className="jfa-legend">{series.map(s => <i key={s.key}><em style={{ background: s.color }} />{s.label}</i>)}</span>}</figcaption>
+    {!data.some(d => total(d) > 0) && <p className="jfa-empty">Nothing in this period yet.</p>}
+    <div className="jfa-plot" ref={box} hidden={!data.some(d => total(d) > 0)}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} onMouseLeave={() => setHover(null)}>
-        {ticks.map(t => <g key={t}><line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="ad-grid" /><text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="ad-axis">{format(t)}</text></g>)}
+        {ticks.map(t => <g key={t}><line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="jfa-grid" /><text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="jfa-axis">{format(t)}</text></g>)}
         {data.map((d, i) => {
           const x = pad.l + i * step + (step - bw) / 2; let base = H - pad.b;
           return <g key={d.day} onMouseEnter={() => setHover(i)}>
@@ -88,25 +88,25 @@ function Bars({ data, series, format = num, height = 168, title, note }) {
               return <path key={s.key} fill={s.color} opacity={hover === null || hover === i ? 1 : 0.45}
                 d={`M${x},${top + h} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${top + h} Z`} />;
             })}
-            {(i === 0 || i === data.length - 1 || (i % Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(W / 90)))) === 0 && data.length - 1 - i >= Math.ceil(60 / step))) && <text x={x + bw / 2} y={H - 6} textAnchor="middle" className="ad-axis">{short(d.day + 'T12:00')}</text>}
+            {(i === 0 || i === data.length - 1 || (i % Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(W / 90)))) === 0 && data.length - 1 - i >= Math.ceil(60 / step))) && <text x={x + bw / 2} y={H - 6} textAnchor="middle" className="jfa-axis">{short(d.day + 'T12:00')}</text>}
           </g>;
         })}
       </svg>
-      {hover !== null && <div className="ad-tip" style={{ left: `${((pad.l + (hover + 0.5) * step) / W) * 100}%` }}>
+      {hover !== null && <div className="jfa-tip" style={{ left: `${((pad.l + (hover + 0.5) * step) / W) * 100}%` }}>
         <b>{short(data[hover].day + 'T12:00')}</b>
         {series.map(s => <div key={s.key}><em style={{ background: s.color }} />{s.label}<span>{format(data[hover][s.key] || 0)}</span></div>)}
       </div>}
     </div>
   </figure>;
 }
-function Panel({ title, children, right }) { return <section className="ad-panel"><header><h2>{title}</h2>{right}</header>{children}</section>; }
-function Note({ children, tone }) { return <p className={`ad-note ${tone || ''}`}>{children}</p>; }
+function Panel({ title, children, right }) { return <section className="jfa-panel"><header><h2>{title}</h2>{right}</header>{children}</section>; }
+function Note({ children, tone }) { return <p className={`jfa-note ${tone || ''}`}>{children}</p>; }
 
 // ── Sections ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 function Overview({ d }) {
   const u = d.users, r = d.revenue, a = d.ai;
   return <>
-    <div className="ad-stats">
+    <div className="jfa-stats">
       <Stat label="Registered users" value={num(u.total)} sub={`+${num(u.new7)} this week · +${num(u.new30)} in 30 days`} />
       <Stat label="Active users" value={num(u.active7)} sub={`7 days · ${num(u.active1)} today · ${num(u.active30)} in 30 days`} />
       <Stat label="Premium subscribers" value={num(r.premium)} sub={`${pct(r.conversion)} of users · ${num(u.plans.free || 0)} free`} />
@@ -114,7 +114,7 @@ function Overview({ d }) {
       <Stat label="AI cost this month" value={tiny(a.mtdCost)} sub={`${tiny(a.costPerActive)} per active user`} />
       <Stat label="Gross margin (month)" value={r.mrr ? pct(1 - a.mtdCost / r.mrr) : '—'} sub="MRR minus AI cost, before Stripe fees" />
     </div>
-    <div className="ad-grid2">
+    <div className="jfa-grid2">
       <Panel title="Sign-ups"><Bars title="New users per day" data={d.series} series={[{ key: 'signups', label: 'Sign-ups', color: BLUE }]} /></Panel>
       <Panel title="People using AI"><Bars title="Users with at least one AI request, per day" data={d.series} series={[{ key: 'aiUsers', label: 'Users', color: BLUE }]} /></Panel>
     </div>
@@ -123,35 +123,35 @@ function Overview({ d }) {
 function Usage({ d }) {
   const a = d.ai, s = d.series, tok = s.reduce((t, x) => t + x.input + x.output, 0), embed = s.reduce((t, x) => t + x.embedCost, 0), classified = s.reduce((t, x) => t + x.classified, 0), over = s.reduce((t, x) => t + x.overrides, 0);
   return <>
-    <div className="ad-stats">
+    <div className="jfa-stats">
       <Stat label={`AI requests · ${d.days} days`} value={num(a.requests)} sub={`${num(tok)} tokens`} />
       <Stat label={`AI cost · ${d.days} days`} value={tiny(a.cost)} sub={`gpt-6-luna at ${usd(d.prices.input)} / ${usd(d.prices.cached)} / ${usd(d.prices.output)} per 1M in / cached / out`} />
       <Stat label="Prompt cache hit rate" value={pct(a.cacheRate)} sub="share of input tokens served from OpenAI's cache" />
       <Stat label={`Questions classified · ${d.days} days`} value={num(classified)} sub={`${num(over)} changed by embeddings · ${tiny(embed)} Vertex`} />
     </div>
     <Panel title="AI requests"><Bars title="Requests per day" data={s} series={[{ key: 'answers', label: 'Answers', color: BLUE }, { key: 'cv', label: 'Résumé reads', color: ORANGE }]} /></Panel>
-    <div className="ad-grid2">
+    <div className="jfa-grid2">
       <Panel title="AI spend"><Bars title="OpenAI cost per day" data={s} format={v => tiny(v)} series={[{ key: 'cost', label: 'Cost', color: BLUE }]} /></Panel>
       <Panel title="Question classifier"><Bars title="Questions classified per day" data={s} series={[{ key: 'classified', label: 'Classified', color: BLUE }]} /></Panel>
     </div>
-    <div className="ad-grid2">
+    <div className="jfa-grid2">
       <Panel title="Heaviest AI users · this period">
-        {a.top.length ? <table className="ad-table"><thead><tr><th>User</th><th>Plan</th><th className="n">Requests</th><th className="n">Cost</th></tr></thead>
+        {a.top.length ? <table className="jfa-table"><thead><tr><th>User</th><th>Plan</th><th className="n">Requests</th><th className="n">Cost</th></tr></thead>
           <tbody>{a.top.map(t => <tr key={t.email}><td>{t.email}</td><td><Plan p={t.plan} /></td><td className="n">{num(t.requests)}</td><td className="n">{tiny(t.cost)}</td></tr>)}</tbody></table> : <Note>No AI requests yet.</Note>}
       </Panel>
       <Panel title="Close to their monthly limit">
-        {a.nearLimit.length ? <table className="ad-table"><thead><tr><th>User</th><th>Plan</th><th className="n">Used</th></tr></thead>
+        {a.nearLimit.length ? <table className="jfa-table"><thead><tr><th>User</th><th>Plan</th><th className="n">Used</th></tr></thead>
           <tbody>{a.nearLimit.map(t => <tr key={t.email}><td>{t.email}</td><td><Plan p={t.plan} /></td><td className="n">{num(t.used)} / {num(t.limit)}</td></tr>)}</tbody></table>
           : <Note>Nobody is above 80% of their allowance. Free users at the limit are the best upgrade prospects.</Note>}
       </Panel>
     </div>
     <Panel title="Daily detail">
-      <div className="ad-scroll"><table className="ad-table"><thead><tr><th>Day</th><th className="n">Answers</th><th className="n">Résumé reads</th><th className="n">Input tok</th><th className="n">Cached</th><th className="n">Output tok</th><th className="n">Cost</th><th className="n">Classified</th><th className="n">Sign-ups</th></tr></thead>
+      <div className="jfa-scroll"><table className="jfa-table"><thead><tr><th>Day</th><th className="n">Answers</th><th className="n">Résumé reads</th><th className="n">Input tok</th><th className="n">Cached</th><th className="n">Output tok</th><th className="n">Cost</th><th className="n">Classified</th><th className="n">Sign-ups</th></tr></thead>
         <tbody>{[...s].reverse().map(x => <tr key={x.day}><td>{short(x.day + 'T12:00')}</td><td className="n">{num(x.answers)}</td><td className="n">{num(x.cv)}</td><td className="n">{num(x.input)}</td><td className="n">{num(x.cached)}</td><td className="n">{num(x.output)}</td><td className="n">{tiny(x.cost)}</td><td className="n">{num(x.classified)}</td><td className="n">{num(x.signups)}</td></tr>)}</tbody></table></div>
     </Panel>
   </>;
 }
-const Plan = ({ p }) => <span className={`ad-plan ad-plan-${p}`}>{p === 'pro' ? 'Premium' : p === 'pass' ? 'Sprint Pass' : 'Free'}</span>;
+const Plan = ({ p }) => <span className={`jfa-plan jfa-plan-${p}`}>{p === 'pro' ? 'Premium' : p === 'pass' ? 'Sprint Pass' : 'Free'}</span>;
 
 function Users({ env }) {
   const [list, setList] = useState(null), [q, setQ] = useState(''), [plan, setPlan] = useState('all'), [open, setOpen] = useState(null), [detail, setDetail] = useState(null), [err, setErr] = useState('');
@@ -160,22 +160,22 @@ function Users({ env }) {
   if (err) return <Note tone="bad">{err}</Note>;
   if (!list) return <Note>Loading users…</Note>;
   const shown = list.filter(u => (plan === 'all' || u.plan === plan) && (!q || `${u.email} ${u.name}`.toLowerCase().includes(q.toLowerCase())));
-  return <div className="ad-users">
-    <Panel title={`Users · ${num(shown.length)}`} right={<div className="ad-filters">
-      <input className="ad-input" placeholder="Search email or name" value={q} onChange={e => setQ(e.target.value)} />
-      <select className="ad-input" value={plan} onChange={e => setPlan(e.target.value)}><option value="all">All plans</option><option value="free">Free</option><option value="pro">Premium</option><option value="pass">Sprint Pass</option></select>
+  return <div className="jfa-users">
+    <Panel title={`Users · ${num(shown.length)}`} right={<div className="jfa-filters">
+      <input className="jfa-input" placeholder="Search email or name" value={q} onChange={e => setQ(e.target.value)} />
+      <select className="jfa-input" value={plan} onChange={e => setPlan(e.target.value)}><option value="all">All plans</option><option value="free">Free</option><option value="pro">Premium</option><option value="pass">Sprint Pass</option></select>
     </div>}>
-      <div className="ad-scroll"><table className="ad-table ad-click"><thead><tr><th>User</th><th>Plan</th><th>Joined</th><th>Last sign-in</th><th className="n">AI this period</th><th className="n">Requests · 30d</th><th className="n">Cost · 30d</th><th>Last AI</th></tr></thead>
+      <div className="jfa-scroll"><table className="jfa-table jfa-click"><thead><tr><th>User</th><th>Plan</th><th>Joined</th><th>Last sign-in</th><th className="n">AI this period</th><th className="n">Requests · 30d</th><th className="n">Cost · 30d</th><th>Last AI</th></tr></thead>
         <tbody>{shown.map(u => <tr key={u.id} className={open?.id === u.id ? 'on' : ''} onClick={() => setOpen(open?.id === u.id ? null : u)}>
-          <td><b>{u.email}</b>{u.admin && <span className="ad-plan ad-tag">Admin</span>}{u.name && <small>{u.name}</small>}</td><td><Plan p={u.plan} />{u.renews && <small>{u.plan === 'pro' ? 'renews' : 'ends'} {short(u.renews)}</small>}</td>
+          <td><b>{u.email}</b>{u.admin && <span className="jfa-plan jfa-tag">Admin</span>}{u.name && <small>{u.name}</small>}</td><td><Plan p={u.plan} />{u.renews && <small>{u.plan === 'pro' ? 'renews' : 'ends'} {short(u.renews)}</small>}</td>
           <td>{short(u.createdAt)}</td><td>{ago(u.lastSignIn)}</td>
           <td className="n"><Meter used={u.aiUsed} limit={u.limit} /></td><td className="n">{num(u.requests30)}</td><td className="n">{tiny(u.cost30)}</td><td>{ago(u.lastAI)}</td></tr>)}</tbody></table></div>
     </Panel>
-    {open && <Panel title={open.email} right={<button className="ad-link" onClick={() => setOpen(null)}>Close</button>}>
+    {open && <Panel title={open.email} right={<button className="jfa-link" onClick={() => setOpen(null)}>Close</button>}>
       {!detail ? <Note>Loading…</Note> : <>
         <Bars title="AI requests per day · last 30 days" data={detail.series} series={[{ key: 'answers', label: 'Answers', color: BLUE }, { key: 'cv', label: 'Résumé reads', color: ORANGE }]} />
-        <h3 className="ad-h3">Latest requests</h3>
-        {detail.recent.length ? <table className="ad-table"><thead><tr><th>When</th><th>Task</th><th className="n">Input</th><th className="n">Cached</th><th className="n">Output</th></tr></thead>
+        <h3 className="jfa-h3">Latest requests</h3>
+        {detail.recent.length ? <table className="jfa-table"><thead><tr><th>When</th><th>Task</th><th className="n">Input</th><th className="n">Cached</th><th className="n">Output</th></tr></thead>
           <tbody>{detail.recent.map((r, i) => <tr key={i}><td>{new Date(r.at).toLocaleString()}</td><td>{r.task === 'cv' ? 'Résumé read' : 'Answers'}</td><td className="n">{num(r.input_tokens)}</td><td className="n">{num(r.cached_tokens)}</td><td className="n">{num(r.output_tokens)}</td></tr>)}</tbody></table>
           : <Note>No AI requests in the last 30 days.</Note>}
       </>}
@@ -184,7 +184,7 @@ function Users({ env }) {
 }
 function Meter({ used, limit }) {
   const p = Math.min(1, used / Math.max(1, limit));
-  return <span className="ad-meter" title={`${used} of ${limit}`}><span><i style={{ width: `${p * 100}%`, background: p >= 0.8 ? ORANGE : BLUE }} /></span>{num(used)} / {num(limit)}</span>;
+  return <span className="jfa-meter" title={`${used} of ${limit}`}><span><i style={{ width: `${p * 100}%`, background: p >= 0.8 ? ORANGE : BLUE }} /></span>{num(used)} / {num(limit)}</span>;
 }
 
 const SAMPLES = `Do you have any contractual or policy restrictions (e.g.: non-competition) with your current or any previous employer that could limit your availability to work for us?
@@ -225,26 +225,26 @@ function Lab({ env }) {
     setBusy(false);
   }
   return <>
-    <Panel title="Question lab" right={<span className="ad-muted">Rules → embeddings → answer, exactly as the extension does it, for the mock candidate Alex Morgan</span>}>
-      <textarea className="ad-input ad-area" value={text} onChange={e => setText(e.target.value)} spellCheck={false} />
-      <div className="ad-filters ad-row">
-        <span className="ad-muted">One question per line; add choices after “ | ”, separated by “;”.</span>
-        <label>Job country <select className="ad-input" value={country} onChange={e => setCountry(e.target.value)}><option>United States</option><option>Canada</option><option>United Kingdom</option></select></label>
-        <label>Company <input className="ad-input" value={company} onChange={e => setCompany(e.target.value)} /></label>
-        <button className="btn btn-primary ad-btn" onClick={run} disabled={busy}>{busy ? 'Classifying…' : 'Classify'}</button>
+    <Panel title="Question lab" right={<span className="jfa-muted">Rules → embeddings → answer, exactly as the extension does it, for the mock candidate Alex Morgan</span>}>
+      <textarea className="jfa-input jfa-area" value={text} onChange={e => setText(e.target.value)} spellCheck={false} />
+      <div className="jfa-filters jfa-row">
+        <span className="jfa-muted">One question per line; add choices after “ | ”, separated by “;”.</span>
+        <label>Job country <select className="jfa-input" value={country} onChange={e => setCountry(e.target.value)}><option>United States</option><option>Canada</option><option>United Kingdom</option></select></label>
+        <label>Company <input className="jfa-input" value={company} onChange={e => setCompany(e.target.value)} /></label>
+        <button className="btn btn-primary jfa-btn" onClick={run} disabled={busy}>{busy ? 'Classifying…' : 'Classify'}</button>
       </div>
       {err && <Note tone="bad">{err}</Note>}
     </Panel>
-    {rows && <Panel title="Results" right={thr && <span className="ad-muted">Embeddings decide when rules found nothing and score ≥ {thr.accept} (lead ≥ {thr.margin}), or overrule the rules at ≥ {thr.override} (lead ≥ {thr.lead}).</span>}>
-      <div className="ad-lab">{rows.map(r => <article key={r.id} className="ad-q">
-        <p className="ad-q-text">{r.question}{r.options.length > 0 && <small>{r.options.join(' · ')}</small>}</p>
-        <div className="ad-q-grid">
-          <div><div className="ad-k">Category</div><div className="ad-v">{intentName(r.final)} <span className={`ad-src ad-src-${r.source}`}>{r.source}</span></div>
-            {r.source === 'embeddings' && r.rules !== r.final && <div className="ad-muted">rules said {intentName(r.rules)}</div>}
-            {r.source === 'rules' && <div className="ad-muted">{r.e.match && r.e.match !== r.rules ? `embeddings leaned ${intentName(r.e.match)} (not confident enough)` : 'embeddings agree'}</div>}</div>
-          <div><div className="ad-k">JobFiller does</div><div className={`ad-v ad-route-${r.route.kind}`}>{r.route.text}</div><div className="ad-muted">{r.route.why}</div></div>
-          <div><div className="ad-k">Embedding matches</div>
-            {r.e.top.map(t => <div key={t.intent} className="ad-score"><span>{intentName(t.intent)}</span><span className="ad-bar"><i style={{ width: `${Math.max(0, (t.score - 0.4) / 0.6) * 100}%`, background: t.intent === r.final ? BLUE : '#C9D2E3' }} /></span><b>{t.score.toFixed(3)}</b></div>)}</div>
+    {rows && <Panel title="Results" right={thr && <span className="jfa-muted">Embeddings decide when rules found nothing and score ≥ {thr.accept} (lead ≥ {thr.margin}), or overrule the rules at ≥ {thr.override} (lead ≥ {thr.lead}).</span>}>
+      <div className="jfa-lab">{rows.map(r => <article key={r.id} className="jfa-q">
+        <p className="jfa-q-text">{r.question}{r.options.length > 0 && <small>{r.options.join(' · ')}</small>}</p>
+        <div className="jfa-q-grid">
+          <div><div className="jfa-k">Category</div><div className="jfa-v">{intentName(r.final)} <span className={`jfa-src jfa-src-${r.source}`}>{r.source}</span></div>
+            {r.source === 'embeddings' && r.rules !== r.final && <div className="jfa-muted">rules said {intentName(r.rules)}</div>}
+            {r.source === 'rules' && <div className="jfa-muted">{r.e.match && r.e.match !== r.rules ? `embeddings leaned ${intentName(r.e.match)} (not confident enough)` : 'embeddings agree'}</div>}</div>
+          <div><div className="jfa-k">JobFiller does</div><div className={`jfa-v jfa-route-${r.route.kind}`}>{r.route.text}</div><div className="jfa-muted">{r.route.why}</div></div>
+          <div><div className="jfa-k">Embedding matches</div>
+            {r.e.top.map(t => <div key={t.intent} className="jfa-score"><span>{intentName(t.intent)}</span><span className="jfa-bar"><i style={{ width: `${Math.max(0, (t.score - 0.4) / 0.6) * 100}%`, background: t.intent === r.final ? BLUE : '#C9D2E3' }} /></span><b>{t.score.toFixed(3)}</b></div>)}</div>
         </div>
       </article>)}</div>
     </Panel>}
@@ -256,15 +256,15 @@ function System({ env }) {
   useEffect(() => { api(env, '/v1/admin/health').then(setH, e => setErr(e.message)); }, [env]);
   if (err) return <Note tone="bad">{err}</Note>;
   if (!h) return <Note>Checking services…</Note>;
-  return <div className="ad-grid2">
+  return <div className="jfa-grid2">
     <Panel title="Services">
-      <ul className="ad-checks">{h.checks.map(c => <li key={c.name} className={c.ok ? 'ok' : 'bad'}><span className="ad-dot" aria-hidden="true">{c.ok ? '✓' : '!'}</span><b>{c.name}</b><span>{c.ok ? 'Working' : 'Failing'} · {c.ms} ms</span>{c.error && <small>{c.error}</small>}</li>)}
-        <li className={h.webhookSecret ? 'ok' : 'bad'}><span className="ad-dot" aria-hidden="true">{h.webhookSecret ? '✓' : '!'}</span><b>Stripe webhook secret</b><span>{h.webhookSecret ? 'Set' : 'Missing'}</span></li>
-        <li className={h.stripePrice ? 'ok' : 'bad'}><span className="ad-dot" aria-hidden="true">{h.stripePrice ? '✓' : '!'}</span><b>Premium price</b><span>{h.stripePrice || 'Not set: checkout is off'}</span></li>
+      <ul className="jfa-checks">{h.checks.map(c => <li key={c.name} className={c.ok ? 'ok' : 'bad'}><span className="jfa-dot" aria-hidden="true">{c.ok ? '✓' : '!'}</span><b>{c.name}</b><span>{c.ok ? 'Working' : 'Failing'} · {c.ms} ms</span>{c.error && <small>{c.error}</small>}</li>)}
+        <li className={h.webhookSecret ? 'ok' : 'bad'}><span className="jfa-dot" aria-hidden="true">{h.webhookSecret ? '✓' : '!'}</span><b>Stripe webhook secret</b><span>{h.webhookSecret ? 'Set' : 'Missing'}</span></li>
+        <li className={h.stripePrice ? 'ok' : 'bad'}><span className="jfa-dot" aria-hidden="true">{h.stripePrice ? '✓' : '!'}</span><b>Premium price</b><span>{h.stripePrice || 'Not set: checkout is off'}</span></li>
       </ul>
     </Panel>
     <Panel title="Configuration">
-      <dl className="ad-dl">
+      <dl className="jfa-dl">
         <dt>Server</dt><dd>{h.service} · {h.revision}</dd>
         <dt>Supabase</dt><dd>{h.supabase}</dd>
         <dt>Answer model</dt><dd>{h.model} · {usd(h.prices.input)} in / {usd(h.prices.cached)} cached / {usd(h.prices.output)} out per 1M tokens</dd>
@@ -280,22 +280,22 @@ function Admins({ env, role }) {
   useEffect(() => { api(env, '/v1/admin/admins').then(setD, e => setErr(e.message)); }, [env]);
   const change = async (method, path, body) => { setBusy(true); setErr(''); try { setD(await api(env, path, { method, body })); setEmail(''); } catch (e) { setErr(e.message); } setBusy(false); };
   const owner = role === 'owner';
-  return <div className="ad-grid2">
-    <Panel title="Admins" right={<span className="ad-muted">Admins see this dashboard and use JobFiller AI with no monthly limit.</span>}>
-      {!d ? <Note>Loading…</Note> : <table className="ad-table"><thead><tr><th>Email</th><th>Role</th><th>Added</th><th /></tr></thead><tbody>
-        {d.owners.map(o => <tr key={o}><td><b>{o}</b></td><td><span className="ad-plan ad-plan-pro">Owner</span></td><td className="ad-muted">server setting</td><td /></tr>)}
-        {d.admins.map(a => <tr key={a.email}><td><b>{a.email}</b></td><td><span className="ad-plan">Admin</span></td><td>{short(a.added_at)}<small>by {a.added_by}</small></td>
+  return <div className="jfa-grid2">
+    <Panel title="Admins" right={<span className="jfa-muted">Admins see this dashboard and use JobFiller AI with no monthly limit.</span>}>
+      {!d ? <Note>Loading…</Note> : <table className="jfa-table"><thead><tr><th>Email</th><th>Role</th><th>Added</th><th /></tr></thead><tbody>
+        {d.owners.map(o => <tr key={o}><td><b>{o}</b></td><td><span className="jfa-plan jfa-plan-pro">Owner</span></td><td className="jfa-muted">server setting</td><td /></tr>)}
+        {d.admins.map(a => <tr key={a.email}><td><b>{a.email}</b></td><td><span className="jfa-plan">Admin</span></td><td>{short(a.added_at)}<small>by {a.added_by}</small></td>
           <td className="n">{owner && (ask === a.email
-            ? <><button className="ad-link" onClick={() => setAsk(null)}>Keep</button><button className="ad-link ad-danger" disabled={busy} onClick={() => { setAsk(null); change('DELETE', `/v1/admin/admins/${encodeURIComponent(a.email)}`); }}>Confirm remove</button></>
-            : <button className="ad-link ad-danger" onClick={() => setAsk(a.email)}>Remove</button>)}</td></tr>)}
+            ? <><button className="jfa-link" onClick={() => setAsk(null)}>Keep</button><button className="jfa-link jfa-danger" disabled={busy} onClick={() => { setAsk(null); change('DELETE', `/v1/admin/admins/${encodeURIComponent(a.email)}`); }}>Confirm remove</button></>
+            : <button className="jfa-link jfa-danger" onClick={() => setAsk(a.email)}>Remove</button>)}</td></tr>)}
       </tbody></table>}
       {err && <Note tone="bad">{err}</Note>}
     </Panel>
     <Panel title="Add an admin">
-      {owner ? <form className="ad-filters" onSubmit={e => { e.preventDefault(); change('POST', '/v1/admin/admins', { email }); }}>
-        <input className="ad-input ad-grow" type="email" required placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} />
-        <button className="btn btn-primary ad-btn" disabled={busy || !email}>Add admin</button>
-        <p className="ad-muted ad-full">They sign in here with that Google account. Their AI requests are still counted on the dashboard, so you can see what they cost.</p>
+      {owner ? <form className="jfa-filters" onSubmit={e => { e.preventDefault(); change('POST', '/v1/admin/admins', { email }); }}>
+        <input className="jfa-input jfa-grow" type="email" required placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+        <button className="btn btn-primary jfa-btn" disabled={busy || !email}>Add admin</button>
+        <p className="jfa-muted jfa-full">They sign in here with that Google account. Their AI requests are still counted on the dashboard, so you can see what they cost.</p>
       </form> : <Note>Only an owner can add or remove admins.</Note>}
     </Panel>
   </div>;
@@ -315,30 +315,30 @@ export function Admin() {
   const refresh = useCallback(() => { setErr(null); api(env, `/v1/admin/overview?days=${days}`).then(setData, e => setErr(e)); }, [env, days]);
   useEffect(() => { if (session) refresh(); }, [session, refresh]);
   const signOut = () => { save(env, null); setSession(null); setData(null); };
-  const head = <header className="ad-top"><div className="ad-wrap">
-    <a className="brand" href="/"><img src="/icon.svg" alt="" />JobFiller <span className="ad-badge">Admin</span></a>
-    <div className="ad-env" role="group" aria-label="Environment">{Object.entries(ENVS).map(([k, v]) => <button key={k} className={k === env ? 'on' : ''} onClick={() => switchEnv(k)}>{v.label}</button>)}</div>
-    {me && <span className="ad-muted">{me.email} · {me.role === 'owner' ? 'Owner' : 'Admin'}</span>}
-    {session && <button className="ad-link" onClick={signOut}>Sign out</button>}
+  const head = <header className="jfa-top"><div className="jfa-wrap">
+    <a className="brand" href="/"><img src="/icon.svg" alt="" />JobFiller <span className="jfa-badge">Admin</span></a>
+    <div className="jfa-env" role="group" aria-label="Environment">{Object.entries(ENVS).map(([k, v]) => <button key={k} className={k === env ? 'on' : ''} onClick={() => switchEnv(k)}>{v.label}</button>)}</div>
+    {me && <span className="jfa-muted">{me.email} · {me.role === 'owner' ? 'Owner' : 'Admin'}</span>}
+    {session && <button className="jfa-link" onClick={signOut}>Sign out</button>}
   </div></header>;
-  if (!session || err?.status === 401) return <div className="ad">{head}<main className="ad-wrap ad-gate"><div className="card ad-card">
+  if (!session || err?.status === 401) return <div className="jfa">{head}<main className="jfa-wrap jfa-gate"><div className="card jfa-card">
     <h1>JobFiller admin</h1><p>Sign in with the Google account that is on the admin list for <b>{ENVS[env].label}</b>.</p>
     <button className="btn btn-primary" onClick={() => signIn(env)}>Sign in with Google</button></div></main></div>;
-  if (err?.status === 403) return <div className="ad">{head}<main className="ad-wrap ad-gate"><div className="card ad-card">
+  if (err?.status === 403) return <div className="jfa">{head}<main className="jfa-wrap jfa-gate"><div className="card jfa-card">
     <h1>Not an admin</h1><p>{err.message} Ask for your email to be added to ADMIN_EMAILS on the {ENVS[env].label} server.</p>
     <button className="btn btn-ghost" onClick={signOut}>Use another account</button></div></main></div>;
-  return <div className="ad">{head}
-    <nav className="ad-tabs ad-wrap" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{l}</button>)}
-      {['overview', 'usage'].includes(tab) && <span className="ad-range">{[7, 30, 90].map(d => <button key={d} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>{d} days</button>)}<button className="ad-link" onClick={refresh}>Refresh</button></span>}
+  return <div className="jfa">{head}
+    <nav className="jfa-tabs jfa-wrap" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{l}</button>)}
+      {['overview', 'usage'].includes(tab) && <span className="jfa-range">{[7, 30, 90].map(d => <button key={d} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>{d} days</button>)}<button className="jfa-link" onClick={refresh}>Refresh</button></span>}
     </nav>
-    <main className="ad-wrap ad-main">
+    <main className="jfa-wrap jfa-main">
       {err && <Note tone="bad">{err.message}</Note>}
       {['overview', 'usage'].includes(tab) && (!data ? !err && <Note>Loading…</Note> : tab === 'overview' ? <Overview d={data} /> : <Usage d={data} />)}
       {tab === 'users' && <Users env={env} />}
       {tab === 'lab' && <Lab env={env} />}
       {tab === 'admins' && <Admins env={env} role={me?.role} />}
       {tab === 'system' && <System env={env} />}
-      {data && ['overview', 'usage'].includes(tab) && <p className="ad-foot">Updated {new Date(data.generatedAt).toLocaleTimeString()} · {ENVS[env].label} · costs are estimates from token counts and list prices</p>}
+      {data && ['overview', 'usage'].includes(tab) && <p className="jfa-foot">Updated {new Date(data.generatedAt).toLocaleTimeString()} · {ENVS[env].label} · costs are estimates from token counts and list prices</p>}
     </main>
   </div>;
 }
