@@ -5,7 +5,7 @@
   const profile = {
     id: 'practice-sam-rivera', name: 'Practice — Sam Rivera', displayName: 'Practice',
     firstName: 'Sam', lastName: 'Rivera', preferredName: 'Sam',
-    email: 'sam.rivera.practice@example.com', phone: '+1 312-555-0187', phoneType: 'Mobile',
+    email: 'sam.rivera.practice@example.com', phone: '+1 555-010-0000', phoneType: 'Mobile',
     address: '200 Example Avenue', address2: '', postalCode: '60607', city: 'Chicago', state: 'Illinois', country: 'United States',
     jobTitle: 'Operations Manager', currentCompany: 'Harbor Fresh Distribution', yearsOfExperience: '8',
     expectedSalary: '98000', noticePeriod: '3 weeks',

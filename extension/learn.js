@@ -13,7 +13,7 @@
     chain: { label: 'Supply Chain', resume: 'Sam-Rivera-Supply-Chain.pdf', years: '5–7 years',
       why: 'I plan supply for 300+ stores at Harbor Fresh and led our S&OP process. Northwind’s growth in same-day delivery needs that planning discipline behind it.' },
   };
-  const COMMON = { first: 'Sam', last: 'Rivera', email: 'sam.rivera@example.com', phone: '+1 312 555 0187', li: 'https://www.linkedin.com/in/sam-rivera-ops', auth: 'Yes' };
+  const COMMON = { first: 'Sam', last: 'Rivera', email: 'sam.rivera@example.com', phone: '+1 (555) 010-0000', li: 'https://www.linkedin.com/in/sam-rivera-ops', auth: 'Yes' };
   const ORDER = ['first', 'last', 'email', 'phone', 'cv', 'li', 'auth', 'years', 'why'];
   const LABELS = { first: 'First Name', last: 'Last Name', email: 'Email', phone: 'Phone', cv: 'Resume/CV', li: 'LinkedIn Profile', auth: 'Are you legally authorized to work in the United States?', years: 'Years of operations management experience', why: 'Why do you want to work at Northwind Labs?' };
   const value = (key, p) => key === 'cv' ? PROFILES[p].resume : key === 'years' || key === 'why' ? PROFILES[p][key] : COMMON[key];

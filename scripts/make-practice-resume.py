@@ -3,7 +3,7 @@
 import sys
 L = [
  ('B',18,'Sam Rivera'),
- ('R',10,'Operations Manager  |  Chicago, IL  |  sam.rivera.practice@example.com  |  +1 312-555-0187'),
+ ('R',10,'Operations Manager  |  Chicago, IL  |  sam.rivera.practice@example.com  |  +1 555-010-0000'),
  ('R',10,'linkedin.com/in/sam-rivera-practice  |  Practice candidate for the JobFiller tutorial'),
  ('G',6,''),
  ('B',12,'SUMMARY'),
