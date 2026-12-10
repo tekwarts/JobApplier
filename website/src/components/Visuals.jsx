@@ -82,7 +82,7 @@ export function HistoryVisual() {
 
 // "One more thing": Sam's application on its last page. When it scrolls into view the dock counts down and submits;
 // the visitor can press Stop (then Submit is theirs) or Submit now. As in the real dock, touching the list stops it too.
-const TRY_ROWS = [['Resume/CV', 'Sam-Rivera-Operations.pdf'], ['Full name', 'Sam Rivera'], ['Email', EMAIL], ['Phone', '+1 312 555 0187'], ['Current company', 'Harbor Fresh Distribution'],
+const TRY_ROWS = [['Resume/CV', 'Sam-Rivera-Operations.pdf'], ['Full name', 'Sam Rivera'], ['Email', EMAIL], ['Phone', '+1 (555) 010-0000'], ['Current company', 'Harbor Fresh Distribution'],
   ['Are you legally authorized to work in the United States?', 'Yes'], ['Will you require sponsorship?', 'No'], ['Years of operations management experience', '8+ years'],
   ['Tell us about an improvement you led', 'I redesigned our pick paths and led the Manhattan WMS rollout, cutting order cycle time 32%.', true], ['Gender', 'Prefer not to say']];
 export function TrySubmit() {

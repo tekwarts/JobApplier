@@ -47,7 +47,7 @@ const FIELDS = [
   { id: 'cv', label: 'Resume', value: RESUME, kind: 'file', req: true },
   { id: 'name', label: 'Name', value: 'Sam Rivera', req: true },
   { id: 'email', label: 'Email', value: 'sam.rivera@example.com', req: true },
-  { id: 'phone', label: 'Phone', value: '+1 312 555 0187', req: true },
+  { id: 'phone', label: 'Phone', value: '+1 (555) 010-0000', req: true },
   { id: 'li', label: 'LinkedIn Profile', value: 'linkedin.com/in/sam-rivera-ops' },
   { id: 'loc', label: 'Current location', value: 'Chicago, Illinois, United States', req: true },
   { id: 'auth', label: 'Are you legally authorized to work in the United States?', value: 'Yes', kind: 'yesno', req: true },

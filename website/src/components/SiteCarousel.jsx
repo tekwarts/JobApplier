@@ -21,7 +21,7 @@ const SITES = [
         { id: 'city', label: 'City', value: 'Chicago', group: 'Address' },
         { id: 'email', label: 'Email Address', value: 'sam.rivera@example.com', group: 'Email' },
         { id: 'device', label: 'Phone Device Type', value: 'Mobile', kind: 'dropdown', req: true, group: 'Phone' },
-        { id: 'phone', label: 'Phone Number', value: '312 555 0187', req: true } ] },
+        { id: 'phone', label: 'Phone Number', value: '(555) 010-0000', req: true } ] },
       { name: 'My Experience', fields: [
         { id: 'title', label: 'Job Title', value: 'Operations Manager', req: true, group: 'Work Experience 1' },
         { id: 'company', label: 'Company', value: 'Harbor Fresh Distribution', req: true },
@@ -47,7 +47,7 @@ const SITES = [
     fields: [
       { id: 'first', label: 'First Name', value: 'Sam', req: true }, { id: 'last', label: 'Last Name', value: 'Rivera', req: true },
       { id: 'email', label: 'Email', value: 'sam.rivera@example.com', req: true },
-      { id: 'phone', label: 'Phone', value: '312 555 0187', kind: 'phone', req: true },
+      { id: 'phone', label: 'Phone', value: '(555) 010-0000', kind: 'phone', req: true },
       { id: 'loc', label: 'Location (City)', value: 'Chicago, Illinois, United States', req: true },
       { id: 'cv', label: 'Resume/CV', value: CHAIN.resume, kind: 'file', req: true },
       { id: 'li', label: 'LinkedIn Profile', value: 'https://www.linkedin.com/in/sam-rivera-ops' },
@@ -58,7 +58,7 @@ const SITES = [
     fields: [
       { id: 'cv', label: 'Resume/CV', value: OPS.resume, kind: 'file', req: true },
       { id: 'name', label: 'Full name', value: 'Sam Rivera', req: true }, { id: 'email', label: 'Email', value: 'sam.rivera@example.com', req: true },
-      { id: 'phone', label: 'Phone', value: '+1 312 555 0187' }, { id: 'loc', label: 'Current location', value: 'Chicago, Illinois, United States', req: true },
+      { id: 'phone', label: 'Phone', value: '+1 (555) 010-0000' }, { id: 'loc', label: 'Current location', value: 'Chicago, Illinois, United States', req: true },
       { id: 'co', label: 'Current company', value: 'Harbor Fresh Distribution' },
       { id: 'li', label: 'LinkedIn URL', value: 'https://www.linkedin.com/in/sam-rivera-ops', section: 'Links' },
       { id: 'add', label: 'Additional information', value: WHY_CF, kind: 'textarea', ai: true, section: 'Additional information' },
