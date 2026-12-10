@@ -12,8 +12,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Page, StoreButton } from '../components/Layout.jsx';
 import { EXTENSION_IDS } from '../config.js';
-import { AiMark, Check, Logo, PROFILES, ProfileChip, Review, Ring, Sent } from '../components/Dock.jsx';
-import { useTicks } from '../components/Dock.jsx';
+import { AiMark, Dock, PROFILES, ReviewSheet, Sent, StepButton, aiDock, fillingDock, offerDock, useTicks } from '../components/Dock.jsx';
 
 const KEY = 'jobfiller:ext';
 // Which extension ids to ask: one from an older link (?ext=, then tidied out of the address bar), the one that answered
@@ -73,11 +72,11 @@ const AUTO_SECONDS = 7;
 const COACH = {
   cv: { title: 'Drag Sam’s résumé into JobFiller', body: 'This is a practice run with Sam Rivera, a made-up candidate. Drag the résumé on the left into the drop box.', tip: 'No mouse? Click the résumé instead.' },
   reading: { title: 'JobFiller AI is reading it', body: 'It turns the text of a CV into a profile: name, contact details, every job, every school. For your own CV you check those once, right after.' },
-  job: { title: 'Now apply to a job', body: <>This is an Ashby application. JobFiller’s <b>dock</b> sits at the bottom of the page, ready with Sam’s profile. Press <b>Fill</b>.</> },
+  job: { title: 'Now apply to a job', body: <>This is an Ashby application. JobFiller’s <b>dock</b> sits at the bottom of the page, ready with Sam’s profile. Press <b>Fill as Operations</b>.</> },
   filling: { title: 'Watch it fill', body: 'Every field, typed into the site’s own form from Sam’s profile: the résumé file, contact details, the yes/no questions and dropdowns.' },
   writing: { title: 'AI writes the hard part', body: <>“Why do you want to work at {COMPANY}?” isn’t in any profile, so JobFiller AI writes it from Sam’s résumé and the job post. <b>No interruptions:</b> nothing to press, it keeps going on its own.</>, tip: 'Every answer AI writes is marked AI before you submit, so you know what to read.' },
-  ready: { title: 'Review, then it submits itself', body: <>The dock shows exactly what {COMPANY} will receive, with AI answers marked <AiMark />, and counts down. <b>Do nothing</b> and JobFiller presses Submit for you.</>, tip: 'Want to check first? Press Stop, or touch the page, and Submit waits for you.' },
-  stopped: { title: 'Stopped. Submit is yours', body: <>Nothing was sent. Read through the list, then press <b>Submit application</b> when you’re happy.</> },
+  ready: { title: 'Review, then it submits itself', body: <>The dock scrolls through exactly what {COMPANY} will receive, with AI answers marked <AiMark />, then counts down. <b>Do nothing</b> and JobFiller presses Submit for you.</>, tip: 'Want to check first? Touch the list or the page, and Submit waits for you.' },
+  stopped: { title: 'Stopped. Submit is yours', body: <>Nothing was sent. Read through the list, then press <b>Submit to {COMPANY}</b> when you’re happy.</> },
   submitting: { title: 'Submitting…', body: `JobFiller presses ${COMPANY}’s own Submit button, nothing else.` },
   sent: { title: 'Sent', body: 'And it’s saved to your application history, with everything that was sent.' },
   history: { title: 'Every application, remembered', body: <>{COMPANY} is already on top, with the résumé and every answer that was sent. Change a status when you hear back, and see your week at a glance.</>, tip: 'Your history stays in your browser; sign in to back it up and sync it.' },
@@ -154,7 +153,7 @@ function Ashby({ values, active, phase, onSubmit, viewRef }) {
     <div className="ab-top"><span className="ab-logo" aria-hidden="true">LF</span><b>{COMPANY}</b></div>
     <div className="ab-head"><h3>{JOB}</h3><p>Operations · Chicago, IL · Full time · On-site</p><p className="ab-about">{ABOUT}</p>
       <div className="ab-tabs"><span>Overview</span><span className="on">Application</span></div></div>
-    {done ? <div className="ab-thanks" role="status"><Check /><b>Application submitted</b><p>Thanks for applying to {COMPANY}. We’ll be in touch about next steps.</p></div>
+    {done ? <div className="ab-thanks" role="status"><span className="kd-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span><b>Application submitted</b><p>Thanks for applying to {COMPANY}. We’ll be in touch about next steps.</p></div>
       : <form className="ab-form" onSubmit={e => { e.preventDefault(); }}>
         {FIELDS.map(f => <Field key={f.id} f={f} value={values[f.id]} active={active === f.id} ai={writing && f.kind === 'essay'} />)}
         <button type="button" className={`ab-submit${phase === 'ready' ? ' go' : ''}`} disabled={phase !== 'ready'} onClick={onSubmit}>Submit Application</button>
@@ -163,33 +162,28 @@ function Ashby({ values, active, phase, onSubmit, viewRef }) {
   </div>;
 }
 
-const DockBtn = ({ label, short, tint, yours, onClick, disabled }) => <button type="button" aria-label={label} className={`kd-btn${tint ? ' tint' : ''}`} onClick={onClick} disabled={disabled}>
-  <span className="full">{label}</span><span className="short">{short || label}</span>{yours ? <i className="kd-yours">Your turn</i> : null}</button>;
-
+// The dock as it behaves on this page (drawn after ui/src/dock/Dock.jsx): offer → filling pill → violet AI pill → the
+// review scrolls itself, then Submit counts down → submitting → the success check. Touching the list stops it.
+const READ_SECONDS = AUTO_SECONDS - 3;
 function TryDock({ phase, progress, current, answer, ai, onFill, onSubmit, onStop, t }) {
-  let glyph = null, eyebrow = '', main = '', sub = '', tone = '', buttons = null, sheet = null, chip = <ProfileChip profile={SAM} />;
-  if (phase === 'job') { glyph = <Logo />; main = 'Ready to fill'; sub = 'Fills this form with your profile'; buttons = <DockBtn label="Fill" yours onClick={onFill} />; }
-  else if (phase === 'filling') { glyph = <Ring p={progress} />; eyebrow = 'Now filling'; main = current || 'Reading the form…'; }
-  // AI at work: a sparkling glyph, and a line that says the user needn't do anything.
-  else if (phase === 'writing') { glyph = <span className="kd-glyph tw-ai-glyph" aria-hidden="true"><Spark /></span>; eyebrow = 'JobFiller AI'; main = 'Writing “Why ' + COMPANY + '?”';
-    sub = 'No interruptions. AI handles it for you.'; tone = 'ai'; }
+  let d;
+  if (phase === 'job') d = offerDock({ profile: SAM, yours: true, onFill, onPick: onFill, sub: 'Fills this form with your profile' });
+  else if (phase === 'filling') d = fillingDock({ p: progress, field: current });
+  else if (phase === 'writing') d = aiDock(1);
   else if (phase === 'ready' || phase === 'stopped') {
     const rows = [...FIELDS.filter(f => f.id !== 'why').map(f => [f.label, f.value]), [FIELDS.at(-1).label, answer, ai]];
-    if (phase === 'stopped') { glyph = <Check />; main = 'Ready to submit'; sub = 'Stopped. Submit is yours.'; tone = 'ok'; chip = null; buttons = <DockBtn label="Submit application" short="Submit" yours onClick={onSubmit} />;
-      sheet = <Review company={COMPANY} profile={SAM} button="Submit Application" rows={rows} />; }
-    else { const left = Math.max(1, Math.ceil(AUTO_SECONDS - t)); glyph = <Ring p={t / AUTO_SECONDS} />; main = `Submitting in ${left}s`; sub = 'Check what will be sent'; tone = 'ok'; chip = null;
-      buttons = <><DockBtn label="Stop" tint onClick={onStop} /><DockBtn label="Submit now" short="Submit" onClick={onSubmit} /></>;
-      sheet = <div onPointerDown={onStop}><Review company={COMPANY} profile={SAM} button="Submit Application" rows={rows} progress={Math.min(1, Math.max(0, (t - .8) / (AUTO_SECONDS - 2)))} /></div>; } }
-  else if (phase === 'submitting') { glyph = <Ring p={1} />; main = 'Submitting…'; sub = 'Pressing the site’s own Submit button'; chip = null; }
-  else if (phase === 'sent') return <div className="kd tw-kd"><div className="kd-sheet only"><Sent title={`${JOB} · ${COMPANY}`} /></div></div>;
+    const stopped = phase === 'stopped', reading = !stopped && t < READ_SECONDS, label = `Submit to ${COMPANY}`;
+    const sheet = <div onPointerDown={onStop}><ReviewSheet company={COMPANY} button="Submit Application" rows={rows} progress={stopped ? null : Math.min(1, Math.max(0, (t - .5) / (READ_SECONDS - .8)))} /></div>;
+    d = { mode: 'sheet', sheetHead: true, avatar: true, sheet, p: stopped ? 1 : Math.min(1, t / READ_SECONDS) };
+    if (stopped) Object.assign(d, { dot: 'check', main: 'Ready to submit', sub: 'Take your time. Nothing is sent until you press Submit.', right: <StepButton label={label} yours onClick={onSubmit} /> });
+    else if (reading) Object.assign(d, { dot: 'pulse', main: `Check what ${COMPANY} receives`, sub: 'Scrolling through · touch the list to pause', right: <StepButton label={label} onClick={onSubmit} /> });
+    else { const left = Math.max(0, (AUTO_SECONDS - t) / 3);
+      Object.assign(d, { dot: 'check', main: 'Ready to submit', sub: 'Sends when the count ends · touch the list to stop', right: <StepButton label={label} left={left} secs={Math.max(1, Math.ceil(AUTO_SECONDS - t))} onClick={onSubmit} /> }); }
+  }
+  else if (phase === 'submitting') d = { mode: 'pill', dot: 'spin', run: true, main: `Submitting to ${COMPANY}…` };
+  else if (phase === 'sent') d = { mode: 'done', tone: 'green', p: 1, sheet: <Sent title={`${JOB} · ${COMPANY}`} /> };
   else return null;
-  return <div className="kd tw-kd" role="region" aria-label="JobFiller dock">
-    {sheet ? <div className="kd-sheet">{sheet}</div> : null}
-    <div className="kd-bar">{glyph}<span className="kd-text">{eyebrow ? <small className="tw-eyebrow">{eyebrow}</small> : null}<b>{main}</b>{sub ? <small className={tone}>{sub}</small> : null}</span>{chip}{buttons}
-      <svg className="kd-icon fold" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      <svg className="kd-icon more" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg></div>
-    <span className="sr-only" aria-live="polite">{[main, sub].filter(Boolean).join('. ')}</span>
-  </div>;
+  return <Dock {...d} live className="tw-kd" />;
 }
 
 // ── Step 5: the application history ──────────────────────────────────────────────────────────────────────────────

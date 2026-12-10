@@ -4,7 +4,7 @@
 // product, fields are filled in the site's own inputs with nothing painted on them; answers JobFiller's AI wrote are
 // marked AI in the dock's review sheet. Visitors move between sites with ‹ › or the tabs, never automatically.
 import { useEffect, useRef, useState } from 'react';
-import { COUNT, Check, Dock, Logo, PROFILES, ProfileChip, Ring, finalDock, useTicks } from './Dock.jsx';
+import { COUNT, Dock, PROFILES, StepButton, aiDock, fillingDock, finalDock, offerDock, useTicks } from './Dock.jsx';
 
 const OPS = PROFILES[0], CHAIN = PROFILES[1];
 const WHY_HP = 'Your push to cut food waste across 40 distribution centers is the work I do best. At Harbor Fresh I cut order cycle time 32% with new pick paths and a WMS rollout.';
@@ -102,7 +102,8 @@ function AiGlow({ page, ids }) {
   return boxes.map((b, i) => <div key={i} className="ai-ov" aria-hidden="true" style={{ left: b.l - 4, top: b.t - 4, width: b.w + 8, height: b.h + 8 }}>
     <Spark className="ab-star s1" /><Spark className="ab-star s2" /><Spark className="ab-star s3" /><i className="sf-ai-tag"><Spark />AI writing…</i></div>);
 }
-const aiDock = (main) => ({ glyph: <span className="kd-glyph tw-ai-glyph" aria-hidden="true"><Spark /></span>, main, sub: 'No interruptions. AI handles it for you.', tone: 'ai' });
+// What the dock says while it fills: the field it's on, cut short like the real dock's line.
+const short = label => label.length > 34 ? label.slice(0, 32) + '…' : label;
 
 // Workday, every step: JobFiller fills a page, presses its "Save and Continue" itself after a moment, fills
 // the next, up to Review, where Submit is left for you. Timeline in ticks, built once per site.
@@ -160,18 +161,18 @@ function WorkdayPage({ site, active }) {
   useEffect(() => { const box = page.current; if (!box) return;
     const el = latest && box.querySelector(`[data-f="${latest}"]`);
     box.scrollTo({ top: el ? Math.max(0, el.offsetTop - 170) : 0, behavior: el ? 'smooth' : 'auto' }); }, [latest, step]);
-  const job = `${site.job} · ${site.company}`, chip = <ProfileChip profile={site.profile} />;
-  // Every line names the page ("Page 2 of 5"), so it's clear Workday is moving on, not stuck on one long page.
-  const total = site.pages.length, next = site.pages[step + 1];
+  const job = `${site.job} · ${site.company}`, total = site.pages.length;
   const writing = t >= FILL && !pg.review && filled >= fields.filter(f => !f.ai).length ? fields.filter(f => f.ai && !on(f.id)).map(f => f.id) : [];
   let dock;
-  if (t < FILL) dock = { glyph: <Logo />, main: 'Ready to fill', sub: job, chip, button: { label: 'Fill', press: t >= PRESS, cursor: t >= PRESS - 4 } };
-  else if (pg.review) dock = finalDock({ t: t - cur.done, company: site.company, job, profile: site.profile,
+  // As in the real dock, the outline shows this page only; which page it is shows on Workday's own steps.
+  if (t < FILL) dock = offerDock({ profile: site.profile, press: t >= PRESS, cursor: t >= PRESS - 4 });
+  else if (pg.review) dock = finalDock({ t: t - cur.done, company: site.company, job,
     rows: site.pages.filter(p => !p.review).flatMap(p => p.fields.map(f => [f.label, f.value === true ? 'Yes' : f.value, f.ai])) });
-  else if (writing.length) dock = { ...aiDock(`Page ${step + 1} of ${total} · Writing an answer`), chip };
-  else if (t < cur.done) dock = { glyph: <Ring p={fields.length ? filled / fields.length : 0} />, main: t < cur.start + 3 ? `Opening page ${step + 1} of ${total}…` : `Page ${step + 1} of ${total} · Filling ${Math.round(filled / fields.length * 100)}%`,
-    sub: fields.some(f => f.ai && !on(f.id)) && filled >= fields.filter(f => !f.ai).length ? 'Writing an answer from Sam’s résumé…' : pg.name, chip };
-  else dock = { glyph: <Ring p={(t - cur.done) / (cur.press - cur.done)} />, main: `Page ${step + 1} of ${total} done`, sub: next ? `Next: page ${step + 2}, ${next.name}…` : 'Going on…', tone: 'ok', chip, button: { label: 'Stay here', tint: true } };
+  else if (writing.length) dock = aiDock(writing.length);
+  else if (t < cur.done) { const f = fields.findLast(x => on(x.id)); dock = fillingDock({ p: fields.length ? filled / fields.length : 0, field: t < cur.start + 3 || !f ? '' : short(f.label) }); }
+  else { const left = (cur.press - t) / (cur.press - cur.done);
+    dock = { dot: 'check', p: 1, avatar: true, main: 'This page is done', sub: <>Going to the next page… <u>Stay here</u></>,
+      right: <StepButton label="Save and Continue" left={left} secs={Math.max(1, Math.ceil((cur.press - t) * .11))} /> }; }
   return <div className="site site-workday">
     <div className="site-scroll" ref={page}><Workday site={site} step={step} on={on} /></div>
     <AiGlow page={page} ids={active ? writing : []} />
@@ -234,10 +235,10 @@ function SitePage({ site, active }) {
   const job = `${site.job} · ${site.company}`;
   const writing = t >= writeFrom && t >= FILL ? site.fields.filter(f => f.ai && !on(f.id)).map(f => f.id) : [];
   let dock;
-  if (t < FILL) dock = { glyph: <Logo />, main: 'Ready to fill', sub: job, chip: <ProfileChip profile={site.profile} />, button: { label: 'Fill', press: t >= PRESS, cursor: t >= PRESS - 4 } };
-  else if (writing.length) dock = { ...aiDock('Writing an answer'), chip: <ProfileChip profile={site.profile} /> };
-  else if (!done) dock = { glyph: <Ring p={filled / total} />, main: `Filling · ${Math.round(filled / total * 100)}%`, sub: t >= writeFrom && site.fields.some(f => f.ai && !on(f.id)) ? 'Writing an answer from Sam’s résumé…' : job, chip: <ProfileChip profile={site.profile} /> };
-  else dock = finalDock({ t: t - last, company: site.company, job, profile: site.profile, rows: site.fields.map(f => [f.label, f.value, f.ai]) });
+  if (t < FILL) dock = offerDock({ profile: site.profile, press: t >= PRESS, cursor: t >= PRESS - 4 });
+  else if (writing.length) dock = aiDock(writing.length);
+  else if (!done) { const f = site.fields.findLast(x => on(x.id)); dock = fillingDock({ p: filled / total, field: f ? short(f.label) : '' }); }
+  else dock = finalDock({ t: t - last, company: site.company, job, rows: site.fields.map(f => [f.label, f.value, f.ai]) });
   const Skin = { greenhouse: Greenhouse, lever: Lever }[site.key];
   return <div className={`site site-${site.key}`}>
     <div className="site-scroll" ref={page}><Skin site={site} on={on} /></div>
