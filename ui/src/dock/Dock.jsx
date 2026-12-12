@@ -153,7 +153,7 @@ function QuestionSheet({ ctl, item }) {
     store.drafts.set(it.id + ':ai', { busy: true }); bump(x => x + 1);
     Promise.resolve(handlers.draft(it, replace)).catch(e => ({ error: e?.message })).then(r => {
       const fresh = r?.answer && (replace || !(store.drafts.get(it.id) || '').trim());
-      store.drafts.set(it.id + ':ai', r?.answer ? { by: r.by, text: r.answer } : { error: r?.error || 'AI could not write an answer just now.' });
+      store.drafts.set(it.id + ':ai', r?.answer ? { by: r.by, text: r.answer } : r?.empty ? {} : { error: r?.error || 'AI is busy right now. Press Write with AI to try again.' });
       if (fresh) { store.drafts.set(it.id, r.answer); if (live.current === it.id) setText(r.answer); }
       bump(x => x + 1);
     });
@@ -218,8 +218,8 @@ function QuestionSheet({ ctl, item }) {
         <div className="relative">
           <textarea value={draft.busy ? '' : text} onChange={e => typed(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); use(); } }}
             aria-label={item.question} aria-busy={draft.busy ? 'true' : undefined} readOnly={draft.busy} maxLength={item.el?.maxLength > 0 ? item.el.maxLength : undefined}
-            placeholder={draft.busy ? '' : 'Write your answer here'} rows={6}
-            className={cx('block max-h-[min(260px,34vh)] min-h-[120px] w-full resize-y rounded-2xl border border-l-[3px] border-line bg-white px-3.5 py-2.5 text-[15px] leading-relaxed shadow-field outline-none transition-[border-color] duration-500 focus:border-accent',
+            placeholder={draft.busy ? '' : 'Write your answer here'} rows={4}
+            className={cx('block h-[clamp(88px,16vh,200px)] max-h-[min(260px,34vh)] min-h-[88px] w-full resize-y rounded-2xl border border-l-[3px] border-line bg-white px-3.5 py-2.5 text-[15px] leading-relaxed shadow-field outline-none transition-[border-color] duration-500 focus:border-accent',
               (draft.busy || keptAI) && '!border-l-[#8B5CF6]')} />
           {draft.busy ? <span role="status" className="pointer-events-none absolute left-4 top-3 flex items-center gap-2 text-[14px] font-semibold"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="#8B5CF6" style={{ animation: 'ai-pulse 1.4s ease-in-out infinite' }}><path d={STAR} /></svg><span className="ai-text">AI is writing a draft…</span></span> : null}</div>
         {draft.error ? <p role="alert" className="-mt-1 m-0 text-[13px] text-warn">{draft.error}</p>

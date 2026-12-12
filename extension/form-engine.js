@@ -24,7 +24,7 @@
   // Walk up a few levels; siblings holding the same choice group are skipped, any other field ends the search.
   const captionFields = 'input:not([type="hidden"]), textarea, select, button, [role="combobox"]';
   // A placeholder-like aria-label ("Select", "Search", "textbox" on Rippling) names the control, not the question.
-  const placeholderAria = /^\s*(?:select|select one|select an option|select\.\.\.|please select|choose|choose one|search|textbox|text box|combobox|input|dropdown|file|file[- ]input|file[- ]upload|upload|upload file|choose file)\s*$/i;
+  const placeholderAria = /^\s*(?:select|select one|select an option|select\.\.\.|please select|choose|choose one|search|textbox|text box|combobox|input|dropdown|file|file[- ]input|file[- ]upload|upload|upload file|choose file)(?:\s+required)?\s*\*?\s*$/i; // Workday questionnaires: " Select One Required"
   // A listbox button's aria-label often ends with its current choice ("State –Select–", then "State Texas" on BambooHR):
   // drop it, so the question, and the field's identity, stay the same whatever is picked.
   function realAria(el) {
@@ -64,7 +64,10 @@
   function optionName(o) {
     const label = o.getAttribute?.('data-automation-label'); if (label) return label;
     const leaves = [...(o.querySelectorAll?.('span, div') || [])].filter(n => !n.children.length && text(n));
-    return leaves.length >= 2 ? text(leaves[0]) : text(o);
+    const own = leaves.length >= 2 ? text(leaves[0]) : text(o);
+    // Web components (SmartRecruiters <spl-dropdown-item>): the option's text is slotted in from its host element.
+    if (!own && o.querySelector?.('slot')) { const host = o.getRootNode?.()?.host; if (host) return text(host); }
+    return own;
   }
   const normalizeLoose = t => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   function orphanLabel(el) {
@@ -87,7 +90,9 @@
   }
   function label(el) {
     // A <label> that wraps its control would otherwise read the control's own text too: a dropdown's every option.
-    const ownText = l => { if (!l.querySelector?.('select,textarea,input,option')) return text(l); const c = l.cloneNode(true); c.querySelectorAll('select,textarea,input,option,datalist').forEach(n => n.remove()); return text(c); };
+    // Suggestion popups inside the label (Lever's location search: "No location found…", every suggestion) are not the
+    // question either.
+    const ownText = l => { if (!l.querySelector?.('select,textarea,input,option')) return text(l); const c = l.cloneNode(true); c.querySelectorAll('select,textarea,input,option,datalist,[role="listbox"],[role="option"],[class*="dropdown-container"],[class*="dropdown-menu"],[class*="dropdown-results"],[class*="suggestions"],[class*="autocomplete-results"]').forEach(n => n.remove()); return text(c); };
     const explicit = [...(el.labels || [])].map(ownText).filter(Boolean).join(' ');
     const labelled = (el.getAttribute?.('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(id => text(byId(el, id))).join(' ');
     const wrapper = el.closest?.(wrapperSelector);
@@ -96,6 +101,19 @@
     const own = ['radio','checkbox'].includes(el.type) ? '' : explicit || labelled || aria || orphanLabel(el) || directLabel(wrapper);
     const orphan = explicit || labelled || aria ? '' : orphanLabel(el);
     let result = explicit || labelled || aria || orphan || directLabel(wrapper) || (!own && !['radio','checkbox'].includes(el.type) ? captionAbove(el) : '') || el.placeholder || el.name || el.id || el.getAttribute?.('data-automation-id') || '';
+    // Web components (SmartRecruiters <spl-textarea>): the question sits beside the component, in its parent's own text.
+    if ((!result || /^[*\s]*$/.test(result) || result === el.id || result === el.name) && el.getRootNode?.()?.host) {
+      // The component's own light-DOM text is its slotted label; otherwise its parent's text around it.
+      const strip = t => t.replace(/\b\d+\s*\/\s*\d+\b/g, '').replace(/\s+/g, ' ').trim();
+      for (let host = el.getRootNode().host, depth = 0; host && depth < 3; host = host.getRootNode?.()?.host, depth++) {
+        const own = strip(text(host));
+        if (own.length >= 3) { result = own.length > 400 ? own.slice(0, 300) + '…' : own; break; }
+        const parent = host.parentElement; if (!parent) continue;
+        const copy = parent.cloneNode(true); copy.querySelectorAll(host.tagName.toLowerCase()).forEach(n => n.remove());
+        const around = strip(text(copy));
+        if (around.length >= 3 && around.length <= 400) { result = around; break; }
+      }
+    }
     if (/^(month|year|mm|yyyy)$/i.test(result)) {
       let parent = el.parentElement;
       for (let i = 0; parent && i < 5; i++, parent = parent.parentElement) {
@@ -439,7 +457,7 @@
     return Boolean(await until(() => document.getElementById('selected-location')?.value, 1000));
   }
   function questionFor(el) {
-    const wrapper = el.closest?.(wrapperSelector + ', [role="radiogroup"]');
+    const wrapper = el.closest?.(wrapperSelector + ', [role="radiogroup"], [data-applykit-radiogroup]');
     // A radio group named by aria-labelledby (Workable) carries the question; its options only say Yes / No.
     const named = (wrapper?.getAttribute?.('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(id => text(byId(el, id))).join(' ').trim();
     const direct = directLabel(wrapper) || (/radiogroup/.test(wrapper?.getAttribute?.('role') || '') ? named : '');
@@ -507,8 +525,8 @@
     }
     // Explicit saved custom answer wins
     if (globalThis.ApplyKitQuestions) {
-      const peers = el.type === 'radio' && el.name ? all('input[type="radio"]').filter(r => r.name === el.name) : el.getAttribute?.('role') === 'radio' ? [...(el.closest?.('[role="radiogroup"]')?.querySelectorAll?.('[role="radio"]') || [])] : [];
-      const options = el.tagName === 'SELECT' ? [...el.options].filter(option=>option.value&&!option.disabled).map(option=>option.text) : peers.length > 1 ? peers.map(p => (p.tagName === 'INPUT' ? label(p) : text(p)) || p.value).filter(Boolean) : [];
+      const peers = el.type === 'radio' && el.name ? all('input[type="radio"]').filter(r => r.name === el.name) : el.getAttribute?.('role') === 'radio' ? [...(el.closest?.('[role="radiogroup"], [data-applykit-radiogroup]')?.querySelectorAll?.('[role="radio"]') || [])] : [];
+      const options = el.tagName === 'SELECT' ? [...el.options].filter(option=>option.value&&!option.disabled).map(option=>option.text) : peers.length > 1 ? peers.map(p => (p.tagName === 'INPUT' ? label(p) : text(p) || p.getAttribute?.('label') || p.getAttribute?.('aria-label')) || p.value).filter(Boolean) : [];
       // Checkbox groups ("Please check one of the boxes below:") list their choices as labelled boxes.
       const boxes = el.type === 'checkbox' ? [...(choiceGroup(el)?.querySelectorAll?.('input[type="checkbox"]') || [])] : [];
       const choices = boxes.length > 1 ? boxes.map(b => label(b) || b.value).filter(Boolean) : options;
@@ -519,7 +537,7 @@
       // Only a few statement-like choices ("Yes, I have a disability…"); a long list (states, countries) is data, and its
       // names would make "State" look like some other question.
       if (choices.length > 1 && choices.length <= 12 && ApplyKitQuestions.classify(question) === 'UNKNOWN') { const withChoices = question + ' ' + choices.join(' '); if (ApplyKitQuestions.classify(withChoices) !== 'UNKNOWN') question = withChoices; }
-      const resolution = ApplyKitQuestions.resolve(question, options, profile, {...pageContext,inputType:el.type});
+      const resolution = ApplyKitQuestions.resolve(question, options, profile, {...pageContext,inputType:el.tagName === 'TEXTAREA' ? 'textarea' : el.type,combo:Boolean(combo(el) || reactSelectInput(el))});
       if (resolution.intent !== 'UNKNOWN' || resolution.resolvedAnswer !== null) return {label:primary,key:'answer',value:resolution.manualReview?null:resolution.resolvedAnswer,resolution};
     }
     const saved = A.explicitAnswer(profile, questionFor(el));
@@ -683,18 +701,18 @@
           if(peers.length<2||!answers.length||!answers.every(answer=>peers.some(peer=>A.matches(label(peer),answer,'answer')||A.matches(peer.value,answer,'answer')))){report.unmatched.push(field.label);continue;}
           checkboxChoice=answers.some(answer=>A.matches(label(el),answer,'answer')||A.matches(el.value,answer,'answer'));
         }
-        const optionText = text(el) || label(el), mapped = field.resolution?.matchingAvailableOption;
+        const optionText = text(el) || (el.getAttribute?.('role') === 'radio' ? el.getAttribute('label') || el.getAttribute('aria-label') : '') || label(el), mapped = field.resolution?.matchingAvailableOption;
         const choice = key === 'current' ? Boolean(value) : isRadio ? A.matches(optionText, value, 'answer') || A.matches(el.value, value, 'answer') || Boolean(mapped && A.normalize(optionText) === A.normalize(mapped)) : checkboxChoice ?? /^(yes|true|1)$/i.test(String(value));
         if (value === null || value === undefined) { if(field.label)report.unmatched.push(field.label); continue; }
         if (isRadio && !choice) continue; // Another option in this group carries the answer.
         const checked = el.checked ?? (el.getAttribute?.('aria-checked') === 'true' || el.getAttribute?.('aria-pressed') === 'true');
         // Overwriting (after a profile switch) never flips a choice the user made in the same group.
         if (isRadio && opts.overwrite && state.manual) {
-          const peers = el.type === 'radio' && el.name ? all('input[type="radio"]').filter(r => r.name === el.name) : [...(el.closest?.(wrapperSelector + ', [role="radiogroup"]')?.querySelectorAll?.('input[type="radio"], [role="radio"], button[aria-pressed]') || [])];
+          const peers = el.type === 'radio' && el.name ? all('input[type="radio"]').filter(r => r.name === el.name) : [...(el.closest?.(wrapperSelector + ', [role="radiogroup"], [data-applykit-radiogroup]')?.querySelectorAll?.('input[type="radio"], [role="radio"], button[aria-pressed]') || [])];
           if (peers.some(peer => state.manual.has(peer) || state.manualKeys?.has(identity(peer)))) { report.preserved++; state.touched.add(el); continue; }
         }
         if (isRadio && !opts.overwrite) {
-          const group = el.closest?.(wrapperSelector + ', [role="radiogroup"]');
+          const group = el.closest?.(wrapperSelector + ', [role="radiogroup"], [data-applykit-radiogroup]');
           const selected = [...(group?.querySelectorAll?.('input[type="radio"], [role="radio"], button[aria-pressed]') || [])].some(peer => peer.checked || peer.getAttribute?.('aria-checked') === 'true' || peer.getAttribute?.('aria-pressed') === 'true');
           if (selected) { report.preserved++; state.touched.add(el); continue; }
         }

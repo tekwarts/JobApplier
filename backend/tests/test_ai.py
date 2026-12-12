@@ -193,3 +193,10 @@ def test_every_server_intent_is_known_to_the_extension():
     names = set(intents.INTENTS) | {i for _, i in intents.CORRECTIONS} | set(intents.RULES_ALIAS) | intents.RULES_ONLY
     missing = sorted(n for n in names - {"UNKNOWN", "OPEN_ENDED"} if f"'{n}'" not in ENGINE)
     assert not missing, f"question-engine.js does not handle {missing}"
+
+
+def test_candidate_facts_reach_the_prompt():
+    from app.ai_tasks import candidate_brief
+    brief = candidate_brief({"jobTitle": "Engineer", "facts": ["Authorized to work without visa sponsorship in: United States", "Needs visa sponsorship to work in any other country: yes", 7]})
+    assert "Facts (confirmed by the candidate):\n- Authorized to work without visa sponsorship in: United States\n- Needs visa sponsorship" in brief
+    assert "7" not in brief.split("Facts")[1]

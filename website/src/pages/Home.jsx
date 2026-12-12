@@ -87,7 +87,7 @@ export function Home() {
 
     <section id="privacy" className="privacy2"><div className="wrap center">
       <Reveal><h2>Your résumé is read<br />on your computer.</h2>
-        <p className="lede">No account needed to autofill. No ads, no tracking, never sold. Job-site passwords never leave your browser. Questions about gender, race, disability or veterans: “Prefer not to say”.</p></Reveal>
+        <p className="lede">Free account, one tap with Google. No ads, no tracking, never sold. Job-site passwords never leave your browser. Questions about gender, race, disability or veterans: “Prefer not to say”.</p></Reveal>
     </div></section>
 
     <section id="pricing" className="pricing2"><div className="wrap center">

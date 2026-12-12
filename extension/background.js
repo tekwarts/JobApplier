@@ -35,6 +35,7 @@ async function targets(tabId, topUrl) {
   return { eligible, notes };
 }
 async function performFill(message) {
+  if (!await signedIn()) throw new Error('Sign in to JobFiller to fill applications.');
   const { profiles = [] } = await chrome.storage.local.get('profiles');
   const profile = profiles.find(p => p.id === message.profileId);
   if (!profile) throw new Error('Choose a saved profile first.');
@@ -215,7 +216,11 @@ async function tabPick(sender,job){
 }
 async function chooseProfile(sender,job,saved){
   const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);
-  return ApplyKitProfileMatch.decide({profiles:saved.profiles||[],defaultId:saved.selectedProfile,title:job?.title||'',jobKey:job?.key||'',pick:await tabPick(sender,job),
+  // The bundled sample profile (Mock — Alex Morgan) never competes with a profile of your own (title match, history,
+  // default); it is used only when it is all there is, or when you pick it for this job yourself.
+  const sample=new Set((globalThis.ApplyKitDefaultProfile?.profiles||[]).map(p=>p.id)),all=saved.profiles||[],pick=await tabPick(sender,job);
+  const own=all.filter(p=>!sample.has(p.id)||p.id===pick);
+  return ApplyKitProfileMatch.decide({profiles:own.some(p=>!sample.has(p.id))?own:all,defaultId:saved.selectedProfile,title:job?.title||'',jobKey:job?.key||'',pick,
     applications:saved.applications||[],picks:saved.profilePicks||[],automatic:preferences.automatic.chooseResume!==false});
 }
 // The onboarding's practice application (practice.html) runs the real automatic scripts inside the extension. It fills
@@ -237,10 +242,17 @@ async function practiceContext(){
   const profile=ApplyKitPracticeCandidate.profile,preferences=ApplyKitPolicy.effective(ApplyKitPolicy.defaults(),profile);
   return {enabled:true,auto:true,policy:{key:'practice',auto:true,accepts:1,asked:true},profile:{...profile},resume:await practiceResume(),preferences,choice:{reason:'practice',detail:'',defaultId:profile.id}};
 }
+// JobFiller needs a signed-in account to fill anything (a build without accounts configured runs fully local).
+// A stored refresh token counts: an expired access token is refreshed on the next call, and being offline doesn't sign out.
+async function signedIn(){
+  if(!ApplyKitAccount.configured())return true;
+  const {authSession}=await chrome.storage.local.get('authSession');return Boolean(authSession?.refresh);
+}
 async function automaticContext(sender,key,message={}) {
   const practice=isPractice(sender);
   if(practice&&sender.tab?.id)return practiceContext();
   if(sender.id!==chrome.runtime.id||!sender.tab?.id||!practice&&!/^https?:/.test(sender.url||''))throw Error('Untrusted automatic-fill request.');
+  if(!await signedIn())return {enabled:false,reason:'signin'};
   const saved=await chrome.storage.local.get(['profiles','selectedProfile','applicationPreferences','resumeSelections','applications','profilePicks']);
   const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);
   if(!practice){
@@ -300,7 +312,7 @@ async function resumeTextOf(resume){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
-  const allowed=['application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:classify','application:set-automatic'];
+  const allowed=['application:resume-text','application:sign-in','application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:classify','application:set-automatic'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
@@ -316,6 +328,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       return message.type==='application:select-profile'?{selected:p.id}:{profiles:[{id:p.id,name:p.name,displayName:p.displayName,jobTitle:p.jobTitle,firstName:p.firstName,preferredName:p.preferredName,lastName:p.lastName,email:p.email,city:p.city,country:p.country}],selected:p.id};}
     // Dashboard tracking also works after a popup fill, on sites without automatic access or with automatic filling off.
     // Resuming a paused site has to work while the site is paused.
+    // The dock's "Sign in" (shown on application pages while signed out): Google sign-in, then every open page re-checks.
+    if(message.type==='application:sign-in'){const s=await ApplyKitAccount.signIn();ApplyKitSync.now().catch(()=>{});return {signedIn:Boolean(s?.account)};}
     if(message.type==='application:enable-site'){const saved=await chrome.storage.local.get('applicationPreferences');const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);const host=new URL(sender.url).hostname;
       preferences.automatic.disabledSites=(preferences.automatic.disabledSites||[]).filter(h=>h!==host);await chrome.storage.local.set({applicationPreferences:preferences});return {enabled:true};}
     // Where the Capsule sits on this site: left, centre or right of the bottom edge.
@@ -351,7 +365,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       return {count:applications.filter(a=>a.appliedAt&&a.appliedAt>=start&&a.status!=='In progress'&&a.status!=='Withdrawn').length,goal:Number(weeklyGoal)||10};}
     // The floating ball lists profile names (only) and can switch the selected profile.
     if(message.type==='application:open-panel'){if(!sender.tab?.id)throw Error('No tab');await chrome.sidePanel.open({tabId:sender.tab.id});return {ok:true};}
-    if(message.type==='application:profiles'){const saved=await chrome.storage.local.get(['profiles']);return {profiles:(saved.profiles||[]).map(p=>({id:p.id,name:p.name,displayName:p.displayName||'',jobTitle:p.jobTitle||'',firstName:p.firstName||'',preferredName:p.preferredName||'',lastName:p.lastName||'',email:p.email||'',city:p.city||'',country:p.country||''})),selected:current.profile.id};}
+    if(message.type==='application:profiles'){const saved=await chrome.storage.local.get(['profiles']),sample=new Set((globalThis.ApplyKitDefaultProfile?.profiles||[]).map(p=>p.id));return {profiles:(saved.profiles||[]).map(p=>({id:p.id,sample:sample.has(p.id),name:p.name,displayName:p.displayName||'',jobTitle:p.jobTitle||'',firstName:p.firstName||'',preferredName:p.preferredName||'',lastName:p.lastName||'',email:p.email||'',city:p.city||'',country:p.country||''})),selected:current.profile.id};}
     // Choosing a version on a page applies to this job in this tab and teaches the matcher; the default is unchanged.
     if(message.type==='application:select-profile'){const saved=await chrome.storage.local.get(['profiles','profilePicks']);if(!(saved.profiles||[]).some(p=>p.id===message.profileId))throw Error('That profile no longer exists.');
       const job=await tabJob(sender,null);
@@ -369,7 +383,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       if(!settings)return {answers:[],off:true};
       const job={jobTitle:String(message.job?.jobTitle||'').slice(0,200),company:String(message.job?.company||'').slice(0,200),description:String(message.job?.description||'').slice(0,4000)};
       const questions=Array.isArray(message.questions)?message.questions.slice(0,40):[];
-      const result=await ApplyKitAI.answer(settings,{profile:current.profile,resumeText:await resumeTextOf(current.resume),job,questions});
+      const result=await ApplyKitAI.answer(settings,{profile:current.profile,resumeText:await resumeTextOf(current.resume),job,questions,facts:ApplyKitPolicy.factsFor(current.preferences,current.profile)});
       // Logged locally: what was asked, what came back, and the tokens used.
       const by=new Map(result.answers.map(a=>[a.id,a.answer]));let url='';try{const u=new URL(sender.tab?.url||sender.url);url=u.origin+u.pathname;}catch{}
       await ApplyKitAI.record({kind:'answers',provider:result.provider,model:result.model,usage:result.usage,company:job.company,jobTitle:job.jobTitle,url,
@@ -377,6 +391,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       if(settings.provider==='applykit')ApplyKitAccount.refreshAccount().catch(()=>{});
       return result;
     }
+    // A "paste your résumé" text box gets the résumé's own text (read on this computer), never an AI rewrite.
+    if(message.type==='application:resume-text')return {text:String(await resumeTextOf(current.resume)||'').slice(0,20000)};
     if(message.type==='application:track')return trackApplication(message.job,current);
 
     // The job-site login goes only to a Workday or SuccessFactors host's own content script, never with profile data.
@@ -530,6 +546,8 @@ chrome.runtime.onStartup?.addListener(()=>{syncAutomaticScripts().catch(console.
 chrome.storage.onChanged?.addListener((changes,area)=>ApplyKitSync.onChanged(changes,area));
 chrome.permissions?.onAdded?.addListener(()=>syncAutomaticScripts().catch(console.error));
 chrome.permissions?.onRemoved?.addListener(()=>{syncAutomaticScripts().catch(console.error);refreshAutomaticTabs();});
+// Signing in or out anywhere wakes (or stops) the dock on every open page. Token refreshes alone don't.
+chrome.storage.onChanged?.addListener((changes,area)=>{const c=area==='local'&&changes.authSession;if(c&&Boolean(c.oldValue?.refresh)!==Boolean(c.newValue?.refresh))refreshAutomaticTabs();});
 chrome.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&['applicationPreferences','selectedProfile','profiles','resumeSelections','workdayAccount'].some(key=>changes[key]))refreshAutomaticTabs();});
 chrome.webNavigation?.onHistoryStateUpdated?.addListener(details=>{chrome.tabs.sendMessage(details.tabId,{type:'applykit:auto-refresh'},{frameId:details.frameId}).catch(()=>{});});
 syncAutomaticScripts().catch(error=>console.warn('JobFiller automatic registration:',error.message));

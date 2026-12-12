@@ -17,6 +17,10 @@ export function topics(country) {
   const c = 'countries.' + country + '.';
   return [
     ['rights', 'Right to work', 'shield', 'violet', [
+      // Any country: where you need no sponsorship, and whether you would need it anywhere else.
+      ['eligibility.workCountries', 'Where can you work without visa sponsorship?', 'countries', 'As a citizen, permanent resident or with an open work permit'],
+      ['eligibility.sponsorshipElsewhere', 'Would you need visa sponsorship to work in any other country?', 'boolean'],
+      ['eligibility.visaStatus', 'Your current visa or work permit, if any', 'text', 'e.g. H-1B until 2027 · Empty: none'],
       [c + 'workAuthorized', `Are you legally authorized to work in ${country}?`, 'boolean'], [c + 'requiresSponsorship', 'Do you need visa sponsorship now?', 'boolean'],
       [c + 'futureSponsorship', 'Will you need sponsorship in the future?', 'boolean'], ['eligibility.legalAge', 'Are you at least 18 years old?', 'boolean'],
       ['eligibility.driversLicense', "Do you have a valid driver's license?", 'boolean'], ['eligibility.criminalConviction', 'Have you been convicted of a crime?', 'boolean'],
@@ -39,6 +43,7 @@ export function topics(country) {
     ['checks', 'Checks', 'doc', 'gray', [
       ['availability.backgroundCheck', 'Will you consent to a background check?', 'boolean'], ['availability.drugScreening', 'Will you complete a drug screening?', 'boolean'],
       ['availability.referenceCheck', 'Will you complete reference checks?', 'boolean'], ['employment.nonCompete', 'Do you have a non-compete agreement?', 'text', 'e.g. No'],
+      ['eligibility.debarred', 'Ever debarred or suspended by a government agency?', 'boolean'],
       ['eligibility.securitiesLicense', 'Do you hold securities licenses (e.g. FINRA)?', 'boolean'], ['eligibility.regulatoryDiscipline', 'Any regulator disciplinary actions (FINRA, SEC)?', 'boolean']]],
     ['private', 'Diversity', 'user', 'pink', Object.entries(DEMO).map(([k, label]) => ['demographics.' + k, label, 'demo'])],
   ];
@@ -72,6 +77,15 @@ export function answersDraft(act) {
 export function QuestionRow({ r, S, act, draft }) {
   const [path, label, type, hint] = r, saved = valueOf(S, r), v = draft ? draft.val(path, saved) : saved, d = defOf(r), changed = isChanged(r, v, d);
   const set = (x, value, word) => draft ? draft.stage(path, value, saved, { r: x, word }) : setAnswer(act, x, value, word);
+  // Countries: chips you can remove, plus "Add". Empty means where you live (the profile's country).
+  const home = (profileOf(S) || {}).country || 'United States', chosen = Array.isArray(v) && v.length ? v : [home];
+  const setList = next => set(r, next, next.join(', '));
+  if (type === 'countries') return <div className="grid gap-2.5 border-b border-[#F1F2F4] px-4 py-3 last:border-b-0">
+    <div className="flex flex-col gap-1"><span className="text-[14.5px] font-medium">{label}</span>{hint ? <span className="text-xs text-ink-3">{hint}</span> : null}</div>
+    <div className="flex flex-wrap items-center gap-1.5">{chosen.map(n => <span key={n} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#F1F2F4] pl-3 pr-1 text-[13px] font-medium"><Flag country={n} width={18} />{n}
+      <IconButton icon="x" size={24} label={`Remove ${n}`} disabled={chosen.length < 2} onClick={() => setList(chosen.filter(x => x !== n))} /></span>)}
+      <Select variant="pill" label="Add a country" value="" options={COUNTRIES.filter(n => !chosen.includes(n)).map(n => ({ value: n, label: n, country: n }))} onChange={n => setList([...chosen, n])}
+        renderValue={() => <span className="inline-flex items-center gap-1.5 text-[13px]"><Icon name="plus" size={12} />Add a country</span>} /></div></div>;
   const control = type === 'boolean' || type === 'pbool'
     ? <Segmented size="sm" label={label} value={toYn(v ?? d)} options={YN} onChange={x => set(r, x === 'yes', x === 'yes' ? 'Yes' : 'No')} />
     : type === 'currency' ? <Select variant="pill" label={label} value={v || 'USD'} options={CURRENCIES.map(([value, desc, c]) => ({ value, label: value, desc, country: c }))} onChange={x => set(r, x, x)} />

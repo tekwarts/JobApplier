@@ -195,3 +195,9 @@ def test_owner_adds_admin_and_admin_ai_is_unlimited(client, monkeypatch):
     monkeypatch.setattr(db, "insert", insert)
     r = client.post("/v1/ai", json={"task": "answers", "system": "s", "user": "u", "schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}, "name": "x"}, headers={"authorization": "Bearer good"})
     assert r.status_code == 200 and calls == []
+
+
+def test_err_accepts_a_message_for_the_user():
+    from app.main import err
+    r = err("limit", 402, message="You have used this month’s JobFiller AI responses.")
+    assert r.status_code == 402 and b'"message"' in r.body and b'"limit"' in r.body

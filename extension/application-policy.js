@@ -24,7 +24,10 @@
       availability: { noticePeriod: '2 weeks', immediate: false, fullTime: true, contract: true, partTime: false,
         workHours: 'Monday to Friday, 9:00 AM – 5:00 PM; flexible when needed', commitment: 'Long term',
         backgroundCheck: true, drugScreening: true, referenceCheck: true },
-      eligibility: { legalAge: true, driversLicense: true, criminalConviction: false, governmentOfficial: false, securitiesLicense: false, regulatoryDiscipline: false, citizenship: '', otherPermanentResidence: 'None', otherResidence: 'None' },
+      eligibility: { legalAge: true, driversLicense: true, criminalConviction: false, debarred: false, governmentOfficial: false, securitiesLicense: false, regulatoryDiscipline: false, citizenship: '', otherPermanentResidence: 'None', otherResidence: 'None',
+        // Where you can work with no sponsorship (citizen, permanent resident, open permit); empty = where you live. Every
+        // other country follows sponsorshipElsewhere. visaStatus: your current visa or permit, said in free-text answers.
+        workCountries: [], sponsorshipElsewhere: true, visaStatus: '' },
       companies: {}, answers: [],
       technicalExperience: Object.fromEntries(TECHNOLOGIES.map(name => [name, { years: null }])),
     };
@@ -56,7 +59,31 @@
     delete value.finalSubmission; // replaced by automatic.submitForMe
     return value;
   }
-  const api = { defaults, merge, effective, TECHNOLOGIES };
+  // Plain facts about the candidate for JobFiller AI, so a free-text question about work rights, location, relocation,
+  // remote work, notice or pay is answered from what the user confirmed (never invented). No demographics, no contact data.
+  function factsFor(preferences, profile = {}) {
+    const p = effective(preferences, profile), e = p.eligibility || {}, m = p.employment || {}, a = p.availability || {}, c = p.compensation || {};
+    const yn = v => v === true ? 'yes' : v === false ? 'no' : '';
+    const home = profile.country || '', lives = [profile.city, profile.state, profile.country].filter(Boolean).join(', ');
+    const listed = (Array.isArray(e.workCountries) ? e.workCountries : []).filter(Boolean);
+    const homeFacts = p.countries?.[home];
+    const free = listed.length ? listed : home && homeFacts?.workAuthorized !== false && homeFacts?.requiresSponsorship !== true ? [home] : [];
+    const out = [];
+    if (lives) out.push(`Lives in: ${lives}`);
+    if (free.length) out.push(`Authorized to work without visa sponsorship in: ${free.join(', ')}`);
+    for (const [country, f] of Object.entries(p.countries || {})) if (!free.includes(country) && (listed.length ? !(country === 'United States' && JSON.stringify(f) === JSON.stringify(defaults().countries['United States'])) : country === home))
+      out.push(`${country}: authorized to work ${yn(f.workAuthorized) || 'unknown'}; needs sponsorship now ${yn(f.requiresSponsorship) || 'unknown'}, in future ${yn(f.futureSponsorship) || 'unknown'}`);
+    if (free.length) out.push(`Needs visa sponsorship to work in any other country: ${e.sponsorshipElsewhere === false ? 'no' : 'yes'}`);
+    if (e.citizenship) out.push(`Citizenship: ${e.citizenship}`);
+    if (e.visaStatus) out.push(`Current visa or permit: ${e.visaStatus}`);
+    out.push(`Open to relocating: ${yn(m.willingToRelocate) || 'unknown'}; remote ${yn(m.remote)}, hybrid ${yn(m.hybrid)}, in office ${yn(m.onsite)}; business travel ${yn(m.businessTravel)}`);
+    if (a.noticePeriod) out.push(`Notice period / start: ${a.noticePeriod}${a.immediate ? ' (can start immediately)' : ''}`);
+    if (c.expectedRange) out.push(`Salary expectation: ${c.expectedRange} ${c.currency || ''}`.trim());
+    if (m.securityClearance && !/^no$/i.test(m.securityClearance)) out.push(`Security clearance: ${m.securityClearance}`);
+    if (Array.isArray(profile.spokenLanguages) && profile.spokenLanguages.length) out.push(`Languages: ${profile.spokenLanguages.map(l => typeof l === 'string' ? l : [l.language || l.name, l.level].filter(Boolean).join(' ')).filter(Boolean).join(', ')}`);
+    return out.map(x => x.slice(0, 300)).slice(0, 20);
+  }
+  const api = { defaults, merge, effective, factsFor, TECHNOLOGIES };
   globalThis.ApplyKitPolicy = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

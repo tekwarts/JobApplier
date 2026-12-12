@@ -36,8 +36,9 @@ app.state.classifier = Classifier(VertexEmbedder())   # shared with the admin qu
 app.include_router(admin_router)
 
 
-def err(message: str, status: int, **extra) -> JSONResponse:
-    return JSONResponse({"error": message, **extra}, status_code=status)
+def err(error: str, status: int, /, **extra) -> JSONResponse:
+    # Positional-only, so a caller can pass its own `message=` (402 "limit" replies carry one for the user).
+    return JSONResponse({"error": error, **extra}, status_code=status)
 
 
 @app.get("/health")

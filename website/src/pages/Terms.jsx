@@ -12,7 +12,7 @@ export function Terms() {
 <p>JobFiller fills job application forms with information you provide, and can draft answers with AI. It never submits an application unless you press a submit button. You are responsible for checking every application before you send it, including anything drafted by AI, and for making sure it is true and accurate.</p>
 
 <h2>Your account</h2>
-<p>An account is optional. If you create one, you are responsible for activity under it. You must be at least 16 years old. You may delete your account at any time from the extension.</p>
+<p>A free JobFiller account is required to use the extension. You are responsible for activity under your account. You must be at least 16 years old. You may delete your account at any time from the extension.</p>
 
 <h2>Acceptable use</h2>
 <ul>

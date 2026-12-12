@@ -17,7 +17,7 @@ export function GoogleButton({ onClick, busy, className = '' }) {
     {busy ? 'Opening Google…' : 'Continue with Google'}</button>;
 }
 
-function SignedOut({ toast }) {
+export function SignedOut({ toast, gate = false }) {
   const [busy, setBusy] = useState(false);
   const signIn = async () => { setBusy(true); try { await ask({ type: 'account:sign-in' }); toast('Signed in. Your data is syncing.'); } catch (e) { toast(e.message); } finally { setBusy(false); } };
   // Benefits only: what signing in gives, never counts or limits.
@@ -25,8 +25,8 @@ function SignedOut({ toast }) {
     ['upload', 'Back up and sync', 'Profiles, résumés, answers and history, on every computer you sign in on.'],
     ['lock', 'Still private', 'Job-site passwords never leave this browser.']];
   return <section className="grid max-w-[640px] gap-6 rounded-[26px] bg-white p-8 shadow-card max-sm:p-5">
-    <div className="grid gap-2"><h2 className="m-0 text-[22px] font-bold tracking-[-.015em]">Sign in to JobFiller</h2>
-      <p className="m-0 text-sm text-ink-3">Optional. JobFiller fills applications without an account; signing in adds these.</p></div>
+    <div className="grid gap-2">{gate ? <Tile tone="blue" size={40}>J</Tile> : null}<h2 className="m-0 text-[22px] font-bold tracking-[-.015em]">Sign in to JobFiller</h2>
+      <p className="m-0 text-sm text-ink-3">A free JobFiller account is needed to fill applications. It takes one tap with Google.</p></div>
     <ul className="m-0 grid list-none gap-4 p-0">{perks.map(([icon, title, sub]) => <li key={title} className="flex gap-3.5"><Tile icon={icon} tone="blue" size={34} />
       <div><b className="block text-[14.5px] font-semibold">{title}</b><span className="text-[13px] text-ink-3">{sub}</span></div></li>)}</ul>
     <GoogleButton onClick={signIn} busy={busy} className="justify-self-start" />
@@ -70,6 +70,7 @@ function Plan({ S, toast }) {
 }
 
 // Backup & sync runs by itself while signed in (sync.js); there are no controls for it on this page.
+// Signed out, the whole window is this sign-in screen (App.jsx): JobFiller needs an account to be used.
 export function Account({ S, toast }) {
   const a = S.account, [del, setDel] = useState(false);
   // Fresh plan usage and a sync round whenever this page opens.

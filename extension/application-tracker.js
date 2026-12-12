@@ -33,7 +33,11 @@
     if (!title && context.jobTitle && context.jobTitle !== doc.title) title = clean(context.jobTitle);
     if (!title) title = clean(doc.querySelector('meta[property="og:title"]')?.content) || clean(doc.title.split(/\s+[-|–—·]\s+/)[0]);
     if (/^(?:my information|my experience|application questions|voluntary disclosures|self identify|review|apply|application|create account|sign in)$/i.test(title)) title = '';
-    let company = workday(loc.hostname) ? companyFromTitle(doc.title) || capital(loc.hostname.split('.')[0]) : clean(context.company) || companyFromTitle(doc.title);
+    // Workday: the posting's employer ("100 Salesforce, Inc." → "Salesforce"), else the page title's tail unless it is part
+    // of the job title itself ("Senior Member of Technical Staff - AI Research (SMTS)"), else the tenant name.
+    const legal = v => clean(String(v || '').replace(/^\d+\s+/, '').replace(/,?\s+(?:inc|llc|ltd|limited|corp|corporation|co|gmbh|plc|s\.?a\.?)\.?$/i, ''));
+    const tail = companyFromTitle(doc.title), heading = clean(doc.querySelector('[data-automation-id="jobPostingHeader"],[data-automation-id="jobTitleHeading"]')?.textContent || title);
+    let company = workday(loc.hostname) ? legal(context.company) || (tail && !heading.includes(tail) ? tail : '') || capital(loc.hostname.split('.')[0]) : clean(context.company) || companyFromTitle(doc.title);
     if (/^(?:workday|greenhouse|lever|ashby|workable|smartrecruiters|icims)$/i.test(company)) company = '';
     let location = clean(doc.querySelector('[data-automation-id="locations"] dd,[data-automation-id="locations"]')?.textContent).replace(/^locations?\s*/i, '');
     // Remember what the posting page showed for the later application steps of the same job in this tab.

@@ -4,7 +4,7 @@
     .toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9+]+/g, ' ').replace(/\bemploye+d\b/g, 'employed').trim();
   // Leading numbering ("8. ") and trailing qualifiers such as "(Canada)" or "(United States of America)" on Workday self-identification options are ignored.
   // "Prefer not to self-describe" is not a refusal (it opens a write-in), so "describe" is deliberately absent.
-  const isNonDisclosure = value => /^(?:(?:i )?(?:would )?(?:prefer|rather|choose|wish) not to (?:answer|respond|reply|say|disclose|share|self identify|provide|specify|state)(?: (?:this|that|my|the|any)(?: \w+){0,2})?|prefer not to say|(?:i )?(?:decline|choose not|elect not) to (?:answer|respond|disclose|self identify|state|specify|provide|share)(?: \w+){0,2}|(?:i )?(?:do not|don t|dont) (?:wish|want) to (?:answer|disclose|self identify|share|provide|specify|state)(?: \w+){0,2}|undisclosed|not disclosed|decline to state)$/.test(normalize(String(value ?? '').replace(/^\s*\d{1,2}\s*[.)]\s+/,'').replace(/(?:\s*\([^)]*\))+\s*$/,'')));
+  const isNonDisclosure = value => /^(?:not declared|undeclared|not disclosed|not specified|declined? to (?:state|answer|disclose|identify)|(?:i )?(?:would )?(?:prefer|rather|choose|wish) not to (?:answer|respond|reply|say|disclose|share|self identify|provide|specify|state)(?: (?:this|that|my|the|any)(?: \w+){0,2})?|prefer not to say|(?:i )?(?:decline|choose not|elect not) to (?:answer|respond|disclose|self identify|state|specify|provide|share)(?: \w+){0,2}|(?:i )?(?:do not|don t|dont) (?:wish|want) to (?:answer|disclose|self identify|share|provide|specify|state)(?: \w+){0,2}|undisclosed|not disclosed|decline to state)$/.test(normalize(String(value ?? '').replace(/^\s*\d{1,2}\s*[.)]\s+/,'').replace(/(?:\s*\([^)]*\))+\s*$/,'')));
   const fixedPrivate = new Set(['SEX','GENDER','GENDER_IDENTITY','SEXUAL_ORIENTATION','LGBTQ_IDENTIFICATION']);
   const COUNTRIES = Object.entries({canada:'Canada',canadian:'Canada','united states':'United States',usa:'United States','u s':'United States',american:'United States','united kingdom':'United Kingdom',australia:'Australia',germany:'Germany',india:'India'})
     .map(([name, country]) => [new RegExp(`\\b${name}\\b`), country]).concat([[/\b(?:in|for|to|or|and) (?:the )?us\b/, 'United States']]);
@@ -47,6 +47,7 @@
     if (/^(?:if (?:(?:the |your )?answer (?:to (?:the |this )?(?:above|previous|prior|preceding) question )?is |you (?:answered|selected|said) )?yes\b|if so\b|if applicable\b)/.test(q) && /\b(?:provide|explain|describe|details?|specify|list|elaborate|include|tell|disclose|indicate|attach|enter|share|state|upload)\b/.test(q)) return 'CONDITIONAL_DETAILS';
     if (/\b(?:consent|authorize|authorise|certify|attest|signature|acknowledge|agree to|accept the terms)\b/.test(q)) return 'LEGAL_CONSENT';
     if (/^(?:job )?(?:applicant |candidate )?(?:data protection|privacy|data privacy|gdpr)(?: notice| statement| policy| consent)?$/.test(q)) return 'LEGAL_CONSENT';
+    if (/\bcheck (?:this|the) box to (?:confirm|acknowledge|agree|accept)\b|\bconfirm the (?:statement|notice|information) above\b/.test(q)) return 'LEGAL_CONSENT';
     if (/^i accept$|^(?:yes )?i (?:have read and )?accept\b|^i understand (?:that|and)\b|^i (?:have read and )?understood?\b/.test(q)) return 'LEGAL_CONSENT';
     // "I have read the above statement." (CIBC's voluntary-survey notice) acknowledges a notice.
     if (/^i (?:have )?read (?:and understood? )?(?:the|this|these) (?:above |preceding |following )?(?:statement|notice|policy|information|terms|disclosure)s?\b/.test(q)) return 'LEGAL_CONSENT';
@@ -54,7 +55,7 @@
     // Attestations ("The information I have provided … is accurate and fully discloses …") are acknowledgements.
     if (/\b(?:information|answers|statements?|details)\b(?: \w+){0,4} provided\b.*\b(?:accurate|true|correct|complete)\b|\b(?:true|accurate) (?:and|&) (?:complete|correct)\b/.test(q)) return 'LEGAL_CONSENT';
     // "If I am not selected, I am interested in being considered for other similar roles" (talent pool).
-    if (/\b(?:considered|consideration) for (?:other|future|similar|additional)\b|\btalent (?:pool|community|network)\b|\b(?:interested|consider(?:ed)?|contact(?:ed)?)\b.*\b(?:other|future) (?:similar )?(?:job |career |employment )?(?:roles|positions|opportunities|openings|jobs)\b/.test(q)) return 'TALENT_POOL';
+    if (/\b(?:considered|consideration) for (?:other|future|similar|additional)\b|\btalent (?:pool|community|network)\b|\bregarding (?:other |future )(?:roles|positions|opportunities|openings|jobs)\b|\b(?:interested|consider(?:ed)?|contact(?:ed)?)\b.*\b(?:other|future) (?:similar )?(?:job |career |employment )?(?:roles|positions|opportunities|openings|jobs)\b/.test(q)) return 'TALENT_POOL';
     if (/^(?:did|have|do) you (?:include|included|provide|provided|add|added|attach|attached|share|shared|enter|entered|list|listed|submit|submitted)\b.*\b(?:linked ?in|github|git hub|portfolio|personal (?:website|site))\b/.test(q)) return 'PROFILE_LINK_INCLUDED';
     if (/\b(?:senior government officials?|government officials?|public officials?|foreign officials?|politically exposed|pep|sgo|government (?:employees?|employment|officers?))\b/.test(q)) return 'GOVERNMENT_OFFICIAL';
     if (/\b(?:senior commercial (?:person|persons|personnel)|scp)\b/.test(q)) return 'SENIOR_COMMERCIAL';
@@ -77,7 +78,7 @@
     if (/\bgender\b/.test(q)) return 'GENDER';
     if (/\b(?:sex|sex assigned at birth)\b/.test(q)) return 'SEX';
     if (/\bprotected veteran\b/.test(q)) return 'PROTECTED_VETERAN_STATUS';
-    if (/\bveteran\b|\bmilitary status\b/.test(q)) return 'VETERAN_STATUS';
+    if (/\bveterans?\b|\bmilitary status\b/.test(q)) return 'VETERAN_STATUS';
     if (/\bmilitary (?:service|history)\b|\barmed forces\b|\b(?:served|serving|serve) (?:in|with) (?:the )?(?:military|army|navy|air force|marines?|marine corps|coast guard|national guard|reserves?|space force|canadian forces)\b|\bnational guard\b|\bactive duty\b/.test(q)) return 'MILITARY_SERVICE';
     if (/\bdisabilit(?:y|ies)\b/.test(q)) return 'DISABILITY_STATUS';
     if (/\b(?:hispanic|latino|latina|latinx)\b/.test(q)) return 'HISPANIC_LATINO';
@@ -126,6 +127,7 @@
     if (/\b(?:background|reference) checks?\b/.test(q) || /\bbackground screening\b/.test(q)) return 'BACKGROUND_CHECK';
     if (/\bdrug\b/.test(q)) return 'DRUG_SCREENING';
     if (/\bsecurity clearance\b/.test(q)) return 'SECURITY_CLEARANCE';
+    if (/\bdebar(?:red|ment)\b|\bdeclared ineligible\b|\bexcluded from (?:any )?(?:federal|government) (?:contracts?|programs?|procurement)\b/.test(q)) return 'DEBARMENT';
     if (/\b(?:family|relatives|relationship)\b/.test(q)) return 'FAMILY_RELATIONSHIP';
     // "Who referred you?" / "Referrer's name" asks for a person, not Yes/No.
     if (/\bwho (?:referred|refer)\b|\b(?:name|email) of (?:the )?(?:person|employee|individual|referr\w*) (?:who )?refer|\breferr(?:er|ing (?:employee|person))(?: s)? (?:name|email|full name)\b|^referred by$|^referral name$|^referrer$/.test(q)) return 'REFERRER_NAME';
@@ -135,9 +137,15 @@
     if (/\b(?:types?|kinds?|sorts?) (?:s )?of (?:companies|employers|organi[sz]ations|businesses)\b/.test(q)) return 'UNKNOWN';
     if (/\b(?:ever worked|previously employed|previous employment|worked (?:at|for)|worked with (?:us|our (?:company|team|firm))\b|employed (?:by|at|with)|been employed|employee of|former employee|partner (?:at|of|with)|were you a partner|currently (?:work|employed)|current (?:associate|employee|team member|staff member)|paid employee|previously applied)\b/.test(q)) return 'PREVIOUS_EMPLOYMENT';
     if (/\b(?:highest degree|highest.*education|education level|highest qualification)\b/.test(q)) return 'EDUCATION_LEVEL';
+    // "When are you graduating? (month and year)": the end of your latest education.
+    if (/\bwhen (?:are|did|will|do) you (?:expect to )?graduat|\b(?:expected|anticipated) (?:graduation|completion)(?: date)?\b|\bgraduation (?:month|month and year)\b/.test(q) && !/\bhigh school\b/.test(q)) return 'GRADUATION_DATE';
+    // "Which university are you attending or did you last attend?" / "School name": the school itself, from education.
+    if (!/\bhigh school\b/.test(q) && (/\b(?:which|what|name of (?:the |your )?)\b.{0,30}\b(?:university|college|school|institution)\b.{0,40}\b(?:attend\w*|graduat\w*|stud(?:y|ied|ying)|enrolled)\b/.test(q) || /^(?:(?:your )?(?:school|university|college|institution)(?: name)?|name of (?:school|university|college|institution))$/.test(q))) return 'SCHOOL';
+    // "Do you have a minimum of 7 years of experience building software?": a Yes/No on total professional years.
+    if (/\b(?:minimum of|at least|more than|over|min) \d+\+? years?\b|\b\d+\+ years?\b/.test(q) && /\b(?:experience|worked|working)\b/.test(q) && /\b(?:software|engineering|professional|industry|developer|engineer|programming|coding|building|work)\b/.test(q) && !technology(q) && /^(?:do|did|have|has|are|is|can)\b/.test(q)) return 'PROFESSIONAL_EXPERIENCE';
     if (/\b(?:experience|how many years|years using|years with)\b/.test(q)) {
       if (/\bhow many years\b/.test(q) && /\b(?:directly related to|related to (?:this|the) (?:role|position|job)|relevant (?:to (?:this|the) (?:role|position))?|for (?:this|the) (?:role|position))\b/.test(q) && !technology(q)) return 'PROFESSIONAL_EXPERIENCE';
-      if (/\b(?:professional|full time|internship|software (?:development|engineering)|backend|frontend|full stack|ai engineering)\b/.test(q) && !technology(q)) return 'PROFESSIONAL_EXPERIENCE';
+      if (/\b(?:professional|industry|work|full time|internship|software (?:development|engineering)|backend|frontend|full stack|ai engineering)\b/.test(q) && !technology(q)) return 'PROFESSIONAL_EXPERIENCE';
       if (technology(q) || /\b(?:tools|technolog|programming|framework|cloud|database|ai assisted)\b/.test(q)) return 'TECHNOLOGY_EXPERIENCE';
     }
     if (/\b(?:why.*interested|interest.*company|why.*join)\b/.test(q)) return 'COMPANY_INTEREST';
@@ -225,7 +233,7 @@
     return null;
   }
   function optionMatch(option, answer) {
-    const a = normalize(answer), o = normalize(String(option ?? '').replace(/\s*\((?:canada|united states|usa|us|uk|united kingdom)\)\s*$/i,''));
+    const a = normalize(answer), o = normalize(String(option ?? '').replace(/\s*\((?:canada|united states(?: of america)?|usa|us|uk|united kingdom)\)\s*$/i,''));
     if (isNonDisclosure(answer)) return isNonDisclosure(option);
     if (o === a || o.replace(/ /g,'') === a.replace(/ /g,'')) return true;
     // Self-identification options are often phrased as statements, e.g. "I am not a protected veteran".
@@ -253,6 +261,7 @@
     GOVERNMENT_OFFICIAL:['eligibility','governmentOfficial','eligibility-preference',1], SENIOR_COMMERCIAL:['eligibility','seniorCommercialReferral','eligibility-preference',1],
     LEGAL_AGE:['eligibility','legalAge','eligibility-preference',1], DRIVERS_LICENSE:['eligibility','driversLicense','eligibility-preference',1],
     CRIMINAL_RECORD:['eligibility','criminalConviction','eligibility-preference',1],
+    DEBARMENT:['eligibility','debarred','eligibility-preference',1],
     RELOCATION:['employment','willingToRelocate','employment-preference'], NON_COMPETE:['employment','nonCompete','employment-preference'],
     SECURITY_CLEARANCE:['employment','securityClearance','employment-preference'],
     NOTICE_PERIOD:['availability','noticePeriod','availability-preference'], WORK_HOURS:['availability','workHours','availability-preference',0.9],
@@ -273,6 +282,8 @@
       if (answer === undefined || answer === null || answer === '') return result;
       const value = typeof answer === 'boolean' ? answer ? 'Yes' : 'No' : String(answer);
       let matches = optionTexts(options).filter(o => optionMatch(o,value));
+      // Schools listed per campus ("University of Washington - Seattle"): the campus where you studied.
+      if (!matches.length && intent === 'SCHOOL' && globalThis.ApplyKitAdapters) matches = optionTexts(options).filter(o => ApplyKitAdapters.matches(o, value, 'school', profile));
       if (!matches.length && options.length) { const near = optionFallback(options, value); if (near) matches = [near]; }
       result.resolvedAnswer = value; result.source = source; result.confidence = confidence;
       if (options.length && !matches.length) { result.reason = 'The configured answer has no matching available option.'; return result; }
@@ -305,6 +316,13 @@
         return result;
       }
       if (named && /^(?:are|is) you\b/.test(q)) return list.length ? done(list.includes(named) ? 'Yes' : 'No','citizenship-preference',saved.length ? 1 : 0.85) : result;
+      // "Are you a citizen, national or permanent resident of Iran, Cuba, North Korea or Syria?": Yes only if one of yours is listed.
+      const LISTED = ['Iran','Cuba','North Korea','Syria','Russia','Belarus','Venezuela','Sudan','Myanmar','China','Canada','United States','United Kingdom','India','Germany','Australia','Mexico','France'];
+      const several = LISTED.filter(c => new RegExp(`\\b${normalize(c)}\\b`).test(q));
+      if (several.length > 1 && /\b(?:are|is) you (?:a |an )?(?:citizen|national|permanent resident|resident)\b/.test(fullQ) && list.length) {
+        const pr = /\bpermanent resident\b/.test(fullQ) ? String(preferences.eligibility.otherPermanentResidence || '').split(/\s*[,;/]\s*/).filter(v => v && !/^none$/i.test(v)) : [];
+        return done([...list, ...pr].some(c => several.some(x => normalize(x) === normalize(c))) ? 'Yes' : 'No', 'citizenship-preference', saved.length ? 1 : 0.85);
+      }
       // Lists and free text ("Please list each country where you hold citizenship", "Nationality").
       if (!named && list.length) {
         const texts = optionTexts(options);
@@ -314,6 +332,33 @@
       }
     }
     const authorizationIntent = AUTHORIZATION.has(intent);
+    // Work rights for any country: your saved answers for that country, else your list of countries where you need no
+    // sponsorship (empty: where you live) and, everywhere else, your answer about sponsorship elsewhere.
+    const home = profile.country || '';
+    const workCountries = (Array.isArray(preferences.eligibility.workCountries) ? preferences.eligibility.workCountries : []).filter(Boolean);
+    const freeIn = workCountries.length ? workCountries : home && preferences.countries?.[home]?.workAuthorized !== false && preferences.countries?.[home]?.requiresSponsorship !== true ? [home] : [];
+    const defaultFacts = (globalThis.ApplyKitPolicy || policy).defaults().countries;
+    const rightsFor = c => {
+      const saved = preferences.countries?.[c];
+      // The built-in United States answers don't count once your list says where you can work.
+      if (saved && !(workCountries.length && !workCountries.includes(c) && JSON.stringify(saved) === JSON.stringify(defaultFacts[c]))) return saved;
+      if (!freeIn.length) return null;
+      if (freeIn.includes(c)) return { workAuthorized: true, requiresSponsorship: false, futureSponsorship: false, workPermitRequired: false };
+      const sponsor = preferences.eligibility.sponsorshipElsewhere !== false;
+      return { workAuthorized: false, requiresSponsorship: sponsor, futureSponsorship: sponsor, workPermitRequired: true };
+    };
+    // "Describe your legal right to work…" in a text box: one plain statement from those facts.
+    if (['WORK_AUTHORIZATION','VISA_SPONSORSHIP','FUTURE_SPONSORSHIP','WORK_PERMIT','IMMIGRATION_STATUS'].includes(intent) && !options.length && !context.combo && (context.inputType === 'textarea' || context.inputType === 'text' && /\b(?:describe|explain|details?|what (?:type|kind)|status|provide|list|specify|elaborate)\b/.test(fullQ)) && freeIn.length) {
+      const the = c => /^(?:United States|United Kingdom|Netherlands|Philippines|United Arab Emirates|Czech Republic|Dominican Republic|Bahamas)$/.test(c) ? 'the ' + c : c;
+      const list = l => (l = l.map(the), l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0]);
+      const facts = country ? rightsFor(country) : null, visa = String(preferences.eligibility.visaStatus || '').trim();
+      const citizen = String(preferences.eligibility.citizenship || '').trim();
+      const parts = [`I am authorized to work in ${list(freeIn)} without sponsorship${citizen ? ` (citizen of ${citizen})` : ''}.`];
+      if (visa) parts.push(`My current status: ${visa.replace(/\.$/, '')}.`);
+      if (country && !freeIn.includes(country)) parts.push(facts?.requiresSponsorship ? `I would need visa sponsorship to work in ${the(country)}.` : `I would not need visa sponsorship to work in ${the(country)}.`);
+      else if (!country) parts.push(preferences.eligibility.sponsorshipElsewhere !== false ? 'I would need visa sponsorship to work in other countries.' : 'I would not need visa sponsorship to work in other countries.');
+      return done(parts.join(' '), 'country-preference', 0.95);
+    }
     if(authorizationIntent&&!country){result.reason='Job jurisdiction is unknown; a Canadian answer cannot be assumed.';return result;}
     const allAnswers = [...(preferences.answers || []), ...(profile.customAnswers || []).map(a => ({ ...a, profileId:profile.id }))];
     const exact = allAnswers.filter(a => [a.question,...(a.aliases || [])].some(s => normalize(s) === q || normalize(s) === fullQ) && (!a.country || a.country === country) && (!authorizationIntent||a.country===country||!a.country&&country===(profile.country||preferences.location.country)) && (!a.company || normalize(a.company) === normalize(context.company)) && (!a.profileId || a.profileId === profile.id));
@@ -324,8 +369,8 @@
     if (identities.size > 1) { result.reason = 'Conflicting confirmed answers require review.'; return result; }
     if (preferred.length) return done(preferred[0].answer,'confirmed-question-answer',1);
     if (authorizationIntent) {
-      if (!country || !preferences.countries[country]) { result.reason = 'The job jurisdiction or country-specific answer is unknown.'; return result; }
-      const facts = preferences.countries[country];
+      const facts = country ? rightsFor(country) : null;
+      if (!facts) { result.reason = 'The job jurisdiction or country-specific answer is unknown.'; return result; }
       const key = {WORK_AUTHORIZATION:'workAuthorized',VISA_SPONSORSHIP:'requiresSponsorship',FUTURE_SPONSORSHIP:'futureSponsorship',IMMIGRATION_STATUS:'immigrationStatus',CITIZENSHIP:'citizenship',WORK_PERMIT:'workPermitRequired',TRAVEL_VISA:'travelVisaRequired'}[intent];
       if (intent === 'WORK_AUTHORIZATION' && /\bwithout sponsorship|no need for sponsorship|do not require.*sponsor|dont require.*sponsor|not require.*sponsor|no sponsorship\b/.test(q)) {
         return done(typeof facts.workAuthorized !== 'boolean' || typeof facts.requiresSponsorship !== 'boolean' || /future/.test(q) && typeof facts.futureSponsorship !== 'boolean' ? null : facts.workAuthorized && !facts.requiresSponsorship && (!/future/.test(q) || !facts.futureSponsorship),'country-preference');
@@ -391,6 +436,17 @@
       return r;
     }
     if (intent === 'CURRENT_RESIDENCE') {
+      // "Are you based in a EU or equivalent timezone?" / "Are you located in the US?": a Yes/No on where you live.
+      const nationNow = profile.country || preferences.location?.country || '';
+      const REGIONS = { eu: /\b(?:eu|europe|european(?: union)?|emea|cet|cest)\b/, us: /\b(?:us|usa|u s|united states|america|north america)\b/, canada: /\b(?:canada|north america)\b/, uk: /\b(?:uk|united kingdom|britain)\b/ };
+      const EU = /^(?:austria|belgium|bulgaria|croatia|cyprus|czech(?:ia| republic)|denmark|estonia|finland|france|germany|greece|hungary|ireland|italy|latvia|lithuania|luxembourg|malta|netherlands|poland|portugal|romania|slovakia|slovenia|spain|sweden)$/i;
+      if (/^(?:are|do) you (?:currently )?(?:based|located|living|live|reside|residing)\b/.test(q) && nationNow && (!options.length || optionTexts(options).some(o => /^(?:yes|no)\b/i.test(o)))) {
+        const where = Object.entries(REGIONS).filter(([, re]) => re.test(q)).map(([k]) => k);
+        if (where.length) {
+          const mine = { eu: EU.test(nationNow), us: nationNow === 'United States', canada: nationNow === 'Canada', uk: nationNow === 'United Kingdom' };
+          return done(where.some(k => mine[k] || (k === 'us' && /north america/.test(q) && mine.canada)), 'profile-location', 0.95);
+        }
+      }
       const city = profile.city || preferences.location?.city, region = profile.state || preferences.location?.state, nation = profile.country || preferences.location?.country;
       const texts = optionTexts(options);
       // Choice lists name a country ("US / Canada / Other") or a region; free text gets the full place.
@@ -463,12 +519,26 @@
         return done(context.inputType === 'date' ? String(context.today || new Date().toISOString()).slice(0,10) : 'Immediately','availability-preference',0.95);
       if (key === 'earliestStartDate' && /^(?:are|will|can|could|would|do|is) you\b/.test(q) && !a.earliestStartDate) return done(a.immediate,'availability-preference');
       // "How soon would you be available to start?" with a notice period and no fixed date: the notice period.
-      if (key === 'earliestStartDate' && !a.earliestStartDate && a.immediate !== true && a.noticePeriod && /\bhow soon\b|\bnotice\b/.test(q)) return done(a.noticePeriod,'availability-preference',0.9);
+      if (key === 'earliestStartDate' && !a.earliestStartDate && a.immediate !== true && a.noticePeriod && /\bhow soon\b|\bnotice\b|\bwhen (?:can|could|would) you (?:start|begin|join)\b/.test(q)) return done(!options.length && /^\d/.test(a.noticePeriod) && /\bwhen\b/.test(q) ? `In ${a.noticePeriod}` : a.noticePeriod,'availability-preference',0.9);
       return done(a[key],'availability-preference');
     }
     if (intent === 'BACKGROUND_CHECK' || intent === 'DRUG_SCREENING') {
       if (/drug/.test(q) && /background/.test(q)) return done(typeof preferences.availability.backgroundCheck !== 'boolean' || typeof preferences.availability.drugScreening !== 'boolean' ? null : preferences.availability.backgroundCheck && preferences.availability.drugScreening,'screening-willingness');
       return done(preferences.availability[intent === 'BACKGROUND_CHECK'?'backgroundCheck':'drugScreening'],'screening-willingness');
+    }
+    if (intent === 'GRADUATION_DATE') {
+      const ends = (profile.education || []).filter(e => /^\d{4}(?:-\d{2})?/.test(String(e.endDate || ''))).sort((x, y) => String(y.endDate).localeCompare(String(x.endDate)));
+      const end = String(ends[0]?.endDate || ''); if (!end) return result;
+      const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      const [y, m] = end.split('-'), text = m ? `${MONTHS[Number(m) - 1]} ${y}` : y;
+      if (!options.length) return done(text, 'completed-education', 0.92);
+      const texts = optionTexts(options), pick = texts.find(t => normalize(t) === normalize(text)) || texts.find(t => normalize(t) === y) || texts.find(t => new RegExp(`\\b${y}\\b`).test(t));
+      return pick ? done(pick, 'completed-education', 0.9) : result;
+    }
+    if (intent === 'SCHOOL') {
+      const schools = (profile.education || []).filter(e => e.school);
+      const latest = schools.find(e => e.current) || [...schools].sort((x, y) => String(y.endDate || '').localeCompare(String(x.endDate || '')))[0];
+      return latest ? done(latest.school, 'completed-education', 0.92) : result;
     }
     if (intent === 'EDUCATION_LEVEL') {
       const today=(context.today || new Date().toISOString());
@@ -488,6 +558,8 @@
       const explicit = preferences.employment[category+'Years'];
       if (explicit !== undefined && explicit !== '') return done(explicit,'confirmed-experience-duration',1);
       if (!profile.historyConfirmed || category !== 'professional') return result;
+      const atLeast = /^(?:do|did|have|has|are|is|can)\b/.test(q) && /(\d+)\+? years?/.exec(q);
+      if (atLeast) return done(professionalYears((profile.workHistory || []).filter(e => !/intern/.test(normalize(e.employmentType || e.title))),context.now) >= Number(atLeast[1]),'confirmed-history-union',0.9);
       return done(professionalYears((profile.workHistory || []).filter(e => !/intern/.test(normalize(e.employmentType || e.title))),context.now),'confirmed-history-union',0.9);
     }
     if (intent === 'TECHNOLOGY_EXPERIENCE') {

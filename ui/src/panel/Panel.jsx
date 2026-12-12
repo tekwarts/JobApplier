@@ -12,13 +12,14 @@ async function openWindow(hash) {
   const [existing] = await chrome.tabs.query({ url: base + '*' }).catch(() => []);
   if (existing) { await chrome.tabs.update(existing.id, { url, active: true }); await chrome.windows.update(existing.windowId, { focused: true }).catch(() => {}); } else await chrome.tabs.create({ url });
 }
-const KEYS = ['profiles', 'selectedProfile', 'applications', 'applicationPreferences'];
+const KEYS = ['profiles', 'selectedProfile', 'applications', 'applicationPreferences', 'account'];
+const accountsOn = () => Boolean(globalThis.ApplyKitConfig?.supabaseUrl && globalThis.ApplyKitConfig?.supabaseAnonKey);
 
 function useApplyKit() {
   const [data, setData] = useState({ profiles: [], selectedProfile: '', applications: [], applicationPreferences: {} });
   const [tab, setTab] = useState(null), [status, setStatus] = useState(null), [others, setOthers] = useState([]), [loaded, setLoaded] = useState(false);
   const scanned = useRef(0);
-  const load = useCallback(async () => { const g = await chrome.storage.local.get(KEYS); setData({ profiles: g.profiles || [], selectedProfile: g.selectedProfile || '', applications: g.applications || [], applicationPreferences: g.applicationPreferences || {} }); }, []);
+  const load = useCallback(async () => { const g = await chrome.storage.local.get(KEYS); setData({ profiles: g.profiles || [], selectedProfile: g.selectedProfile || '', applications: g.applications || [], applicationPreferences: g.applicationPreferences || {}, account: g.account || null, ready: true }); }, []);
   const refresh = useCallback(async () => {
     const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
     let s = t?.id && /^https?:/.test(t.url || '') ? await send(t.id, { type: 'applykit:auto-status' }) : null;
@@ -83,10 +84,14 @@ export function Panel() {
       <IconButton icon="panel" label="Open JobFiller" onClick={() => openWindow('')} /></div>;
 
   let body;
+  // JobFiller needs a signed-in account: signed out, the panel only offers Google sign-in.
+  if (data.ready && accountsOn() && !data.account) return <div className="flex min-h-screen min-w-[320px] flex-col items-center justify-center gap-4 bg-canvas p-6 text-center text-ink">
+    <Tile tone="blue" size={40}>J</Tile><div className="grid gap-1.5"><b className="text-[17px]">Sign in to JobFiller</b><span className="text-[13px] text-ink-3">A free account is needed to fill applications.</span></div>
+    <Button onClick={async () => { const r = await chrome.runtime.sendMessage({ type: 'account:sign-in' }).catch(e => ({ error: e.message })); if (!r?.ok && r?.error && !/cancel/i.test(r.error)) toast(r.error); }}>Continue with Google</Button></div>;
   if (searching) body = query.trim() ? (results.length ? <List>{results.map((r, i) => <Row key={i} title={r.label} desc={String(r.value).slice(0, 140)} onClick={() => r.open ? openWindow('applications') : copy(r.value, r.label)}>
       <span className="text-xs font-semibold text-accent">{r.open ? 'Open' : 'Copy'}</span></Row>)}</List> : <Empty>Nothing matches “{query}”.</Empty>)
     : <Empty>Type to find your email, a link, a saved answer or an application. Click copies it.</Empty>;
-  else if (!loaded) body = <div className="grid gap-3"><div className="h-6 w-2/3 animate-pulse rounded bg-tint" /><div className="h-24 animate-pulse rounded-2xl bg-tint" /></div>;
+  else if (!loaded || !data.ready) body = <div className="grid gap-3"><div className="h-6 w-2/3 animate-pulse rounded bg-tint" /><div className="h-24 animate-pulse rounded-2xl bg-tint" /></div>;
   else if (!web || !s) {
     const strip = u => String(u).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
     const list = profile ? [[profile.email, 'Email', 'mail'], [profile.phone, 'Phone', 'phone'], [profile.linkedin && strip(profile.linkedin), 'LinkedIn', 'link', profile.linkedin], [profile.github && strip(profile.github), 'GitHub', 'code', profile.github], [profile.portfolio && strip(profile.portfolio), 'Website', 'globe', profile.portfolio]].filter(([v]) => v) : [];

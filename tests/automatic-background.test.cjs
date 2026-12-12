@@ -1,10 +1,11 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-function harness({enabled=true,granted=true}={}){
+function harness({enabled=true,granted=true,signedOut=false}={}){
  const listeners=[],registrations=[],external=[];
  const state={applicationPreferences:{automatic:{enabled}},profiles:[{id:'java',name:'Java',resumeId:'java-pdf'},{id:'python',name:'Python',resumeId:'python-pdf'}],selectedProfile:'java',resumeSelections:{java:'alternate-pdf'}};
  const chrome={runtime:{id:'fixture',getURL:p=>'chrome-extension://fixture/'+p,onMessage:{addListener:fn=>listeners.push(fn)},onMessageExternal:{addListener:fn=>external.push(fn)},getManifest:()=>({version:'4.0.0'})},storage:{local:{setAccessLevel:async()=>{},get:async()=>state,set:async update=>Object.assign(state,update)}},permissions:{getAll:async()=>({origins:granted?['https://jobs.ashbyhq.com/*']:[]}),contains:async()=>granted},scripting:{getRegisteredContentScripts:async()=>[],unregisterContentScripts:async()=>{},registerContentScripts:async values=>registrations.push(...values)},tabs:{onUpdated:{addListener(){}},onRemoved:{addListener(){}},query:async()=>[],sendMessage:async()=>{}}};
  const session={};chrome.storage.session={get:async key=>({[key]:session[key]}),set:async update=>Object.assign(session,update),remove:async keys=>[].concat(keys).forEach(k=>delete session[k])};
  const context=vm.createContext({chrome,console,URL,crypto:globalThis.crypto});context.importScripts=(...names)=>names.forEach(n=>vm.runInContext(fs.readFileSync('extension/'+n,'utf8'),context));vm.runInContext(fs.readFileSync('extension/background.js','utf8'),context);
+ if(!signedOut)context.signedIn=async()=>true;
  context.ApplyKitResumeStore.get=async id=>({id,name:id+'.pdf',type:'application/pdf',size:3,data:'YWJj'});
  const sender={id:'fixture',tab:{id:7},url:'https://jobs.ashbyhq.com/example/application'};
  const request=(message,from=sender)=>new Promise(resolve=>{let pending=false;for(const l of listeners)if(l(message,from,resolve)===true)pending=true;if(!pending)resolve();});context.ApplyKitResumeStore.list=async()=>[{id:'java-pdf',name:'java-pdf.pdf'}];const ext=(message,from)=>new Promise(resolve=>{let pending=false;for(const l of external)if(l(message,from,resolve)===true)pending=true;if(!pending)resolve();});return{state,registrations,request,sender,session,ext,chrome};
@@ -116,4 +117,25 @@ test('the website may only ask whether JobFiller is installed and open a few Job
  assert.equal((await h.ext({type:'site:open',page:'../../evil'},site)).ok,false,'only listed pages');
  assert.equal((await h.ext({type:'site:ping'},{origin:'https://evil.example',url:'https://evil.example/'})).ok,false,'other sites are refused');
  assert.equal((await h.ext({type:'application:auto-profile'},site)).ok,false,'nothing else is reachable from the site');
+});
+
+test('signed out of JobFiller: pages get no profile, the dock asks to sign in, and the popup fill refuses',async()=>{
+ const {request}=harness({signedOut:true});
+ const reply=await request({type:'application:auto-profile',key:'Ashby'});
+ assert.deepEqual({...reply.result},{enabled:false,reason:'signin'});assert.equal(JSON.stringify(reply).includes('Java'),false);
+ const login=await request({type:'application:workday-credentials'},{id:'fixture',tab:{id:7},url:'https://acme.wd1.myworkdayjobs.com/en-US/careers/apply'});
+ assert.deepEqual({...login.result},{enabled:false,reason:'signin'});
+ const fill=await request({type:'application:fill',tabId:7,profileId:'java'},{id:'fixture',url:'chrome-extension://fixture/app/panel.html'});
+ assert.equal(fill.ok,false);assert.match(fill.error,/Sign in/);
+});
+
+test('the bundled sample profile never wins over your own profile, unless you pick it for the job',async()=>{
+ const h=harness();h.state.profiles=[{id:'mock-alex-morgan',name:'Senior Data Engineer',resumeId:'mock-pdf'},{id:'mine',name:'Senior Software Engineer',resumeId:'mine-pdf'}];
+ h.state.selectedProfile='mock-alex-morgan';h.state.resumeSelections={};h.state.applications=[{key:'jobs.ashbyhq.com/acme/1',profileId:'mock-alex-morgan',status:'In progress'}];
+ const top={...h.sender,frameId:0};
+ let r=(await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/1',title:'Senior AI Data Platform Engineer'}},top)).result;
+ assert.equal(r.profile.id,'mine');assert.equal(r.ask,false);
+ await h.request({type:'application:select-profile',profileId:'mock-alex-morgan'},top);
+ r=(await h.request({type:'application:auto-profile',job:{key:'jobs.ashbyhq.com/acme/1',title:'Senior AI Data Platform Engineer'}},top)).result;
+ assert.equal(r.profile.id,'mock-alex-morgan');assert.equal(r.choice.reason,'picked');
 });

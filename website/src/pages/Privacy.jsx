@@ -12,8 +12,7 @@ export function Privacy() {
 
 <h2>The short version</h2>
 <ul>
-  <li>Without an account, everything stays in your browser. We receive nothing.</li>
-  <li>An account is optional. If you sign in with Google, we store your name, email and profile photo, plus anything you choose to sync.</li>
+    <li>Using JobFiller requires a free account. When you sign in with Google, we store your name, email and profile photo, plus anything you choose to sync.</li>
   <li>We never sell your data, show ads, or use your data to train AI models.</li>
   <li>Job-site passwords never leave your browser.</li>
   <li>You can delete your account and all its cloud data from inside the extension at any time.</li>

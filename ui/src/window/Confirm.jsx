@@ -62,7 +62,7 @@ export function ConfirmProfile({ open, p, S, act, onClose, onEdit }) {
     { id: 'details', title: 'Your details', icon: 'user', tone: 'blue', note: 'Read from your CV. Fix anything that’s wrong; it saves as you go.' },
     { id: 'history', title: 'Experience & education', icon: 'bag', tone: 'amber', note: 'Employers see these dates, titles and schools exactly as listed. Tap any entry to fix it.' },
     ...topics(country).map(([id, title, icon, tone, rows]) => ({ id, title, icon, tone, rows,
-      note: id === 'rights' ? `For jobs in ${country}. These are asked on almost every application.` : id === 'private' ? 'Always “Prefer not to say” unless you write your own answer.' : 'Each one already has an answer. Change any that isn’t right for you.' })),
+      note: id === 'rights' ? `Asked on almost every application. With these, JobFiller answers right-to-work questions for a job in any country.` : id === 'private' ? 'Always “Prefer not to say” unless you write your own answer.' : 'Each one already has an answer. Change any that isn’t right for you.' })),
     { id: 'done', title: 'All set', icon: 'check', tone: 'green' },
   ];
   const step = steps[Math.min(at, steps.length - 1)], last = at >= steps.length - 1;
@@ -72,10 +72,11 @@ export function ConfirmProfile({ open, p, S, act, onClose, onEdit }) {
   const savedMissing = Object.keys(REQUIRED).filter(k => !String(p[k] ?? '').trim());
   const missing = Object.keys(REQUIRED).filter(k => !String(cur(k)).trim()), stuck = step.id === 'details' && missing.length > 0;
   const dirty = details.dirty || answers.dirty, busy = details.busy || answers.busy;
-  const next = async () => { await details.save(); await answers.save(); setAt(at + 1); };
+  // Passing the Experience & education step confirms the history: years-of-experience questions are then answered from it.
+  const next = async () => { await details.save(); await answers.save(); if (step.id === 'history' && !p.historyConfirmed) await act.saveProfile(p.id, { historyConfirmed: true }, 'Experience confirmed'); setAt(at + 1); };
   const listOf = k => { const v = details.val(k, p[k]); return Array.isArray(v) ? v : []; };
   const close = () => { setAt(0); details.discard(); answers.discard(); onClose(); };
-  const confirm = async () => { await act.saveProfile(p.id, { confirmedAt: new Date().toISOString() }, `${role(p)} confirmed`); close(); };
+  const confirm = async () => { await act.saveProfile(p.id, { confirmedAt: new Date().toISOString(), historyConfirmed: true }, `${role(p)} confirmed`); close(); };
 
   const body = step.id === 'details' ? <Grid cols={6}>
       {field('firstName', 'First name', 'user', 3)}{field('lastName', 'Last name', 'user', 3)}

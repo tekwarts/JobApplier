@@ -38,3 +38,10 @@ test('degree levels match options worded "… or Equivalent" (eBay / Phenom)', (
   assert.equal(A.matches('Masters Degree or Equivalent', 'Bachelor of Science', 'degree'), false);
   assert.equal(A.matches('Doctorate or Equivalent', 'PhD', 'degree'), true);
 });
+test('a school listed per campus matches the campus where you studied, or the main campus', () => {
+  const A = require('../extension/adapters.js'), profile = { education: [{ school: 'University of Washington', location: 'Seattle, WA' }] };
+  assert.equal(A.matches('University of Washington - Seattle', 'University of Washington', 'answer', profile), true);
+  assert.equal(A.matches('University of Washington - Bothell', 'University of Washington', 'answer', profile), false);
+  assert.equal(A.matches('Washington University in Saint Louis', 'University of Washington', 'answer', profile), false);
+  assert.equal(A.matches('Rutgers University (Main Campus)', 'Rutgers University', 'answer', {}), true);
+});

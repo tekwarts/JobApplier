@@ -10,7 +10,7 @@ import { AddProfile, Profiles } from './Profiles.jsx';
 import { Common } from './Common.jsx';
 import { Accounts } from './Accounts.jsx';
 import { History } from './History.jsx';
-import { Account, accountsOn } from './Account.jsx';
+import { Account, SignedOut, accountsOn } from './Account.jsx';
 
 const PANE_OF = { profiles: 'profiles', about: 'profiles', resumes: 'profiles', home: 'profiles', overview: 'profiles', story: 'profiles', compare: 'profiles',
   common: 'common', work: 'common', looking: 'common', private: 'common', facts: 'common',
@@ -36,6 +36,8 @@ export function App() {
   useEffect(() => { const on = () => { const r = parse(location.hash); setRoute(r); if (r.add) { setAdding(true); history.replaceState(null, '', '#profiles'); } }; on(); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
   useEffect(() => { document.title = TITLES[route.pane] + ' · JobFiller'; }, [route.pane]);
   if (!S) return <div className="min-h-screen bg-canvas" />;
+  // JobFiller needs a signed-in account: until then the window is only the sign-in screen.
+  if (accountsOn() && !S.account) return <div className="grid min-h-screen place-items-center bg-canvas p-4 text-ink"><SignedOut toast={toast} gate /></div>;
   const curProfile = S.profiles.find(p => p.id === route.profile) || S.profiles.find(p => p.id === S.selectedProfile) || S.profiles[0];
   const link = (pane, label, icon, count, attn) => <a href={'#' + pane} aria-current={route.pane === pane ? 'page' : undefined}
     className={cx('flex h-[38px] items-center gap-2.5 rounded-[10px] px-2.5 text-sm no-underline transition', route.pane === pane ? 'bg-white font-semibold text-ink shadow-[0_0_0_1px_#E8E8E5,0_1px_3px_rgba(16,24,40,.05)]' : 'text-[#2A2E36] hover:bg-[#EFEFEC]')}>

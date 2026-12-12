@@ -12,7 +12,7 @@ const JOB_SEEKING = [
 const PRODUCT = [
   ['Do the work, then step aside.', 'JobFiller fills every page; you make the decisions. Nothing is sent until you’ve seen it, and one click stops anything.'],
   ['AI should sound like you, and say when it’s AI.', 'Answers come from your résumé and the job post, and each one is marked AI. Questions about gender, race, disability, veterans, signatures and consent never go to AI.'],
-  ['Private by default.', 'Your résumé is read on your computer. Without an account nothing leaves your browser. No ads, nothing sold, and your data never trains AI models.'],
+  ['Private by default.', 'Your résumé is read on your computer. Job-site passwords never leave your browser. No ads, nothing sold, and your data never trains AI models.'],
   ['Fewer clicks, fewer settings.', 'The best tool gets out of the way. If something needs a manual, we make it simpler instead.'],
   ['Free where it counts.', 'Autofill and submission are free and unlimited on every site, for everyone.'],
 ];

@@ -16,6 +16,8 @@
   // them, so they are asked in the dock when the profile has no answer.
   const PLACEHOLDER_BUTTON=/^(?:select|choose|pick)(?: an?| one| your)?(?: option| answer| one)?\.{0,3}$/i;
   function fields(){
+    // Custom radios (SmartRecruiters <spl-radio> in <spl-radio-group>) with no role="radiogroup": their shared parent is the group.
+    for(const r of E.all('[role="radio"]'))if(!r.closest('[role="radiogroup"],[data-applykit-radiogroup]')){const p=r.parentElement;if(p&&[...p.children].filter(c=>c.getAttribute('role')==='radio').length>1)p.setAttribute('data-applykit-radiogroup','');}
     for(const b of E.all('button[type="button"]:not([data-applykit-listbox])'))if(!b.closest('[data-applykit-ui]')&&PLACEHOLDER_BUTTON.test(String(b.textContent||'').replace(/^[\s\-–—_.:·•]+|[\s\-–—_.:·•]+$/g,'')))b.setAttribute('data-applykit-listbox','');
     return E.all('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed],button[aria-haspopup="listbox"],button[data-applykit-listbox]');
   }
@@ -29,14 +31,18 @@
     const file=nodes.some(el=>el.type==='file'&&ApplyKitRules.fileKind([E.label(el),el.id,el.name].join(' '),0))||Boolean(globalThis.ApplyKitUpload?.candidates().length);
     const contact=nodes.filter(el=>E.visible(el)&&['firstName','fullName','email','phone'].includes(ApplyKitRules.classify(E.label(el),el.autocomplete||'')||ApplyKitAdapters.alias(el.name||el.id)));
     // Workday's SPA has no <form>: applyFlowPage wraps every application step.
-    const container=document.querySelector('form,[class*="application"],[data-automation-id="jobApplicationPage"],[data-automation-id="applyFlowPage"]');
+    // SmartRecruiters (and other web-component forms) keep the form inside shadow roots.
+    const CONTAINER='form,[class*="application"],[data-automation-id="jobApplicationPage"],[data-automation-id="applyFlowPage"]';
+    const container=document.querySelector(CONTAINER)||(nodes.length?E.all(CONTAINER)[0]:null);
     const screening=nodes.some(el=>E.visible(el)&&!['search','password','hidden','submit','reset'].includes(el.type)&&!/^search\b/i.test(E.label(el))&&!el.closest('header,[data-automation-id="utilityMenu"],[data-automation-id="globalNavigation"]'));
     // On a known job platform, its sign-in step belongs to the application too (iCIMS: /jobs/<id>/<title>/login).
-    const continuation=Boolean(selection)||ApplyKitAdapters.detect(location.hostname,document,location)!=='Standard form'&&/apply|application|\/jobs\/\d+\/[^/]+\/(?:login|candidate)\b/i.test(location.pathname);
+    const continuation=Boolean(selection)||ApplyKitAdapters.detect(location.hostname,document,location)!=='Standard form'&&/apply|application|\/publication\/|\/screening\b|\/jobs\/\d+\/[^/]+\/(?:login|candidate)\b/i.test(location.pathname); // SmartRecruiters: /oneclick-ui/…/publication/<id>/screening
     // Experience steps can show only Add buttons (Workday "My Experience", Workable profile sections).
     const repeatable=Boolean(document.querySelector('[role="group"][aria-labelledby$="-section"] [data-automation-id="add-button"],[data-ui="experience"] [data-ui="add-section"],[data-ui="education"] [data-ui="add-section"]'));
     if(!jobApplication(file||repeatable))return false;
-    return file||repeatable||contact.length>=2&&Boolean(container)||Boolean(container)&&screening&&continuation;
+    // A known ATS host needs no <form> around its contact fields (SmartRecruiters' web components have none).
+    const known=ApplyKitAdapters.detect(location.hostname,document,location)!=='Standard form';
+    return file||repeatable||contact.length>=2&&(Boolean(container)||known)||(Boolean(container)||known)&&screening&&continuation;
   }
   // JobFiller runs on every website by default, so a contact form alone (sign-up, checkout, newsletter) must not
   // receive profile data: outside known ATS platforms, the page has to look like a job application.
@@ -133,7 +139,9 @@
     if(choice&&choice.reason!=='default')return;
     const M=globalThis.ApplyKitProfileMatch,title=context?.jobTitle||ApplyKitPageContext?.fromDocument?.(document,location,document.referrer)?.jobTitle;
     if(!ui||!M||!title||profileList.length<2||suggested.has(location.pathname))return;
-    const match=M.best(profileList,title);if(!match||match.profile.id===activeProfile)return;
+    // The bundled sample profile is never suggested over a profile of your own.
+    const own=profileList.filter(p=>!p.sample);if(own.length<2)return;
+    const match=M.best(own,title);if(!match||match.profile.id===activeProfile)return;
     suggested.add(location.pathname);
     // Before filling, the better résumé simply becomes the offer: one tap fills with it. The ⋯ menu still lists the others.
     if(ui.state.kind==='offer'){ui.set({...ui.state,version:versionName(match.profile),best:true,bestId:match.profile.id});return;}
@@ -273,7 +281,7 @@
     if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.length)return null;const now=clean(E.displayValue(el)||''),picked=new Set(c.multi?c.chosen:[now]);
       const list=c.labels.map(label=>({label:label.slice(0,80),on:picked.has(label)}));list.multi=c.multi;return list;}
     if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!placeholderOption(o.textContent));return opts.length&&opts.length<=200?opts.map(o=>({label:o.textContent.trim().slice(0,80),on:o.selected&&el.value!==''})):null;}
-    if(el.type==='radio'){const peers=radioPeers(el).filter(r=>E.visible(r)||r.labels?.[0]&&E.visible(r.labels[0]));return peers.length>1&&peers.length<=12?peers.map(r=>({label:clean(E.label(r)).slice(0,300)||r.value,on:r.checked})):null;}
+    if(el.type==='radio'||el.getAttribute?.('role')==='radio'){const peers=radioPeers(el).filter(r=>E.visible(r)||r.labels?.[0]&&E.visible(r.labels[0]));return peers.length>1&&peers.length<=12?peers.map(r=>({label:optionLabel(r).slice(0,300)||r.value,on:r.checked??r.getAttribute('aria-checked')==='true'})):null;}
     return null;
   }
   // index: one option; an array of indexes: the ticked options of a multi-select (others are un-ticked).
@@ -312,8 +320,8 @@
     const toggles=toggleButtons(el);
     if(toggles){const b=toggles[index];if(!b)return;label=clean(b.textContent);b.click();for(const m of toggles){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);}}
     else if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));const o=opts[index];if(!o)return;label=o.textContent.trim();setValue(el,o.value);}
-    else{const peers=radioPeers(el).filter(r=>E.visible(r)||r.labels?.[0]&&E.visible(r.labels[0]));const r=peers[index];if(!r)return;label=clean(E.label(r))||r.value;r.click();}
-    for(const m of el.type==='radio'?radioPeers(el):[el]){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);state.machineParsed.delete(m);}
+    else{const peers=radioPeers(el).filter(r=>E.visible(r)||r.labels?.[0]&&E.visible(r.labels[0]));const r=peers[index];if(!r)return;label=optionLabel(r)||r.value;r.click();}
+    for(const m of el.type==='radio'||el.getAttribute?.('role')==='radio'?radioPeers(el):[el]){state.manual.add(m);state.manualKeys.add(E.identity(m));state.touched.add(m);state.machineParsed.delete(m);}
     const question=clean(E.questionFor(el)||item.question);
     if(remember&&question&&label){remembered.add(question);send({type:'application:save-answer',question,answer:label,country:context?.country||null}).catch(()=>{});}
     else if(label)recordLearn(el,label);
@@ -324,7 +332,18 @@
   const PROVENANCE={'level-salary-default':'A typical figure for this level, not one you gave','profile-evidence':'From your résumé'};
   const isEssay=el=>el?.tagName==='TEXTAREA'||el?.isContentEditable;
   const inlineable=el=>el&&el.tagName==='INPUT'&&/^(text|email|tel|url|number|)$/i.test(el.type||'')&&!el.closest('[role="combobox"]')&&!el.getAttribute('role')&&!el.readOnly;
-  function prefillFor(el){const r=resolutionsById.get?.(E.identity(el));const v=r?.resolvedAnswer;return v!=null&&typeof v!=='object'&&String(v).trim()?String(v).trim().slice(0,200):'';}
+  // The site's own message for a field it rejected ("Enter a phone number in the valid format…"), when it shows one.
+  function siteError(el){
+    const ids=[el.getAttribute('aria-errormessage'),...String(el.getAttribute('aria-describedby')||'').split(/\s+/)].filter(Boolean);
+    const near=el.closest('[data-automation-id^="formField"],.ashby-application-form-field-entry,.application-question,.field,fieldset,[role="group"]');
+    const nodes=[...ids.map(id=>document.getElementById(id)),...(near?near.querySelectorAll('[role="alert"],[data-automation-id="errorMessage"],[class*="error-message"],[class*="errorMessage"],.error'):[])].filter(n=>n&&E.visible(n));
+    const t=nodes.map(n=>n.textContent.replace(/\s+/g,' ').trim()).find(x=>x&&x.length<200&&/\w/.test(x));
+    return t?t.replace(/^error:?\s*/i,''):'';
+  }
+  // The dock's answer box starts with what JobFiller would use: the question's answer, else the profile's value for
+  // that kind of field (City → San Jose), so a search list only needs "Use".
+  function prefillFor(el){const r=resolutionsById.get?.(E.identity(el));const v=r?.resolvedAnswer;if(v!=null&&typeof v!=='object'&&String(v).trim())return String(v).trim().slice(0,200);
+    const k=ApplyKitRules.classify(E.label(el),el.autocomplete||''),p=selection?.profile?.[k];return k&&!/password/i.test(k)&&typeof p==='string'?p.trim().slice(0,200):'';}
   function reviewModel(){
     const items=[],seen=new Set();
     for(const i of fieldItems()){
@@ -335,7 +354,7 @@
       if(i.secret&&items.some(x=>x.secret))continue;
       const inline=inlineable(i.el)&&!isEssay(i.el),choices=choicesFor(i.el);
       items.push({id,el:i.el,level:'needs',question:clean(i.label)||'This field',detail:i.detail||'',inline,essay:isEssay(i.el),choices,multi:Boolean(choices?.multi),loading:comboChoices.get(E.identity(i.el))==='loading',
-        provenance:i.status==='invalid'?'The site says this needs a fix.':i.el.type==='file'?'Attach a file on the page.':'',
+        provenance:i.status==='invalid'?(siteError(i.el)||'The site says this needs a fix.'):i.el.type==='file'?'Attach a file on the page.':'',
         remember:(inline||choices||customCombo(i.el))&&!PRIVATE.has(ApplyKitQuestions.classify?.(i.label))&&ApplyKitQuestions.classify?.(i.label)!=='LEGAL_CONSENT'?{label:scopeLabel(),on:true}:null,
         suggestions:isEssay(i.el)?pastAnswers(clean(E.questionFor(i.el)||i.label)):undefined,
         // Typed in the dock: a search box for dropdowns, pre-filled with what the profile says when the page didn't take it.
@@ -363,7 +382,9 @@
   const CONSENT_OPTION=/\b(?:i (?:do not |don['’]t )?(?:consent|agree|authori[sz]e|acknowledge|accept)|opt(?:-| )?(?:in|out))\b/i;
   // aiDrafts: every written answer already paid for (field key → {answer, by}), so the dock's drafts reuse them for free.
   const aiAsked=new Set(),aiFilled=new Map(),aiDrafts=new Map(),draftWait=new Map();
-  const neverToAI=question=>{const kind=ApplyKitQuestions.classify?.(question);return PRIVATE.has(kind)||kind==='LEGAL_CONSENT'||/\b(?:signature|sign your name|i certify|i agree|i consent|i acknowledge)\b/i.test(question);};
+  // Human-verification challenges ("prove you're not a bot: decode this secret") are the person's to answer, never AI's.
+  const HUMAN_CHECK=/\b(?:not a (?:ro)?bot|are you (?:a )?human|prove (?:that )?you(?:'re| are) (?:a )?human|captcha|figure out the (?:correct )?secret|encoded in a common format|decode (?:this|the following)|auto-?applying)\b/i;
+  const neverToAI=question=>{const kind=ApplyKitQuestions.classify?.(question);return HUMAN_CHECK.test(question)||PRIVATE.has(kind)||kind==='LEGAL_CONSENT'||/\b(?:signature|sign your name|i certify|i agree|i consent|i acknowledge)\b/i.test(question);};
   function aiCandidates(){
     const out=[];
     for(const item of reviewModel()){
@@ -381,6 +402,12 @@
   async function aiAnswer(gen){
     // Dropdowns whose options only show in a pop-up list (Gem): read their options first, so AI can answer them too.
     for(const item of reviewModel())if(item.level==='needs'&&item.el?.isConnected&&customCombo(item.el)&&!E.isReactSelect?.(item.el)&&!comboChoices.has(E.identity(item.el))&&!neverToAI(item.question)){if(gen!==generation||state.cancelled)return false;await loadComboChoices(item);}
+    // "Paste/attach your résumé" text boxes: the résumé's own text, before anything goes to AI.
+    for(const item of reviewModel()){
+      if(item.level!=='needs'||item.el?.tagName!=='TEXTAREA'||!item.el.isConnected||state.manual.has(item.el)||!/\b(?:paste|attach|upload|copy|insert)\b.{0,20}\b(?:resume|résumé|cv)\b|^(?:resume|résumé|cv)(?: text)?\s*\*?$/i.test(item.question))continue;
+      const r=await send({type:'application:resume-text'}).catch(()=>null);if(gen!==generation||!r?.text)break;
+      const max=item.el.maxLength>0?item.el.maxLength:20000;setValue(item.el,r.text.slice(0,max));state.expected.set(item.el,E.displayValue(item.el));counts.add(E.identity(item.el));aiAsked.add(E.identity(item.el));
+    }
     const list=aiCandidates();if(!list.length)return false;
     for(const x of list)aiAsked.add(x.key);
     const c=capsule(),quiet=['review','ready','learn','submitted','saved','submitting','trust','paused','offer'].includes(c.state.kind);
@@ -448,7 +475,9 @@
     finally{for(const a of asks)if(draftWait.get(a.key)===done)draftWait.delete(a.key);}
     if(reply?.off)return {error:'AI answers are off. Sign in to JobFiller and turn on AI answers to use them.'};
     const answer=String((reply?.answers||[]).find(a=>String(a.id)===key)?.answer||'').trim();
-    return answer?{answer,by:aiName(reply.provider)}:{error:'AI could not write an answer from your profile. Write it yourself here.'};
+    // An empty draft is asked once more on its own; if that is empty too, the box simply waits for the user (no error).
+    if(!answer&&!fresh)return draftAnswer(item,true);
+    return answer?{answer,by:aiName(reply.provider)}:{empty:true};
   }
   // Essay questions: your two closest saved answers (by shared words), offered as starting points. Never filled silently.
   function pastAnswers(question){
@@ -462,7 +491,8 @@
   // ── The page's own primary button: Continue on a step, Submit on the last one. Pressed only from the Capsule. ──
   // iCIMS's candidate step says "Submit Profile": it saves the profile and goes on to the next step (not the final submit).
   const PRIMARY=/^(?:submit(?: (?:my |your )?(?:application|profile)| (?:and|&) continue)?|apply(?: now| for this (?:job|position|role))?|send(?: (?:my )?application)?|finish|continue|next(?: step)?|proceed|save (?:and|&) (?:continue|next)|review(?: (?:my |your )?application)?)$/i;
-  const buttonText=b=>clean(b.tagName==='INPUT'?b.value:(b.getAttribute('aria-label')&&!b.textContent.trim()?b.getAttribute('aria-label'):b.textContent));
+  // Web-component buttons (SmartRecruiters <spl-button>) slot their label in from the host element.
+  const buttonText=b=>clean(b.tagName==='INPUT'?b.value:(b.getAttribute('aria-label')&&!b.textContent.trim()?b.getAttribute('aria-label'):!b.textContent.trim()&&b.querySelector?.('slot')&&b.getRootNode?.()?.host?b.getRootNode().host.textContent:b.textContent));
   function formRoot(){
     const wd=document.querySelector('[data-automation-id="applyFlowPage"]');if(wd)return wd;
     const forms=[...document.forms].filter(f=>E.visible(f)||f.offsetHeight);
@@ -472,7 +502,8 @@
     const root=formRoot();
     // Buttons tied to the form by its form="…" attribute count too (BambooHR puts Submit in a page footer, outside <form>).
     const outside=root.id&&root.tagName==='FORM'?[...document.querySelectorAll(`button[form="${CSS.escape(root.id)}"],input[type=submit][form="${CSS.escape(root.id)}"]`)].filter(b=>!root.contains(b)):[];
-    return [...root.querySelectorAll('button,input[type=submit],[role="button"]'),...outside].filter(b=>E.visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('[data-applykit-ui],header,nav')&&PRIMARY.test(buttonText(b)));
+    // With no <form>, buttons inside shadow roots count too (SmartRecruiters).
+    return [...(root===document.body?E.all('button,input[type=submit],[role="button"]'):root.querySelectorAll('button,input[type=submit],[role="button"]')),...outside].filter(b=>E.visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('[data-applykit-ui],header,nav')&&PRIMARY.test(buttonText(b)));
   }
   function primaryAction(){
     // Workday's footer button: Next/Continue on steps; the Review step may use a submit-specific id.
@@ -711,7 +742,9 @@
   function isAck(el){const t=clean(E.label(el)||'');return ACK.test(t)&&ApplyKitQuestions.classify?.(t)==='LEGAL_CONSENT'&&!/\b(?:market|newsletter|email me|receive (?:emails|updates|communications)|job alerts|text messages|sms)\b/i.test(t);}
   // Radios that belong together: by name, or (sites that give radios no name, e.g. Gem) the radios of the nearest block
   // that holds several.
+  const optionLabel=r=>r.type==='radio'?clean(E.label(r)):clean(r.textContent||r.getAttribute('label')||r.getAttribute('aria-label')||'');
   function radioPeers(el){
+    if(el?.getAttribute?.('role')==='radio'&&el.type!=='radio'){const g=el.closest('[role="radiogroup"],[data-applykit-radiogroup]');return g?[...g.querySelectorAll('[role="radio"]')]:[el];}
     if(el?.type!=='radio')return [el];
     if(el.name)return [...document.getElementsByName(el.name)].filter(r=>r.type==='radio');
     for(let n=el.parentElement,i=0;n&&n!==document.body&&i<8;n=n.parentElement,i++){const rs=[...n.querySelectorAll('input[type=radio]')];if(rs.length>1)return rs.length<=12&&rs.every(r=>!r.name)?rs:[el];}
@@ -771,7 +804,7 @@
       // it is its own question and counts as required. Marketing opt-ins ("I agree to receive emails") do not.
       const ack=el.type==='checkbox'&&isAck(el);
       let group=el;
-      if(choice&&!ack){const box=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-automation-id^="formField"],.ashby-application-form-field-entry,[data-field-path],.field,.application-question');if(box&&box.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]').length>1)group=box;}
+      if(choice&&!ack){const box=el.closest('fieldset,[role="radiogroup"],[data-applykit-radiogroup],[role="group"],[data-automation-id^="formField"],.ashby-application-form-field-entry,[data-field-path],.field,.application-question');if(box&&box.querySelectorAll('input[type=radio],input[type=checkbox],[role="radio"],button[aria-pressed]').length>1)group=box;}
       let nameless=false,detail='';
       if(el.type==='radio'&&group===el){const peers=radioPeers(el);if(peers.length>1){const box=questionBox(peers);if(box){group=box;nameless=!el.name;}}}
       if(seen.has(group))continue;seen.add(group);
@@ -779,8 +812,8 @@
       const picked=choice?members.filter(m=>m.checked||m.getAttribute('aria-checked')==='true'||m.getAttribute('aria-pressed')==='true'):[];
       const asked=nameless?boxQuestion(group):null;detail=asked?.detail||'';
       const question=String(asked?.title||(group===el?E.label(el)||E.questionFor(el):E.questionFor(el)||E.label(el))||'Untitled field').replace(/\s+/g,' ').trim();
-      const value=choice?(group===el?(picked.length?'Checked':''):picked.map(m=>m.tagName==='INPUT'?E.label(m):m.textContent.trim()).join(', ')):String(E.displayValue(el)||'').trim();
-      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el)||ack||starred(group!==el?group:questionBox([el]));
+      const value=choice?(group===el?(picked.length?'Checked':''):picked.map(m=>m.tagName==='INPUT'?E.label(m):optionLabel(m)).join(', ')):String(E.displayValue(el)||'').trim();
+      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||Boolean(group!==el&&group.hasAttribute?.('required'))||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el)||ack||starred(group!==el?group:questionBox([el]));
       const invalid=members.some(m=>m.getAttribute('aria-invalid')==='true');
       const ours=members.some(m=>state.expected.has(m)||counts.has(E.identity(m)))&&!members.some(m=>state.manual.has(m));
       const status=invalid?'invalid':value?(ours?'filled':'yours'):required?'missing':'empty';
@@ -805,7 +838,7 @@
     const nodes=fields(),unmatched=new Set(report.unmatched||[]);let remaining=0,failed=0;
     for(const el of nodes){
       if(!E.visible(el)||['file','hidden','password','submit','reset'].includes(el.type)&&!el.hasAttribute('aria-pressed'))continue;
-      const group=el.closest?.('fieldset,[role="group"],[role="radiogroup"],.ashby-application-form-field-entry,[data-field-path]');
+      const group=el.closest?.('fieldset,[role="group"],[role="radiogroup"],[data-applykit-radiogroup],.ashby-application-form-field-entry,[data-field-path]');
       const choice=el.type==='radio'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
       // Group-level "required" markers only apply to radio-style choices; Workday groups whole sections.
       const peers=el.type==='radio'?radioPeers(el):[el];
@@ -848,7 +881,9 @@
       // The chooser offers Autofill with Resume / Apply Manually / Use My Last Application.
       const manual=[...document.querySelectorAll('[data-automation-id="applyManually"]')].find(shown);if(manual)return {el:manual,what:'manual'};
       const adventure=[...document.querySelectorAll('[data-automation-id="adventureButton"]')].find(el=>shown(el)&&APPLY.test(clean(el.textContent)));
-      return adventure?{el:adventure,what:'apply'}:null;
+      // A started application shows "Continue Application" instead of Apply: it reopens your own draft.
+      const resume=[...document.querySelectorAll('[data-automation-id="continueButton"]')].find(el=>shown(el)&&/^continue (?:application|applying)$/i.test(clean(el.textContent)));
+      return adventure?{el:adventure,what:'apply'}:resume?{el:resume,what:'apply'}:null;
     }
     const posting=[...document.querySelectorAll('script[type="application/ld+json"]')].some(s=>/"JobPosting"/.test(s.textContent||''))||/\/(?:jobs?|careers?|postings?|positions?|vacanc(?:y|ies)|openings?|requisitions?|o)\//i.test(location.pathname)||/^(?:jobs\.(?:lever\.co|ashbyhq\.com|smartrecruiters\.com)|apply\.workable\.com)$/i.test(location.hostname);
     if(!posting)return null;
@@ -910,7 +945,7 @@
     if(!auth)globalThis.ApplyKitWorkdayAuth?.settle?.();
     if(auth){
       running=true;
-      try{const message=await auth.run(send,phase=>status(phase));if(message)status(message);}
+      try{const message=await auth.run(async m=>{const r=await send(m);if(r?.reason==='signin')needSignIn();return r;},phase=>status(phase));if(message)status(message);}
       catch(error){showError(error);}
       finally{running=false;if(pending){pending=false;schedule();}}
       return;
@@ -919,7 +954,8 @@
     // Workday swaps steps without a URL change, so a field-less step (Review) re-checks the page's own button each time
     // the page changes: the dock offers Submit as soon as Workday shows it.
     if(!formDetected()){if(autoApply())return;
-      if(ui&&!running&&['filling','ready'].includes(ui.state.kind)){const p=primaryAction(),cur=ui.state.primary;
+      // Also from hidden while this tab is inside an application: Workday draws Review's Submit a moment after the step.
+      if(ui&&!running&&(['filling','ready'].includes(ui.state.kind)||ui.state.kind==='hidden'&&selection&&!paused)){const p=primaryAction(),cur=ui.state.primary;
         if(p){if(ui.state.kind==='filling'||!cur||cur.label!==p.label||cur.final!==p.final)showReady(true);}
         else if(ui.state.kind==='filling')ui.set({kind:'hidden'});}
       if(!running&&(!ui||ui.state.kind==='hidden')&&anywayCandidate())offerAnyway();
@@ -928,7 +964,7 @@
     try{
       const next=selection||offerNext||await send({type:'application:auto-profile',key:trustKey(),job:topJob()});
       if(next?.choice)choice=next.choice;
-      if(!next?.enabled){stop();if(next?.reason==='site'){paused=true;capsule().set({kind:'paused'});}return;}
+      if(!next?.enabled){stop();if(next?.reason==='site'){paused=true;capsule().set({kind:'paused'});}else if(next?.reason==='signin')needSignIn();return;}
       if(currentGeneration!==generation)return;
       if(next.policy)policy=next.policy;
       // The dock offers instead of filling when the user has several profiles and hasn't chosen one for this job yet (it
@@ -950,7 +986,11 @@
       if(changed&&next.resume&&next.resume.id!==prior.resume?.id){state.forceUpload=true;state.uploadedResumeId=null;}
       selection=next;context={...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
       track();
-      if(!state.initialized){state.initialized=true;for(const el of fields()){const populated=['radio','checkbox'].includes(el.type)?el.checked:Boolean(E.displayValue(el))&&!/^\s*\+\d{1,4}\s*$/.test(E.displayValue(el));if(populated&&ApplyKitRules.classify(E.label(el),el.autocomplete||'')!=='country'){state.manual.add(el);state.manualKeys.add(E.identity(el));}}}
+      if(!state.initialized){state.initialized=true;for(const el of fields()){const populated=['radio','checkbox'].includes(el.type)?el.checked:Boolean(E.displayValue(el))&&!/^\s*\+\d{1,4}\s*$/.test(E.displayValue(el));if(populated&&ApplyKitRules.classify(E.label(el),el.autocomplete||'')!=='country'){state.manual.add(el);state.manualKeys.add(E.identity(el));(state.siteKept||(state.siteKept=new Set())).add(E.identity(el));}}}
+      // A text field kept only because the site pre-filled it (a saved candidate account) and that the site has since
+      // cleared (Workday re-draws the address after the country loads) is filled again, unless you are typing in it.
+      if(state.siteKept?.size)for(const el of fields()){const key=E.identity(el);if(!state.siteKept.has(key)||['radio','checkbox','file'].includes(el.type)||E.displayValue(el)||document.activeElement===el)continue;
+        state.siteKept.delete(key);state.manual.delete(el);state.manualKeys.delete(key);state.touched.delete(el);}
       if(changed){state.touched=new WeakSet();state.attempts=new WeakMap();upload=null;}
       if(selection.profile.id!==activeProfile){activeProfile=selection.profile.id;}
       for(const [el,value] of state.expected){
@@ -1072,7 +1112,7 @@
     const seen=new Set(),items=[];
     for(const el of E.all('[data-applykit-review]')){
       if(!el.isConnected||!E.visible(el))continue;
-      const group=el.closest?.('[data-automation-id^="formField"],fieldset,[role="radiogroup"],.field,.application-question')||el;
+      const group=el.closest?.('[data-automation-id^="formField"],fieldset,[role="radiogroup"],[data-applykit-radiogroup],.field,.application-question')||el;
       if(seen.has(group))continue;seen.add(group);
       // Sites decorate labels with required markers ("✱", "**Describe…"); the list shows clean text and a Required pill.
       const label=String(E.questionFor(el)||E.label(el)||'Field').replace(/\s+/g,' ').replace(/^[\s*✱]+|[\s*✱]+$/g,'').trim()||'Field';
@@ -1137,6 +1177,14 @@
   // A popup fill takes over filling; tracking and submission detection continue.
   function pause(){fillPaused=true;state.cancelled=true;generation++;clearTimeout(timer);schedule();}
   function stop(){state.cancelled=true;enabled=false;generation++;observer?.disconnect();clearTimeout(timer);}
+  // Signed out: JobFiller fills nothing until you sign in. The dock offers Google sign-in right here; once it finishes,
+  // the background asks every open page to start again (applykit:auto-refresh), this one included.
+  function needSignIn(note=''){
+    stop();
+    capsule().set({kind:'notice',tone:'blue',text:'Sign in to fill this application',sub:note||'Free account · one tap with Google',action:{label:'Sign in',run:()=>{
+      capsule().set({kind:'notice',tone:'blue',text:'Finish signing in with Google',sub:'In the window that just opened'});
+      send({type:'application:sign-in'}).then(()=>{ui?.set({kind:'hidden'});refresh();}).catch(error=>needSignIn(/cancel/i.test(error.message)?'':error.message));}}});
+  }
   // ⌥↓ / ⌥↑ walk what needs you (not inside a multi-line text box, where ⌥↓ moves by paragraph).
   function walk(event){
     if(!ui||ui.state.kind!=='review'||!event.altKey||event.shiftKey||event.metaKey||event.ctrlKey||!['ArrowDown','ArrowUp'].includes(event.key))return;

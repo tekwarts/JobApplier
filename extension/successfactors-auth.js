@@ -97,6 +97,7 @@
     const current = form(); if (!current) return '';
     if (!(current.mode === 'signin' && signedOutLanding() && !state.signin)) note(`run on ${current.mode} page; state ${JSON.stringify(state)}`);
     const login = await request({ type: 'application:site-credentials' });
+    if (login?.reason === 'signin') return ''; // signed out of JobFiller: the dock asks to sign in instead
     if (!login?.password || !login.email) return 'SuccessFactors sign-in: save your job-site email and password in JobFiller → Profiles & resumes → Job-site account to sign in or register automatically.';
 
     if (current.mode === 'signin') {

@@ -6,7 +6,8 @@ raw input into the template's variables, and an optional clean-up of the reply. 
   cv       {resumeText}                               → the PROFILE object below (the extension validates it)
   answers  {candidate, resumeText, job, questions}    → {"answers": [{"id", "answer"}]} (only real options, essays of
                                                          at most five sentences)
-candidate is the profile without contact details, demographics, preferences or saved answers.
+candidate is the profile without contact details, demographics or saved answers; candidate.facts lists what the user
+confirmed (work rights, location, relocation, notice, pay) as plain lines.
 
 A new feature: write its Task below and add it to TASKS; the extension then needs one call with the new task name.
 Older extensions send their own prompt instead ({system, user, schema, name}); main.py still accepts that.
@@ -79,7 +80,7 @@ ANSWERS_SCHEMA = _object({"answers": {"type": "array", "items": _object({"id": _
 # Kept short on purpose (every request pays for it). Hard limits: no invented employers/titles/dates/degrees/credentials
 # or legal status; no demographic or consent answers. Essays: at most 5 sentences (also enforced in finish_answers).
 ANSWER_SYSTEM = """Answer job-application questions as the candidate (first person). Goal: maximize the chance of reaching the next round. Anything consistent with the candidate's résumé/profile below is fine: show their experience in its strongest light for this role and company.
-- Never contradict the résumé; never invent employers, titles, dates, degrees, certifications, or work-authorization/visa/relocation facts.
+- Never contradict the résumé; never invent employers, titles, dates, degrees or certifications. Work authorization, visa, citizenship, location, relocation, notice and pay: state only what Facts say, plainly.
 - Answer the exact question confidently. No disclaimers, never admit gaps.
 - choice: copy one option exactly; pick the one that keeps the candidate in consideration if facts allow. Yes/No on a skill: Yes if their experience reasonably covers it.
 - text: a short value (digits for numbers). essay (why this role, proudest project…): at most 5 specific sentences: situation, action, result, why it fits this job (use the posting). Respect max.
@@ -129,6 +130,11 @@ def candidate_brief(c: dict) -> str:
     skills = [s for s in skills if s][:30]
     if skills:
         lines.append(f"Skills: {', '.join(skills)}")
+    # What the candidate confirmed in JobFiller (work rights, location, relocation, notice, pay…), one line each.
+    facts = [compact(f)[:300] for f in _list_of(c.get("facts")) if isinstance(f, str) and compact(f)][:20]
+    if facts:
+        lines.append("Facts (confirmed by the candidate):")
+        lines.extend(f"- {f}" for f in facts)
     return "\n".join(lines)
 
 

@@ -87,6 +87,7 @@
     if (state.stopped) return state.stopped;
     if (!form() && !emailEntry()) return '';
     const login = await request({ type: 'application:workday-credentials' });
+    if (login?.reason === 'signin') return ''; // signed out of JobFiller: the dock asks to sign in instead
     if (!login?.password || !login.email) return 'Workday sign-in: save your Workday email and password in JobFiller → Profiles & resumes to sign in automatically.';
     if (!form()) {
       press(emailEntry());

@@ -30,6 +30,8 @@ function fixture(config = {}) {
   const context = vm.createContext({ chrome, indexedDB, console, URL });
   context.importScripts = (...files) => files.forEach(file => vm.runInContext(fs.readFileSync('extension/' + file, 'utf8'), context));
   vm.runInContext(fs.readFileSync('extension/background.js', 'utf8'), context);
+  // These tests run as a signed-in user; the sign-in gate itself is tested in automatic-background.test.cjs.
+  if (!config.signedOut) context.signedIn = async () => true;
   const trusted = { id: 'extension', url: 'chrome-extension://extension/options.html' };
   const request = (message, sender = trusted) => new Promise(resolve => { let pending = false; for (const listener of listeners) if (listener(message, sender, resolve) === true) pending = true; if (!pending) resolve(undefined); });
   return { request, calls, chrome, sessions, events };

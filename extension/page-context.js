@@ -10,7 +10,7 @@
     }
     const countryValues=[posting?.jobLocation].flat().flatMap(place=>[place?.address?.addressCountry].flat()).filter(Boolean).map(value=>typeof value==='string'?value:value.name);
     let country=[...new Set(countryValues.map(value=>({CA:'Canada',US:'United States',GB:'United Kingdom',UK:'United Kingdom'}[value]||ApplyKitQuestions.jurisdiction(value))))].filter(Boolean);
-    let company=posting?.hiringOrganization?.name||'';
+    let company=String(posting?.hiringOrganization?.name||'').replace(/^\d+\s+/,''); // Workday: "100 Salesforce, Inc."
     if(!company&&location.hostname==='jobs.ashbyhq.com')try{company=decodeURIComponent(location.pathname.split('/')[1]||'');}catch{}
     if(!company)company=(document.title.match(/\s@\s(.+)$/)?.[1]||document.querySelector('[data-company-name]')?.getAttribute('data-company-name')||'');
     if(!company&&/lever\.co$/.test(location.hostname))company=document.title.match(/^(.+?) - /)?.[1]||'';
@@ -23,14 +23,22 @@
       const places=labels.filter(el=>/^(?:job )?locations?$/i.test(el.textContent.trim())).map(el=>el.nextElementSibling?.textContent||el.parentElement?.querySelector('p')?.textContent||'');
       // Greenhouse job boards (.job__location; classic boards #header .location), Ashby, SmartRecruiters and others.
       for(const node of document.querySelectorAll('.posting-categories .location,[data-automation-id="locations"],.job__location,#header .location,.app-title + .location,[data-qa="job-location"],[itemprop="jobLocation"],.job-location,.jobLocation'))places.push(node.textContent);
+      // SmartRecruiters' top bar: a pin icon beside "New York, NY, USA" (posting and every application step).
+      const pin=document.querySelector('.topbar-location-icon');if(pin)places.push(pin.parentElement?.textContent||'');
       country=[...new Set(places.map(placeCountry).filter(Boolean))];
     }
     // Workday application steps carry no posting data, but the URL keeps the location slug: /job/Mississauga-Ontario-Canada/Title_JR123/apply
     if(!country.length&&/\/job\/([^/]+)\/[^/]+/.test(location.pathname)){let slug='';try{slug=decodeURIComponent(location.pathname.match(/\/job\/([^/]+)\//)[1]);}catch{}country=[placeCountry(slug.replace(/[-_]+/g,' '))].filter(Boolean);}
-    if(!company&&/\.myworkday(?:jobs|site)\.com$/.test(location.hostname))company=location.hostname.split('.')[0];
+    // Workday tenants are company slugs: short ones are acronyms (td → TD), others get a capital (adobe → Adobe).
+    if(!company&&/\.myworkday(?:jobs|site)\.com$/.test(location.hostname)){const t=location.hostname.split('.')[0];company=t.length<=4?t.toUpperCase():t.charAt(0).toUpperCase()+t.slice(1);}
     // Remember the posting's facts for later application steps of the same job in this tab.
     const key='applykit:job:'+location.hostname+(location.pathname.split('/apply')[0]);
     try{const store=globalThis.sessionStorage;if(store){if(country.length===1||company){const prior=JSON.parse(store.getItem(key)||'{}');store.setItem(key,JSON.stringify({country:country.length===1?country[0]:prior.country,company:company||prior.company}));}const saved=JSON.parse(store.getItem(key)||'{}');if(!country.length&&saved.country)country=[saved.country];if(!company&&saved.company)company=saved.company;}}catch{}
+    // An application on another path of the same site (SmartRecruiters: posting /Equinox/744… → /oneclick-ui/…/publication/…)
+    // keeps the last posting's country and company seen in this tab.
+    try{const store=globalThis.sessionStorage,LAST='applykit:job:last';if(store){
+      if(posting&&(country.length===1||company))store.setItem(LAST,JSON.stringify({host:location.hostname,country:country.length===1?country[0]:'',company,at:Date.now()}));
+      else{const last=JSON.parse(store.getItem(LAST)||'null');if(last&&last.host===location.hostname&&Date.now()-last.at<2*3600e3){if(!country.length&&last.country)country=[last.country];if(!company&&last.company)company=last.company;}}}}catch{}
     // Job title: posting data, then the page heading, then Workday's URL slug (/job/<place>/Software-Engineer-III_1040032/).
     // Oracle's apply steps have section headings ("Work Summary") and hidden dialogs as h1s; its tab title names the job.
     let jobTitle=posting?.title||(oracle&&oracleParts.length>1?oracleParts[0].trim():'')||[...document.querySelectorAll('h1,[data-automation-id="jobPostingHeader"]')].filter(el=>el.getClientRects?.().length!==0).map(el=>el.textContent.trim()).find(Boolean)||'';

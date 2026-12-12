@@ -206,6 +206,16 @@
     // Country-tagged options: "(CAN) Ontario", "Ontario (CA)" name the same place as "Ontario".
     const untagged = String(option ?? '').replace(/^\s*\([A-Za-z]{2,4}\)\s*/, '').replace(/\s*\([A-Za-z]{2,4}\)\s*$/, '');
     if (untagged !== String(option ?? '') && untagged && canonical(untagged, key) === canonical(value, key)) return true;
+    // A school listed per campus ("University of Washington - Seattle", "… (Main Campus)") is your school when the
+    // campus is where you studied (the education entry's city) or the main campus.
+    if (/\b(?:university|college|institute|school|polytechnic)\b/i.test(String(value ?? ''))) {
+      const m = /^(.+?)\s*(?:\s[-–—]\s|,\s*|\()\s*([^()]+?)\)?\s*$/.exec(String(option ?? ''));
+      if (m && normalize(m[1]) === normalize(value)) {
+        const campus = normalize(m[2]), entry = (profile.education || []).find(e => normalize(e.school) === normalize(value));
+        const city = normalize(String(entry?.location || entry?.city || '').split(',')[0]);
+        if (/\bmain campus\b/.test(campus) || city && campus.includes(city)) return true;
+      }
+    }
     if (key?.endsWith(':month')) {
       const names = ['january','february','march','april','may','june','july','august','september','october','november','december'];
       const month = names[Number(value) - 1];

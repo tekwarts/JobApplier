@@ -97,7 +97,7 @@ test('Workday application steps take the job country from the URL slug and remem
  const doc={querySelectorAll:()=>[],querySelector:()=>null,title:''};
  const at=href=>{const u=new URL(href);return {href,hostname:u.hostname,pathname:u.pathname};};
  const first=ctx.fromDocument(doc,at('https://citi.wd5.myworkdayjobs.com/en-US/2/job/Mississauga-Ontario-Canada/Software-Engineer_25881234/apply/applyManually'));
- assert.equal(first.country,'Canada');assert.equal(first.company,'citi');
+ assert.equal(first.country,'Canada');assert.equal(first.company,'CITI');
  assert.equal(ctx.fromDocument(doc,at('https://x.wd1.myworkdayjobs.com/job/Irving-Texas/Engineer_1')).country,'United States');
  delete globalThis.sessionStorage;
 });
@@ -311,4 +311,55 @@ test('an embedding hint replaces the rules intent for that question only, and th
   try{const r=q.resolve(question,yesno);assert.equal(r.intent,'NON_COMPETE');assert.equal(r.matchingAvailableOption,'No');assert.equal(q.rulesIntent(question)==='NON_COMPETE',false);}
   finally{q.hint(question,null);}
   assert.notEqual(q.classify(question),'NON_COMPETE');
+});
+test('which university you attend is answered with the latest school from your education',()=>{
+  const profile={education:[{school:'Bellevue College',endDate:'2013-06'},{school:'University of Washington',endDate:'2017-06'}]};
+  const r=q.resolve('Which university are you currently attending or did you last attend?',[],profile,{inputType:'text'});
+  assert.equal(r.resolvedAnswer,'University of Washington');
+  assert.equal(q.classify('What high school did you attend?'),'UNKNOWN');
+});
+test('work rights cover every country: where you can work, and sponsorship anywhere else',()=>{
+  const profile={country:'United States'};
+  assert.equal(q.resolve('Are you legally authorized to work in Canada?',yesno,profile,{country:'Canada'}).resolvedAnswer,'No');
+  assert.equal(q.resolve('Will you now or in the future require sponsorship?',yesno,profile,{country:'Germany'}).resolvedAnswer,'Yes');
+  assert.equal(q.resolve('Are you legally authorized to work in the United States?',yesno,profile,{country:'United States'}).resolvedAnswer,'Yes');
+  const prefs={eligibility:{workCountries:['Canada','United Kingdom'],citizenship:'Canada'}};
+  assert.equal(q.resolve('Are you legally authorized to work in the United Kingdom?',yesno,{country:'Canada'},{country:'United Kingdom',preferences:prefs}).resolvedAnswer,'Yes');
+  assert.equal(q.resolve('Do you require visa sponsorship?',yesno,{country:'Canada'},{country:'United States',preferences:prefs}).resolvedAnswer,'Yes','the built-in US answers give way to your list');
+  const text=q.resolve('Please describe your current legal right to work in the country where this role is based. If you would require sponsorship, please include details:',[],profile,{country:'Germany',inputType:'textarea'});
+  assert.match(text.resolvedAnswer,/authorized to work in the United States without sponsorship\. I would need visa sponsorship to work in Germany\./);
+});
+test('when you graduate comes from your latest education',()=>{
+  const profile={education:[{school:'A',endDate:'2013-06'},{school:'B',endDate:'2017-06'}]};
+  assert.equal(q.resolve('When are you graduating? Please list the full month and year (e.g. December 2025).',[],profile,{inputType:'text'}).resolvedAnswer,'June 2017');
+  assert.equal(q.resolve('Expected graduation year',['2016','2017','2018'],profile,{}).matchingAvailableOption,'2017');
+});
+test('"a minimum of N years of experience" is answered from the confirmed work history',()=>{
+  const profile={historyConfirmed:true,workHistory:[{title:'Engineer',startDate:'2021-06',current:true},{title:'Engineer',startDate:'2017-07',endDate:'2021-05'}]};
+  assert.equal(q.resolve('Do you have a minimum of 7 years of experience building software?',yesno,profile,{now:new Date('2026-12-12')}).resolvedAnswer,'Yes');
+  assert.equal(q.resolve('Do you have at least 12 years of professional experience?',yesno,profile,{now:new Date('2026-12-12')}).resolvedAnswer,'No');
+  assert.equal(q.resolve('Do you have a minimum of 7 years of experience building software?',yesno,{...profile,historyConfirmed:false}).resolvedAnswer,null);
+});
+test('citizen of a list of countries, and communications about future roles',()=>{
+  const t='Are you a citizen, national or permanent resident of Iran, Cuba, North Korea or Syria?';
+  assert.equal(q.resolve(t,yesno,{country:'United States'},{country:'United States',preferences:{eligibility:{citizenship:'United States'}}}).matchingAvailableOption,'No');
+  assert.equal(q.resolve(t,yesno,{country:'United States'},{country:'United States',preferences:{eligibility:{citizenship:'Cuba'}}}).matchingAvailableOption,'Yes');
+  assert.equal(q.resolve('Regarding future positions at Salesforce, please select one of the following options',['Yes, I would like to receive communications about Salesforce and future openings','No, please do not contact me'],{},{}).matchingAvailableOption,'Yes, I would like to receive communications about Salesforce and future openings');
+});
+test('Workday disclosures: "Not declared" is prefer-not-to-say; "check this box to confirm the statement above" is an acknowledgement',()=>{
+  assert.equal(q.resolve('Please select your gender.',['Female','Male','Not declared'],{},{}).matchingAvailableOption,'Not declared');
+  assert.equal(q.classify('Check this box to confirm the statement above.'),'LEGAL_CONSENT');
+  assert.equal(q.classify('Veterans'),'VETERAN_STATUS');
+  assert.equal(q.resolve('Are you currently or have you in the past been debarred, suspended, proposed for debarment or declared ineligible for award of a contract by any federal agency?',yesno,{},{}).matchingAvailableOption,'No');
+});
+test('a Yes/No authorization question in a dropdown or short box gets Yes/No, not the free-text statement',()=>{
+  assert.equal(q.resolve('Are you legally work authorized to work in the US?',[],{country:'United States'},{country:'United States',inputType:'text',combo:true}).resolvedAnswer,'Yes');
+  assert.equal(q.resolve('Are you legally authorized to work in the US?',[],{country:'United States'},{country:'United States',inputType:'text'}).resolvedAnswer,'Yes');
+});
+test('start date, industry years and "are you based in the EU?" come from the profile',()=>{
+  const p={country:'United States',historyConfirmed:true,workHistory:[{title:'E',startDate:'2017-07',endDate:'2021-05'},{title:'E',startDate:'2021-06',current:true}]};
+  assert.equal(q.resolve('When can you start a new role?',[],p,{inputType:'text'}).resolvedAnswer,'In 2 weeks');
+  assert.equal(q.classify('How many years of industry experience do you have?'),'PROFESSIONAL_EXPERIENCE');
+  assert.equal(q.resolve('Are you based in a EU or equivalent timezone?',yesno,p,{}).matchingAvailableOption,'No');
+  assert.equal(q.resolve('Are you based in a EU or equivalent timezone?',yesno,{country:'Germany'},{}).matchingAvailableOption,'Yes');
 });
