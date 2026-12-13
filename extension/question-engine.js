@@ -290,6 +290,16 @@
       if (new Set(matches.map(normalize)).size > 1 && !isNonDisclosure(value)) { result.reason = 'More than one option matches; review the ambiguous choices.'; return result; }
       result.matchingAvailableOption = matches[0] || null; result.manualReview = false; result.reason = ''; return result;
     }
+    // Marketing opt-ins (SMS / WhatsApp / newsletters / "receive communications about future openings") are always
+    // left unticked, or answered with the opt-out choice, whatever the consent setting says.
+    const MARKETING = /\b(?:sms|text messages?|texts|whats ?app|newsletters?|marketing|promotional|job alerts?|email updates|receive (?:communications|emails?|updates|news|information))\b/;
+    const optionWords = normalize(optionTexts(options).join(' | '));
+    if (['LEGAL_CONSENT','TALENT_POOL','UNKNOWN'].includes(intent) && (MARKETING.test(fullQ) || options.length <= 4 && MARKETING.test(optionWords))) {
+      const out = optionTexts(options).find(o => /^(?:no|not|i do not|i don t|i dont|do not|don t|decline|opt out|unsubscribe)\b/.test(normalize(o)) || /\bdo not (?:consent|agree|wish|want|contact)\b|\bnot (?:interested|contact)\b/.test(normalize(o)));
+      if (out) return done(out, 'marketing-opt-out', 1);
+      if (!options.length) return done('No', 'marketing-opt-out', 1);
+      result.reason = 'Marketing opt-ins are left to you.'; return result;
+    }
     if (intent === 'LEGAL_CONSENT') {
       // Opt-out preference: acknowledgement/consent boxes ("I have read and consent") may be accepted. Signatures stay manual,
       // and so do consents to biometric analysis or interview recording (Gem/Blue J), which are real choices.
@@ -556,9 +566,10 @@
     if (intent === 'PROFESSIONAL_EXPERIENCE') {
       const category = /internship/.test(q)?'internship':/backend/.test(q)?'backend':/frontend/.test(q)?'frontend':/full stack/.test(q)?'fullStack':/ai engineering/.test(q)?'ai':/full time/.test(q)?'fullTime':'professional';
       const explicit = preferences.employment[category+'Years'];
-      if (explicit !== undefined && explicit !== '') return done(explicit,'confirmed-experience-duration',1);
-      if (!profile.historyConfirmed || category !== 'professional') return result;
+      // "Do you have at least 7 years…?" is a Yes/No on the years, from your stated years or your confirmed history.
       const atLeast = /^(?:do|did|have|has|are|is|can)\b/.test(q) && /(\d+)\+? years?/.exec(q);
+      if (explicit !== undefined && explicit !== '') return done(atLeast && Number.isFinite(Number(explicit)) ? Number(explicit) >= Number(atLeast[1]) : explicit,'confirmed-experience-duration',1);
+      if (!profile.historyConfirmed || category !== 'professional') return result;
       if (atLeast) return done(professionalYears((profile.workHistory || []).filter(e => !/intern/.test(normalize(e.employmentType || e.title))),context.now) >= Number(atLeast[1]),'confirmed-history-union',0.9);
       return done(professionalYears((profile.workHistory || []).filter(e => !/intern/.test(normalize(e.employmentType || e.title))),context.now),'confirmed-history-union',0.9);
     }

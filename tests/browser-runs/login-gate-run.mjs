@@ -4,12 +4,12 @@
 const fs = await import("node:fs");
 const L = await import("/Users/lixiong/Desktop/JobApplyAssistant/tests/browser-runs/live-mock-lib.mjs");
 const cfg = JSON.parse(fs.readFileSync("/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/5bbb9a82-4928-49e2-a48f-fe7eb21da1a9/scratchpad/run.json", "utf8"));
-const task = await taskSpace(10);
-const ext = task.page("p2");
+const task = await taskSpace(cfg.space || 10);
+const ext = task.page(cfg.ext || "p2");
 // A fresh tab per job (injected blockers never pile up); the last job's tab label is kept in run-page.txt.
 const LABEL = "/private/tmp/claude-501/-Users-lixiong-Desktop-JobApplyAssistant/5bbb9a82-4928-49e2-a48f-fe7eb21da1a9/scratchpad/run-page.txt";
 let page;
-if (cfg.url) { for (const p of await task.pages()) if (p.label !== "p2") await p.close().catch(() => {}); page = await task.newPage(); fs.writeFileSync(LABEL, page.label); }
+if (cfg.url) { for (const p of await task.pages()) if (p.label !== (cfg.ext || "p2")) await p.close().catch(() => {}); page = await task.newPage(); fs.writeFileSync(LABEL, page.label); }
 else page = task.page(fs.readFileSync(LABEL, "utf8").trim());
 // Final Submit stays blocked in the page; Workday's "Apply" on the posting is allowed (it only opens the application).
 if (cfg.url) { await page.cdp("Page.enable"); await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: L.BLOCK_SUBMIT.replace('(?:submit|apply|send|finish)', '(?:submit|send|finish)') }); await page.goto(cfg.url, { timeout: 45000 }); }

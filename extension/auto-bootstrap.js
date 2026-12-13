@@ -394,6 +394,8 @@
       // A question whose options are consents ("I consent to the recording…" / "I do not consent…") is consent too,
       // whatever its title says (HelloFresh's "Interview Recording and AI Notetaker — Notice").
       if((item.choices||[]).some(c=>CONSENT_OPTION.test(c.label)))continue;
+      // Closed questions reach this point only when the rules and the JobFiller API's question matching could not answer
+      // them (reviewModel lists what is still open); AI is the fallback for those, and writes open text.
       if(item.choices)out.push({item,key,q:{id:key,question:item.question,kind:'choice',options:item.choices.map(c=>c.label)}});
       else if(item.essay||item.inline)out.push({item,key,q:{id:key,question:item.question,kind:item.essay?'essay':'text',...(item.el.maxLength>0?{maxLength:item.el.maxLength}:{})}});
     }

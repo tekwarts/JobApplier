@@ -112,8 +112,17 @@ test('a question the user asked AI to write (from the dock) is marked draft, so 
   const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: {}, questions: [
     { id: 'draft', question: 'Describe an MCP server you built.', kind: 'essay', draft: true }, { id: 'auto', question: 'Why us?', kind: 'essay' }] });
   const prompt = sent.messages.at(-1).content, system = sent.messages[0].content;
-  assert.match(prompt, /"id":"draft"[^}]*"draft":true/);
-  assert.doesNotMatch(prompt, /"id":"auto"[^}]*"draft"/);
+  // The model sees short ids (q1 = "draft", q2 = "auto"); answers come back under the page ids.
+  assert.match(prompt, /"id":"q1"[^}]*"draft":true/);
+  assert.doesNotMatch(prompt, /"id":"q2"[^}]*"draft"/);
   assert.match(system, /draft:true: always answer/);
   assert.deepEqual(r.answers, [{ id: 'draft', answer: 'I built an MCP server for our docs search.' }]);
+});
+test('mangled page ids never lose an answer: the model sees q1, q2… and answers map back to the page keys', async () => {
+  let sent = null;
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ answers: [{ id: 'q1', answer: 'Distributed Systems' }] }) } }] }) }; };
+  const key = '456c58c1-a14f_2029ebf2:Front End';
+  const r = await AI.answer({ provider: 'openai', keys: { openai: 'sk' } }, { profile: {}, questions: [{ id: key, question: 'Which domain?', kind: 'choice', options: ['Front End', 'Distributed Systems'] }] });
+  assert.ok(!sent.messages.at(-1).content.includes(key));
+  assert.deepEqual(r.answers, [{ id: key, answer: 'Distributed Systems' }]);
 });

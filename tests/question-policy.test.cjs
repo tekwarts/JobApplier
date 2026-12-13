@@ -344,7 +344,7 @@ test('citizen of a list of countries, and communications about future roles',()=
   const t='Are you a citizen, national or permanent resident of Iran, Cuba, North Korea or Syria?';
   assert.equal(q.resolve(t,yesno,{country:'United States'},{country:'United States',preferences:{eligibility:{citizenship:'United States'}}}).matchingAvailableOption,'No');
   assert.equal(q.resolve(t,yesno,{country:'United States'},{country:'United States',preferences:{eligibility:{citizenship:'Cuba'}}}).matchingAvailableOption,'Yes');
-  assert.equal(q.resolve('Regarding future positions at Salesforce, please select one of the following options',['Yes, I would like to receive communications about Salesforce and future openings','No, please do not contact me'],{},{}).matchingAvailableOption,'Yes, I would like to receive communications about Salesforce and future openings');
+  assert.equal(q.resolve('Regarding future positions at Salesforce, please select one of the following options',['Yes, I would like to receive communications about Salesforce and future openings','No, please do not contact me'],{},{}).matchingAvailableOption,'No, please do not contact me','a marketing opt-in');
 });
 test('Workday disclosures: "Not declared" is prefer-not-to-say; "check this box to confirm the statement above" is an acknowledgement',()=>{
   assert.equal(q.resolve('Please select your gender.',['Female','Male','Not declared'],{},{}).matchingAvailableOption,'Not declared');
@@ -362,4 +362,16 @@ test('start date, industry years and "are you based in the EU?" come from the pr
   assert.equal(q.classify('How many years of industry experience do you have?'),'PROFESSIONAL_EXPERIENCE');
   assert.equal(q.resolve('Are you based in a EU or equivalent timezone?',yesno,p,{}).matchingAvailableOption,'No');
   assert.equal(q.resolve('Are you based in a EU or equivalent timezone?',yesno,{country:'Germany'},{}).matchingAvailableOption,'Yes');
+});
+test('marketing opt-ins are left unticked or opted out, even with auto-consent on',()=>{
+  const ctx={preferences:{automatic:{autoConsent:true}}};
+  assert.equal(q.resolve('Phone',['Yes - I consent to receiving SMS text messages','No - I do not consent to receiving SMS text messages'],{},ctx).matchingAvailableOption,'No - I do not consent to receiving SMS text messages');
+  assert.equal(q.resolve('Yes, I consent to receiving WhatsApp messages',[],{},ctx).resolvedAnswer,'No');
+  assert.equal(q.resolve('I agree to receive marketing emails and job alerts',[],{},ctx).resolvedAnswer,'No');
+  assert.equal(q.resolve('I have read and agree to the privacy notice',[],{},ctx).resolvedAnswer,'Yes','a real acknowledgement still follows the consent setting');
+  assert.equal(q.resolve('How did you hear about us?',['LinkedIn','Newsletter','Other'],{},ctx).matchingAvailableOption,'LinkedIn');
+});
+test('"at least N years" uses your stated years too',()=>{
+  assert.equal(q.resolve('Do you have a minimum of 7 years of experience building software?',yesno,{},{preferences:{employment:{professionalYears:'8'}}}).matchingAvailableOption,'Yes');
+  assert.equal(q.resolve('Do you have a minimum of 10 years of experience building software?',yesno,{},{preferences:{employment:{professionalYears:'8'}}}).matchingAvailableOption,'No');
 });
