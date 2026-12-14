@@ -313,7 +313,7 @@
       async fill(profile, state, report) {
         const handled = { types: new Set(), roots: [] };
         state.historyPlatformAdded ||= new Set(); state.historyPlatformPanels ||= new WeakSet();
-        const lists = { work: profile.workHistory || [], education: profile.education || [], language: globalThis.ApplyKitLanguages ? ApplyKitLanguages.forProfile(profile) : [] };
+        const lists = { work: profile.workHistory || [], education: profile.education || [], language: globalThis.ApplyKitLanguages ? (L => L.length ? L : [ApplyKitLanguages.fromText('English (Fluent)')].filter(Boolean))(ApplyKitLanguages.forProfile(profile)) : [] }; // no languages listed: English, fluent (the résumé is in English)
         for (const def of this.sections) {
           if (state.cancelled) break;
           const found = this.section(def); if (!found?.root) continue;

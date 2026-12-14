@@ -27,6 +27,12 @@
       const pin=document.querySelector('.topbar-location-icon');if(pin)places.push(pin.parentElement?.textContent||'');
       country=[...new Set(places.map(placeCountry).filter(Boolean))];
     }
+    // Career sites with no markup for it (Datadog: "Thailand, Remote" under the title): the first short place-like line
+    // right after the page's main heading.
+    if(!country.length){const title=String(document.title||'').toLowerCase(),h1=document.querySelector('h1')||[...document.querySelectorAll('h2,h3,[class*="title" i]')].find(e=>{const t=e.textContent.replace(/\s+/g,' ').trim().toLowerCase();return t.length>3&&t.length<120&&title.includes(t);});if(h1){
+      const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);walker.currentNode=h1;let seen=0;
+      for(let n=walker.nextNode();n&&seen<40;n=walker.nextNode()){const t=n.nodeValue.replace(/\s+/g,' ').trim();if(!t)continue;seen++;
+        if(t.length<=60&&/,|\bremote\b|\bhybrid\b/i.test(t)){const c=placeCountry(t);if(c){country=[c];break;}}}}}
     // Workday application steps carry no posting data, but the URL keeps the location slug: /job/Mississauga-Ontario-Canada/Title_JR123/apply
     if(!country.length&&/\/job\/([^/]+)\/[^/]+/.test(location.pathname)){let slug='';try{slug=decodeURIComponent(location.pathname.match(/\/job\/([^/]+)\//)[1]);}catch{}country=[placeCountry(slug.replace(/[-_]+/g,' '))].filter(Boolean);}
     // Workday tenants are company slugs: short ones are acronyms (td → TD), others get a capital (adobe → Adobe).

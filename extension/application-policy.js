@@ -79,6 +79,7 @@
     out.push(`Open to relocating: ${yn(m.willingToRelocate) || 'unknown'}; remote ${yn(m.remote)}, hybrid ${yn(m.hybrid)}, in office ${yn(m.onsite)}; business travel ${yn(m.businessTravel)}`);
     if (a.noticePeriod) out.push(`Notice period / start: ${a.noticePeriod}${a.immediate ? ' (can start immediately)' : ''}`);
     if (c.expectedRange) out.push(`Salary expectation: ${c.expectedRange} ${c.currency || ''}`.trim());
+    if (m.applicationSource) out.push(`Heard about this job via: ${m.applicationSource}`);
     if (m.securityClearance && !/^no$/i.test(m.securityClearance)) out.push(`Security clearance: ${m.securityClearance}`);
     if (Array.isArray(profile.spokenLanguages) && profile.spokenLanguages.length) out.push(`Languages: ${profile.spokenLanguages.map(l => typeof l === 'string' ? l : [l.language || l.name, l.level].filter(Boolean).join(' ')).filter(Boolean).join(', ')}`);
     return out.map(x => x.slice(0, 300)).slice(0, 20);

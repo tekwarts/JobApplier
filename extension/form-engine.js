@@ -29,8 +29,20 @@
   // drop it, so the question, and the field's identity, stay the same whatever is picked.
   function realAria(el) {
     let a = el.getAttribute?.('aria-label') || '';
-    if (el.tagName === 'BUTTON' && el.getAttribute?.('aria-haspopup') === 'listbox') { const own = String(el.textContent || '').replace(/\s+/g, ' ').trim(); if (own && a.trim().endsWith(own) && a.trim() !== own) a = a.trim().slice(0, -own.length).trim(); }
+    if (el.tagName === 'BUTTON' && el.getAttribute?.('aria-haspopup') === 'listbox') { a = a.replace(/\s+required\s*$/i, ''); const own = String(el.textContent || '').replace(/\s+/g, ' ').trim(); if (own && a.trim() === own) a = ''; if (own && a.trim().endsWith(own) && a.trim() !== own) a = a.trim().slice(0, -own.length).trim(); }
+    // An aria-label that only repeats the field's internal name ("MiddleName" on icims_f_MiddleName) names nothing.
+    if (a && !/\s/.test(a.trim()) && /[a-z][A-Z]|_/.test(a) && String((el.name || '') + ' ' + (el.id || '')).toLowerCase().includes(a.trim().toLowerCase())) return '';
     return placeholderAria.test(a) ? '' : a;
+  }
+  // A radio or checkbox with no <label> (iCIMS classic forms): the text right after it, up to the next control.
+  function adjacentText(el) {
+    let n = el.parentElement && el.parentElement.children.length === 1 && !el.parentElement.matches('label,p,div,td,li,form') ? el.parentElement : el, out = '';
+    for (let sib = n.nextSibling, i = 0; sib && i < 6; sib = sib.nextSibling, i++) {
+      if (sib.nodeType === 1 && (sib.matches?.('input,select,textarea,button,br') || sib.querySelector?.('input,select,textarea'))) break;
+      out += sib.textContent || '';
+      if (out.trim().length > 60) break;
+    }
+    return out.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   }
   function captionAbove(el) {
     const choice = ['radio','checkbox'].includes(el.type);
@@ -100,7 +112,7 @@
     const aria = realAria(el);
     const own = ['radio','checkbox'].includes(el.type) ? '' : explicit || labelled || aria || orphanLabel(el) || directLabel(wrapper);
     const orphan = explicit || labelled || aria ? '' : orphanLabel(el);
-    let result = explicit || labelled || aria || orphan || directLabel(wrapper) || (!own && !['radio','checkbox'].includes(el.type) ? captionAbove(el) : '') || el.placeholder || el.name || el.id || el.getAttribute?.('data-automation-id') || '';
+    let result = explicit || labelled || aria || orphan || directLabel(wrapper) || (!own && !['radio','checkbox'].includes(el.type) ? captionAbove(el) : '') || (['radio','checkbox'].includes(el.type) ? adjacentText(el) : '') || el.placeholder || el.name || el.id || el.getAttribute?.('data-automation-id') || '';
     // Web components (SmartRecruiters <spl-textarea>): the question sits beside the component, in its parent's own text.
     if ((!result || /^[*\s]*$/.test(result) || result === el.id || result === el.name) && el.getRootNode?.()?.host) {
       // The component's own light-DOM text is its slotted label; otherwise its parent's text around it.
@@ -199,13 +211,13 @@
     // Workday search prompts show chosen values as selected-item chips beside an empty search box.
     const chips = el.closest?.('[data-automation-id="multiSelectContainer"], [data-uxi-widget-type="multiselect"]')?.querySelectorAll?.('[data-automation-id="selectedItem"]');
     if (chips?.length) return [...chips].map(text).filter(Boolean).join(', ');
-    if (el.tagName === 'SELECT') return el.value && !/^(select|choose|please select)/i.test(undecorated(el.selectedOptions[0]?.text)) ? el.selectedOptions[0]?.text || el.value : '';
+    if (el.tagName === 'SELECT') return el.value && !/^(select|choose|please select|make a selection|none selected)/i.test(undecorated(el.selectedOptions[0]?.text).replace(/^[\s\-—–_.]+/, '')) ? el.selectedOptions[0]?.text || el.value : '';
     // react-select (Greenhouse): the committed choice, never search text left in its input.
     if (reactSelectInput(el)) { const r = bridge(el, { op: 'value' }); if (r?.ok) return String(r.value || ''); }
     if (combo(el)) {
       // A listbox button shows its own choice; a surrounding group may hold other widgets' chips (Workday phone section).
       // A placeholder ("Select One") means empty; never borrow a neighbour's chip (Workday Phone Device Type sits beside Country Phone Code).
-      if (el.tagName === 'BUTTON' || el.tagName === 'A') { const own = text(el); if (own && !/^(select|choose|search)/i.test(undecorated(own))) return own; if (el.getAttribute?.('aria-haspopup') === 'listbox' || el.hasAttribute?.('data-applykit-listbox')) return ''; }
+      if (el.tagName === 'BUTTON' || el.tagName === 'A') { const own = text(el); if (own && !/^(select|choose|search|make a selection|please select|none selected)/i.test(undecorated(own))) return own; if (el.getAttribute?.('aria-haspopup') === 'listbox' || el.hasAttribute?.('data-applykit-listbox')) return ''; }
       const wrapper = el.closest?.('.ant-select, .select__control, .select2-container, [data-automation-id="selectWidget"], [role="group"], .ashby-application-form-field');
       // Multi-selects (react-select "Check all that apply") show each choice as a chip.
       const multi = [...(wrapper?.querySelectorAll?.('[class*="multi-value__label"], [class*="multiValue"] [class*="label"], [class*="MultiValueLabel"], .ant-select-selection-item-content') || [])].map(text).filter(Boolean);
@@ -213,7 +225,7 @@
       // Ant Design (Dayforce): the chosen option is .ant-select-selection-item (its title holds the full text).
       const selected = wrapper?.querySelector?.('[class*="singleValue"], [class*="single-value"], .select2-chosen, [data-automation-id="selectedItem"], .ant-select-selection-item');
       if (text(selected)) return text(selected);
-      if (el.tagName === 'BUTTON' || el.tagName === 'A') { const t = text(el); return /select|choose|search/i.test(t) ? '' : t; }
+      if (el.tagName === 'BUTTON' || el.tagName === 'A') { const t = text(el); return /select|choose|search|make a selection/i.test(t) ? '' : t; }
       // A div with role=combobox (Rippling) shows its choice as its own text, or a placeholder when empty.
       if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') { const t = text(el); return t && !/^(?:select|choose|search|please select)\b/i.test(undecorated(t)) ? t : ''; }
     }
@@ -611,6 +623,16 @@
   // Signature dates ("Date" under the signature name on Workday's disability self-identification form,
   // "Today's date", "Date signed") are today's date. Workday splits them into Month/Day/Year spinbuttons.
   const signedLabel = /^(?:todays? date|date signed|signed date|signature date|date of signature|current date|date today)$/;
+  // "When would you be available to start?" as Month/Day/Year boxes: the start date from setup, else today + notice period.
+  const startLabel = /\b(?:when (?:would|could|can|will) you be available to (?:start|begin)|available (?:to start|start) date|earliest (?:possible |available )?start date|availability date|date (?:you are )?available to start|desired start date)\b/;
+  function startDate(prefs = {}) {
+    const a = prefs.availability || {}, d = new Date();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(a.earliestStartDate || '')) { const [y, m, day] = a.earliestStartDate.split('-'); return { year: y, month: m, day }; }
+    const n = String(a.noticePeriod || ''), num = Number((/\d+/.exec(n) || [0])[0]);
+    const days = a.immediate === true || /immediate/i.test(n) ? 0 : /month/i.test(n) ? num * 30 : /week/i.test(n) ? num * 7 : /day/i.test(n) ? num : 14;
+    d.setDate(d.getDate() + days);
+    return { year: String(d.getFullYear()), month: String(d.getMonth() + 1).padStart(2, '0'), day: String(d.getDate()).padStart(2, '0') };
+  }
   function signatureDateFields() {
     let context = null;
     const signing = () => context ??= /self.?identif|signature|sign(?:ed)? (?:on|by)/i.test(document.body?.innerText || '');
@@ -618,13 +640,13 @@
       if (/dateSignedOn|signatureDate|todaysDate/i.test(w.getAttribute?.('data-automation-id') || '')) return true;
       const l = A.normalize(directLabel(w)).replace(/\s*\*$/, '').trim();
       const parts = w.querySelector?.('[data-automation-id^="dateSection"], input[type="date"]');
-      return parts && (signedLabel.test(l) || l === 'date' && signing());
+      return parts && (signedLabel.test(l) || l === 'date' && signing() || startLabel.test(l));
     });
     return found.filter(w => !found.some(other => other !== w && other.contains(w)));
   }
   function localToday() { const d = new Date(); return { year: String(d.getFullYear()), month: String(d.getMonth() + 1).padStart(2, '0'), day: String(d.getDate()).padStart(2, '0') }; }
   async function fillSignatureDate(wrapper, state, report, opts) {
-    const name = directLabel(wrapper).replace(/\s*\*$/, '') || 'Date', today = localToday();
+    const name = directLabel(wrapper).replace(/\s*\*$/, '') || 'Date', today = startLabel.test(A.normalize(name)) ? startDate(opts.context?.preferences) : localToday();
     const native = wrapper.querySelector('input[type="date"]');
     if (native) {
       if (state.touched.has(native)) return;
@@ -637,21 +659,56 @@
     if (!present.length) { report.unmatched.push(name); return; }
     const first = present[0][1];
     if (state.touched.has(first)) return;
-    if (present.every(([, el]) => String(el.value || '').trim()) && !opts.overwrite) { report.preserved++; state.touched.add(first); return; }
+    // Boxes that show a date Workday still calls missing (a restored draft) are entered again and committed.
+    const flagged = [...wrapper.querySelectorAll('[data-automation-id="inputAlert"]')].some(a => visible(a) && text(a));
+    if (present.every(([, el]) => String(el.value || '').trim()) && !opts.overwrite && !flagged) { report.preserved++; state.touched.add(first); return; }
     const workday = globalThis.ApplyKitHistoryPlatforms?.create({ text, label, visible, nativeSet, until, wait, openPopup, normalize: A.normalize }).workday;
-    state.touched.add(first); acted(first);
+    state.touched.add(first); acted(first); wrapper.setAttribute('data-applykit-filled', startLabel.test(A.normalize(name)) ? 'start' : 'today');
+    // Each box: focus, set, input and change (what Workday's date widget listens to); verified live on RBC, 2026-12-13.
     for (const [key, el] of present) {
       if (!visible(el)) wrapper.querySelector(`[data-automation-id="dateSection${key}-display"]`)?.click();
       const digits = today[key.toLowerCase()];
-      if (workday) await workday.typeDigits(el, digits); else nativeSet(el, digits);
+      el.focus?.(); el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      nativeSet(el, digits); el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: digits }));
+      await wait(60);
+      if (workday && !String(el.value || '').replace(/^0+/, '').startsWith(digits.replace(/^0+/, ''))) await workday.typeDigits(el, digits);
     }
-    const last = present[present.length - 1][1];
-    last.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); last.blur?.();
+    // Workday commits a date only on change plus a focus-out that leaves the whole date widget (as a real Tab away does);
+    // without them the boxes show the date but the form still says it is required.
+    for (const [, el] of present) el.dispatchEvent(new Event('change', { bubbles: true }));
+    const last = present[present.length - 1][1], away = document.querySelector('[data-automation-id="pageFooterNextButton"]') || document.body;
+    last.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: away })); last.dispatchEvent(new FocusEvent('blur', { relatedTarget: away })); last.blur?.();
     await wait(60);
     const same = (el, digits) => String(el.value || '').replace(/^0+/, '') === digits.replace(/^0+/, '');
     (present.every(([key, el]) => same(el, today[key.toLowerCase()])) ? report.filled : report.unmatched).push(name);
   }
 
+  // Workday "Type to Add Skills": each skill is searched and picked as a chip; the profile's skills, up to eight.
+  async function fillWorkdaySkills(profile, state, report) {
+    if (!/\.myworkday(?:jobs|site)\.com$/.test(globalThis.location?.hostname || '')) return;
+    const box = document.querySelector('[data-automation-id="formField-skills"]'), input = box?.getAttribute?.('data-automation-id') === 'formField-skills' ? box.querySelector('input') : null;
+    if (!input || !visible(input) || state.touched.has(input)) return;
+    const chips = () => [...box.querySelectorAll('[data-automation-id="selectedItem"]')].map(text).filter(Boolean);
+    state.touched.add(input);
+    if (chips().length) { report.preserved++; return; }
+    for (const skill of (profile.technicalSkills || []).slice(0, 8)) {
+      if (state.cancelled) break;
+      if (chips().some(c => A.matches(c, skill, 'skill'))) continue;
+      await selectCombo(input, skill, 'skill', profile, state).catch(() => false);
+      await wait(250);
+    }
+    (chips().length ? report.filled : report.unmatched).push('Skills');
+  }
+  // The nearest block around a field that holds a past employer's entry: another field there names the employer, and
+  // the block is not the candidate's own section (no first/last name field).
+  function employerBlock(el) {
+    const named = (n, re) => [...n.querySelectorAll('input:not([type=hidden]),select,textarea')].some(f => f !== el && re.test(A.normalize(label(f))));
+    for (let n = el.parentElement, i = 0; n && n !== document.body && i < 8; n = n.parentElement, i++) {
+      if (named(n, /\b(?:first name|last name|given name|surname)\b/)) return false;
+      if (named(n, /\b(?:employer(?: name)?|name of (?:company|employer)|company(?: name)?|organization name)\b/)) return true;
+    }
+    return false;
+  }
   async function fill(profile, resume, opts = {}, state = {}) {
     state.touched ||= new WeakSet(); state.added ||= new WeakSet(); state.attempts ||= new WeakMap();
     const report = emptyReport(); report.resolutions = [];
@@ -687,6 +744,9 @@
       const retry = () => { if ((state.attempts.get(el) || 0) < 3) state.seen?.delete(seenKey); };
       if (state.seen) { if (state.seen.has(seenKey) && !correcting) continue; state.seen.add(seenKey); state.machineParsed?.delete(el); }
       const field = fieldValue(el, profile, map.get(el), groups, opts.context), { key, value } = field;
+      // A previous employer's block (iCIMS classic "Employment History": Employer, Address, Phone, Your Job Title, Supervisor)
+      // never gets the candidate's own address, phone or current title.
+      if (!map.get(el) && ['address', 'address2', 'city', 'state', 'postalCode', 'country', 'phone', 'jobTitle', 'currentCompany'].includes(key) && employerBlock(el)) { report.unmatched.push(field.label || key); continue; }
       if(field.resolution)report.resolutions.push({...field.resolution,fieldType:el.type||el.tagName,fieldIdentity:identity(el),fieldLabel:field.label});
       if (['checkbox','radio'].includes(el.type) || isRadio || roleBox) {
         try {
@@ -783,6 +843,7 @@
       } catch (error) { report.unmatched.push(`${field.label || key} (${error.message})`); retry(); }
     }
     for (const wrapper of signatureDates) if (!state.cancelled) await fillSignatureDate(wrapper, state, report, opts);
+    if (!state.cancelled) await fillWorkdaySkills(profile, state, report);
     // Resume file attachment
     if (resume && !state.cancelled) {
       const files = all('input[type="file"]').filter(el => !el.disabled); let found = false;

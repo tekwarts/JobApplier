@@ -69,7 +69,7 @@ export async function dock(page) {
   const walk = (n, inDock) => { const d = inDock || (n.nodeName === 'ASIDE' && 'data-applykit-ui' in attr(n));
     if (d && n.nodeType === 3) text += n.nodeValue + ' ';
     if (d && n.nodeName === 'BUTTON') buttons.push({ id: n.backendNodeId, label: own(n) || attr(n)['aria-label'] || '' });
-    for (const c of [...(n.children || []), ...(n.shadowRoots || [])]) walk(c, d); };
+    for (const c of [...(n.children || []), ...(n.shadowRoots || []), ...(n.contentDocument ? [n.contentDocument] : [])]) walk(c, d); };
   walk(doc.root, false);
   return { text: text.replace(/\s+/g, ' ').trim(), buttons };
 }

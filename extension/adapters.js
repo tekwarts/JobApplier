@@ -203,6 +203,8 @@
   function matches(option, value, key, profile = {}) {
     if(globalThis.ApplyKitQuestions?.isNonDisclosure(value))return ApplyKitQuestions.isNonDisclosure(option);
     if (canonical(option, key) === canonical(value, key)) return true;
+    // A country answer to a generic question ("Country of residence"): "United States of America" / "USA" are "United States".
+    if (key !== 'country' && canonical(option, 'country') === canonical(value, 'country') && (canonical(option, 'country') !== normalize(option) || canonical(value, 'country') !== normalize(value))) return true;
     // Country-tagged options: "(CAN) Ontario", "Ontario (CA)" name the same place as "Ontario".
     const untagged = String(option ?? '').replace(/^\s*\([A-Za-z]{2,4}\)\s*/, '').replace(/\s*\([A-Za-z]{2,4}\)\s*$/, '');
     if (untagged !== String(option ?? '') && untagged && canonical(untagged, key) === canonical(value, key)) return true;
@@ -216,6 +218,8 @@
         if (/\bmain campus\b/.test(campus) || city && campus.includes(city)) return true;
       }
     }
+    // Skill lists name a skill with its kind: "Python (Programming Language)", "Kubernetes - Container Orchestration".
+    if (key === 'skill') { const o = normalize(String(option ?? '').replace(/\s*[(\[].*$|\s+[-–—].*$/, '')), v = normalize(value); return Boolean(o && v && o === v); }
     if (key?.endsWith(':month')) {
       const names = ['january','february','march','april','may','june','july','august','september','october','november','december'];
       const month = names[Number(value) - 1];

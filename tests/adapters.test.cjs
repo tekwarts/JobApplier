@@ -45,3 +45,13 @@ test('a school listed per campus matches the campus where you studied, or the ma
   assert.equal(A.matches('Washington University in Saint Louis', 'University of Washington', 'answer', profile), false);
   assert.equal(A.matches('Rutgers University (Main Campus)', 'Rutgers University', 'answer', {}), true);
 });
+test('a country answer matches the site\'s long or short country name (GitLab "United States of America")', () => {
+  assert.equal(A.matches('United States of America', 'United States', 'answer'), true);
+  assert.equal(A.matches('United States Minor Outlying Islands', 'United States', 'answer'), false);
+  assert.equal(A.matches('Canada', 'United States', 'answer'), false);
+});
+test('"Country/Region" (HP Workday) is the country field, not the state', () => {
+  const R = require('../extension/rules.js');
+  assert.equal(R.classify('Country/Region', ''), 'country');
+  assert.equal(R.classify('State/Region', ''), 'state');
+});

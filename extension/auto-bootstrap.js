@@ -5,6 +5,7 @@
   globalThis.__applyKitAutomatic?.stop();
   const E=globalThis.ApplyKitFormEngine;
   // seen: fields already handled on this page (filled, preserved or left for you); corrected: one parser fix each.
+  const userTyped=new Set();
   let state={cancelled:false,touched:new WeakSet(),manual:new WeakSet(),manualKeys:new Set(),added:new WeakSet(),attempts:new WeakMap(),machineParsed:new WeakSet(),expected:new Map(),seen:new Set(),corrected:new Set()};
   let lastPhase='',lastReport=null;
   let observer,timer,running=false,pending=false,selection=null,priorSelection=null,context,host,shadow,summary,details,lastManual,upload,route=location.href,enabled=true,generation=0,fillPaused=false;
@@ -19,7 +20,8 @@
     // Custom radios (SmartRecruiters <spl-radio> in <spl-radio-group>) with no role="radiogroup": their shared parent is the group.
     for(const r of E.all('[role="radio"]'))if(!r.closest('[role="radiogroup"],[data-applykit-radiogroup]')){const p=r.parentElement;if(p&&[...p.children].filter(c=>c.getAttribute('role')==='radio').length>1)p.setAttribute('data-applykit-radiogroup','');}
     for(const b of E.all('button[type="button"]:not([data-applykit-listbox])'))if(!b.closest('[data-applykit-ui]')&&PLACEHOLDER_BUTTON.test(String(b.textContent||'').replace(/^[\s\-–—_.:·•]+|[\s\-–—_.:·•]+$/g,'')))b.setAttribute('data-applykit-listbox','');
-    return E.all('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed],button[aria-haspopup="listbox"],button[data-applykit-listbox]');
+    // Workday puts a hidden search input right after each dropdown button: the button is the field, not that input.
+    return E.all('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed],button[aria-haspopup="listbox"],button[data-applykit-listbox]').filter(el=>!(el.tagName==='INPUT'&&el.type==='text'&&el.previousElementSibling?.matches?.('button[aria-haspopup="listbox"],button[data-applykit-listbox]')));
   }
   // "Autofill anyway": the user told JobFiller this page is an application although it doesn't look like one.
   // Kept for this site in this tab, so the next steps of the same form fill too.
@@ -120,10 +122,19 @@
   // The job this page belongs to (top page only): its key and title choose the résumé version in the worker.
   // The application page: the top page, or a frame that holds the form inside another site's page (Greenhouse's
   // job_app embed on a company careers site). Small frames (reCAPTCHA, payment, video) never count.
+  // An embedded form (iframe) has no posting of its own: the tab's job (from the top page) fills in country and company.
+  function withTabJob(ctx,next){const j=next?.job;if(j&&window.top!==window){if(!ctx.country&&j.country)ctx.country=j.country;if(!ctx.company&&j.company)ctx.company=j.company;}return ctx;}
+  let tabJobSent='';
+  function shareTabJob(){if(window.top!==window||tabJobSent===location.href)return;tabJobSent=location.href;const job=topJob();if(!job?.key||!job.country)return;
+    // Only job postings: a page that names a job country and embeds a form or posting data. Nothing else is shared.
+    const posting=[...document.querySelectorAll('script[type="application/ld+json"]')].some(x=>/"JobPosting"/.test(x.textContent||''))||[...document.querySelectorAll('iframe')].some(f=>/greenhouse|lever|ashby|workday|icims|smartrecruiters|jobvite|workable/i.test(f.src||''));
+    if(posting)send({type:'application:tab-job',job}).catch(()=>{});}
   function appFrame(){return window.top===window||innerWidth>=420&&formDetected();}
   function topJob(){
     if(!appFrame())return null;
-    try{const T=globalThis.ApplyKitTracker,j=T.info(document,location);return {key:j.key,title:T.isJobTitle(j.jobTitle)?j.jobTitle:''};}catch{return null;}
+    try{const T=globalThis.ApplyKitTracker,j=T.info(document,location),top=window.top===window?ApplyKitPageContext.fromDocument(document,location,document.referrer):null;
+      // The top page also tells embedded application forms (Greenhouse iframes) where the job is and who is hiring.
+      return {key:j.key,title:T.isJobTitle(j.jobTitle)?j.jobTitle:'',...(top?{country:top.country||'',company:top.company||j.company||''}:{})};}catch{return null;}
   }
   // Why this version: shown on the offer ("✦ Best match", "✦ Your usual", "↺ Same as before") and in the side panel.
   function choiceBadge(){
@@ -336,7 +347,7 @@
   function siteError(el){
     const ids=[el.getAttribute('aria-errormessage'),...String(el.getAttribute('aria-describedby')||'').split(/\s+/)].filter(Boolean);
     const near=el.closest('[data-automation-id^="formField"],.ashby-application-form-field-entry,.application-question,.field,fieldset,[role="group"]');
-    const nodes=[...ids.map(id=>document.getElementById(id)),...(near?near.querySelectorAll('[role="alert"],[data-automation-id="errorMessage"],[class*="error-message"],[class*="errorMessage"],.error'):[])].filter(n=>n&&E.visible(n));
+    const nodes=[...ids.map(id=>document.getElementById(id)),...(near?near.querySelectorAll('[role="alert"],[data-automation-id="errorMessage"],[data-automation-id="inputAlert"],[class*="error-message"],[class*="errorMessage"],.error'):[])].filter(n=>n&&E.visible(n));
     const t=nodes.map(n=>n.textContent.replace(/\s+/g,' ').trim()).find(x=>x&&x.length<200&&/\w/.test(x));
     return t?t.replace(/^error:?\s*/i,''):'';
   }
@@ -402,8 +413,9 @@
     return out;
   }
   async function aiAnswer(gen){
-    // Dropdowns whose options only show in a pop-up list (Gem): read their options first, so AI can answer them too.
-    for(const item of reviewModel())if(item.level==='needs'&&item.el?.isConnected&&customCombo(item.el)&&!E.isReactSelect?.(item.el)&&!comboChoices.has(E.identity(item.el))&&!neverToAI(item.question)){if(gen!==generation||state.cancelled)return false;await loadComboChoices(item);}
+    // Dropdowns whose options only show in a pop-up list (Gem, Greenhouse react-select): read their options first, so AI
+    // can answer what the rules and question matching could not.
+    for(const item of reviewModel())if(item.level==='needs'&&item.el?.isConnected&&customCombo(item.el)&&!comboChoices.has(E.identity(item.el))&&!neverToAI(item.question)){if(gen!==generation||state.cancelled)return false;await loadComboChoices(item);}
     // "Paste/attach your résumé" text boxes: the résumé's own text, before anything goes to AI.
     for(const item of reviewModel()){
       if(item.level!=='needs'||item.el?.tagName!=='TEXTAREA'||!item.el.isConnected||state.manual.has(item.el)||!/\b(?:paste|attach|upload|copy|insert)\b.{0,20}\b(?:resume|résumé|cv)\b|^(?:resume|résumé|cv)(?: text)?\s*\*?$/i.test(item.question))continue;
@@ -436,7 +448,7 @@
         const toggles=toggleButtons(el);
         if(toggles){if(!toggles[index])continue;toggles[index].click();for(const b of toggles)counts.add(E.identity(b));}
         else if(bx){if(!bx[index])continue;bx[index].click();for(const b of bx)counts.add(E.identity(b));}
-        else if(customCombo(el)&&!E.isReactSelect?.(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.[index])continue;if(!await E.selectCombo(el,c.labels[index],'answer',selection?.profile||{},state).catch(()=>false))continue;state.expected.set(el,E.displayValue(el));}
+        else if(customCombo(el)){const c=comboChoices.get(E.identity(el));if(!c?.labels?.[index])continue;if(!await E.selectCombo(el,c.labels[index],'answer',selection?.profile||{},state).catch(()=>false))continue;state.expected.set(el,E.displayValue(el));}
         else if(el.tagName==='SELECT'){const opts=[...el.options].filter(o=>!o.disabled&&o.value!==''&&!/^(select|choose|please|--|—)/i.test(o.textContent.trim()));if(!opts[index])continue;setValue(el,opts[index].value);}
         else{const peers=el.name?[...document.getElementsByName(el.name)].filter(r=>r.type==='radio'&&E.visible(r)):[el];if(!peers[index])continue;peers[index].click();for(const r of peers)counts.add(E.identity(r));}
       }else{setValue(el,a.answer);state.expected.set(el,E.displayValue(el));}
@@ -494,7 +506,11 @@
   // iCIMS's candidate step says "Submit Profile": it saves the profile and goes on to the next step (not the final submit).
   const PRIMARY=/^(?:submit(?: (?:my |your )?(?:application|profile)| (?:and|&) continue)?|apply(?: now| for this (?:job|position|role))?|send(?: (?:my )?application)?|finish|continue|next(?: step)?|proceed|save (?:and|&) (?:continue|next)|review(?: (?:my |your )?application)?)$/i;
   // Web-component buttons (SmartRecruiters <spl-button>) slot their label in from the host element.
-  const buttonText=b=>clean(b.tagName==='INPUT'?b.value:(b.getAttribute('aria-label')&&!b.textContent.trim()?b.getAttribute('aria-label'):!b.textContent.trim()&&b.querySelector?.('slot')&&b.getRootNode?.()?.host?b.getRootNode().host.textContent:b.textContent));
+  // The words a person sees on a button, in the page's own letters: innerText drops hidden extras (iCIMS) but follows
+  // CSS uppercase (Lever's "SUBMIT APPLICATION"), so it decides only which words, not their case.
+  const visibleText=b=>{const raw=clean(b.textContent||''),vis=clean(b.innerText||'');if(!vis)return raw;if(vis.toLowerCase()===raw.toLowerCase())return raw;
+    const i=raw.toLowerCase().indexOf(vis.toLowerCase());return i>=0?raw.slice(i,i+vis.length):vis;};
+  const buttonText=b=>clean(b.tagName==='INPUT'?b.value:(b.getAttribute('aria-label')&&!b.textContent.trim()?b.getAttribute('aria-label'):!b.textContent.trim()&&b.querySelector?.('slot')&&b.getRootNode?.()?.host?b.getRootNode().host.textContent:visibleText(b))); // visible text: iCIMS adds a hidden "Apply" to "Apply for this job online"
   function formRoot(){
     const wd=document.querySelector('[data-automation-id="applyFlowPage"]');if(wd)return wd;
     const forms=[...document.forms].filter(f=>E.visible(f)||f.offsetHeight);
@@ -530,6 +546,17 @@
     try{const step=stepInfo()?.name||location.pathname,items=answeredItems().map(i=>({label:i.label.slice(0,160),value:String(i.value||'').slice(0,300),...(i.ai?{ai:i.ai}:{}),step})).filter(f=>f.label&&f.value);
       const keep=earlierFields().filter(f=>f.step!==step);sessionStorage.setItem(EARLIER,JSON.stringify({job:tracked()?.key||location.hostname,fields:[...keep,...items].slice(-200)}));}catch{}
   }
+  // The site's page-level error summary (Workday "Errors Found"; role=alert banners), as one short line.
+  function pageErrorEl(){
+    const head=[...document.querySelectorAll('h2,h3,div,span,p')].find(e=>!e.children.length&&/^errors? found$/i.test(e.textContent.trim())&&E.visible(e));
+    if(head)return head.closest('[data-automation-id="errorBanner"],[role="alert"],section,div[tabindex]')||head.parentElement;
+    return [...document.querySelectorAll('[role="alert"],[data-automation-id="errorBanner"]')].find(e=>E.visible(e)&&e.textContent.trim()&&!e.closest('[data-applykit-ui],[data-automation-id^="formField"]'));
+  }
+  function pageError(){
+    const el=pageErrorEl();if(!el)return '';
+    const lines=String(el.innerText||'').split('\n').map(l=>l.trim()).filter(l=>l&&!/^errors? found$/i.test(l)&&!/^\d+$/.test(l));
+    return lines.map(l=>l.replace(/^error\s*[-:–]\s*/i,'')).slice(0,2).join(' · ').slice(0,160);
+  }
   function pressPrimary(){
     const p=primaryAction();
     if(!p||reviewModel().length){showReview();return;}
@@ -544,6 +571,9 @@
       if(!(ui?.state.kind==='submitting'||ui?.state.kind==='filling'&&/…$/.test(ui.state.text||''))||tracked()?.submitted)return;
       if(ui.state.kind==='submitting'&&globalThis.ApplyKitTracker?.submitted(document,location,{lenient:true})){watchSubmission();return;}
       try{validate(lastReport||{});showReview();}catch(error){console.warn('JobFiller: review after submit failed',error);}
+      // Still on the page with the site's own error summary ("Errors Found: Page Error") and nothing for the user in the
+      // dock: say so, with the site's words, instead of "This page is done".
+      if(ui?.state.kind!=='review'){const err=pageError();if(err)capsule().set({kind:'notice',tone:'amber',text:'The site didn\'t accept this page',sub:err,action:{label:'Show',quiet:true,run:()=>pageErrorEl()?.scrollIntoView({block:'center',behavior:'smooth'})}});}
       // Never leave the dock spinning on "Submitting…".
       if(ui?.state.kind==='submitting')try{showReady();}catch{capsule().set({kind:'notice',tone:'amber',text:'Check the page',sub:'We couldn\'t confirm the submission.'});}
     },6000);
@@ -601,15 +631,24 @@
     for(const it of items)if(it.level==='needs'&&E.isReactSelect?.(it.el))loadComboChoices(it);
     const cur=c.curItem?.();if(cur)loadComboChoices(cur);
   }
+  let readyRetry=0,readingTries=0;
   function showReady(afterTrust){
     const c=capsule();
     if(!afterTrust&&!trustAsked&&policy&&!policy.auto&&!policy.asked&&policy.accepts>=3){c.set({kind:'trust',platform:platformName()==='Standard form'?location.hostname.replace(/^www\./,''):platformName()});return;}
     const items=fieldItems(),filled=items.filter(i=>i.status==='filled').length;
     const p=primaryAction(),step=stepInfo();
+    // Mid-application with no page button yet (Workday is drawing the next step): not "All filled · Submit on the page",
+    // just a moment of reading; the next pass offers Continue or Submit.
+    if(p||!step)readingTries=0;
+    if(!p&&step&&step.index<step.total-1&&++readingTries<=4){c.set({kind:'filling',text:'Reading the page…',done:0,total:0});clearTimeout(readyRetry);readyRetry=setTimeout(()=>{if(ui?.state.kind==='filling'&&ui.state.text==='Reading the page…'){if(primaryAction())showReady(true);else schedule();}},1500);return;}
     if(!p&&platformName()==='Standard form'&&!/apply|application|career|job/i.test(location.hostname))c.set({kind:'best-effort',filled});
-    else{const auto=autoKey(p,step,filled),wait=auto&&!p.final?Math.max(CONTINUE_DELAY,AFTER_UPLOAD-(Date.now()-uploadAt)):0;
+    else{const auto=autoKey(p,step,filled);let wait=auto&&!p.final?Math.max(CONTINUE_DELAY,AFTER_UPLOAD-(Date.now()-uploadAt)):0;
+      // A countdown already running for the same button keeps going: page updates (iCIMS parsing the résumé) must not
+      // restart it forever.
+      const cur=ui?.state,keep=auto&&!p.final&&cur?.kind==='ready'&&cur.auto==='continue'&&cur.primary?.label===p.label&&cur.deadline>Date.now();
+      if(keep)wait=cur.deadline-Date.now();
       c.set({kind:'ready',filled,step,primary:p?{label:p.label,final:p.final,verb:p.verb}:null,canGo:!p&&submitCandidates().length>0,summary:p?.final?sendSummary():null,
-        auto:auto?(p.final?'submit':'continue'):'',since:Date.now(),deadline:auto&&!p.final?Date.now()+wait:0});
+        auto:auto?(p.final?'submit':'continue'):'',since:keep?cur.since:Date.now(),deadline:auto&&!p.final?(keep?cur.deadline:Date.now()+wait):0});
       // The last page has no timer here: the dock scrolls the review and asks for Submit (autoPress) 3 s after the end.
       if(p&&!p.final)autoGo(auto,wait);}
   }
@@ -665,7 +704,12 @@
   // Sign-in walls: plain words, and never a retry that could lock the account.
   function authNotice(message){
     const c=capsule();
-    if(/won't try again|won’t try again/i.test(message))c.set({kind:'notice',tone:'amber',text:/already has an account/i.test(message)?'That password didn\'t work.':/creation failed/i.test(message)?'Couldn\'t create the account.':'That password didn\'t work.',sub:"We won't retry, so your account stays unlocked."});
+    if(/won't try again|won’t try again/i.test(message)){
+      const exists=/already has an account/i.test(message),created=/creation failed/i.test(message);
+      // Say what happened and what to do: sign in on the page (JobFiller fills the rest after that) or fix the saved login.
+      c.set({kind:'notice',tone:'amber',text:exists?'You already have an account on this site':created?'Couldn\'t create the account':'That password didn\'t work',
+        sub:exists?'Your saved password didn\'t match. Sign in or reset it on the page; JobFiller fills the rest.':created?'Fix it on the page (e.g. the password rules); JobFiller fills the rest.':'Sign in on the page; JobFiller fills the rest. We won\'t retry, so you stay unlocked.',
+        action:{label:'Update login',quiet:true,run:()=>send({type:'application:open-preferences',section:'accounts'}).catch(()=>{})}});}
     // The account was made but the site won't sign it in until its email is verified. "Create again" is there for a
     // creation that didn't take: one more create + one sign-in, still capped.
     else if(/verification|verify/i.test(message)){const wd=/(^|\.)myworkday(?:jobs|site)\.com$/i.test(location.hostname)&&globalThis.ApplyKitWorkdayAuth?.forget;
@@ -785,9 +829,11 @@
     // Resume uploads are file inputs, so they are listed from the upload state rather than their (empty) value.
     for(const el of globalThis.ApplyKitUpload?.candidates()||[]){
       if(seen.has(el))continue;seen.add(el);
-      const done=['attachment-confirmed','server-upload-completed','file-selected'].includes(upload?.status)||Boolean(el.files?.length);
+      const done=['attachment-confirmed','server-upload-completed','file-selected','attached-earlier'].includes(upload?.status)||Boolean(el.files?.length);
       const required=el.required||el.getAttribute('aria-required')==='true'||/\*\s*$/.test(E.questionFor(el)||'');
-      const label=String(E.questionFor(el)||E.label(el)||'Resume').replace(/\s*\*\s*$/,'').replace(/\s+/g,' ').trim()||'Resume';
+      // An upload link's own words ("My Computer (Opens new window)", "Browse") are not a question: it is the résumé.
+      let label=String(E.questionFor(el)||E.label(el)||'Resume').replace(/\s*\*\s*$/,'').replace(/\s+/g,' ').trim()||'Resume';
+      if(/^(?:my computer|browse|choose file|upload|attach|select file|drop)\b|opens? (?:in )?(?:a )?new window/i.test(label))label='Resume';
       out.push({el,label:label.length>60?'Resume':label,required,status:done?'filled':required?'missing':'empty',value:done?(selection?.resume?.name||el.files?.[0]?.name||'Attached'):selection?.resume?'Attaching…':'No resume chosen for this profile'});
     }
     // A new account's password (iCIMS asks for one inside the application): a required field like any other, shown masked.
@@ -814,9 +860,12 @@
       const picked=choice?members.filter(m=>m.checked||m.getAttribute('aria-checked')==='true'||m.getAttribute('aria-pressed')==='true'):[];
       const asked=nameless?boxQuestion(group):null;detail=asked?.detail||'';
       const question=String(asked?.title||(group===el?E.label(el)||E.questionFor(el):E.questionFor(el)||E.label(el))||'Untitled field').replace(/\s+/g,' ').trim();
-      const value=choice?(group===el?(picked.length?'Checked':''):picked.map(m=>m.tagName==='INPUT'?E.label(m):optionLabel(m)).join(', ')):String(E.displayValue(el)||'').trim();
-      const required=members.some(m=>m.required||m.getAttribute('aria-required')==='true')||Boolean(group!==el&&group.hasAttribute?.('required'))||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el)||ack||starred(group!==el?group:questionBox([el]));
-      const invalid=members.some(m=>m.getAttribute('aria-invalid')==='true');
+      const value=choice?(group===el?(picked.length?'Checked':''):[...new Set(picked.map(m=>m.tagName==='INPUT'?E.label(m):optionLabel(m)).filter(v=>v&&clean(v).replace(/[\s*]+$/,'')!==clean(question).replace(/[\s*]+$/,'')))].join(', ')):String(E.displayValue(el)||'').trim();
+      // A middle name is optional by nature (iCIMS marks it aria-required with no visible *); nobody is asked for one.
+      const middle=/^(?:middle|middle name|middle initial|middle name or initial)$/i.test(clean(E.label(el)).replace(/[\s*]+$/,''));
+      const required=!middle&&(members.some(m=>m.required||m.getAttribute('aria-required')==='true')||Boolean(group!==el&&group.hasAttribute?.('required'))||/\*\s*$/.test(question)||Boolean(choice&&group!==el&&group.querySelector('[aria-required="true"]'))||labelRequired(el)||ack||starred(group!==el?group:questionBox([el])));
+      // Workday date boxes get no aria-invalid: its field-level alert ("…is required and must have a value") says it instead.
+      const invalid=members.some(m=>m.getAttribute('aria-invalid')==='true')||Boolean([...(el.closest?.('[data-automation-id^="formField"]')?.querySelectorAll('[data-automation-id="inputAlert"]')||[])].some(a=>E.visible(a)&&a.textContent.trim()));
       const ours=members.some(m=>state.expected.has(m)||counts.has(E.identity(m)))&&!members.some(m=>state.manual.has(m));
       const status=invalid?'invalid':value?(ours?'filled':'yours'):required?'missing':'empty';
       out.push({el,label:question.replace(/\s*\*\s*$/,'').slice(0,400),...(detail?{detail}:{}),value:value.length>90?value.slice(0,87)+'…':value,required,status});
@@ -871,13 +920,17 @@
   // site's sign-in, which the Workday / SuccessFactors sign-in then handles). Workday's "Start Your Application" chooser
   // gets "Apply Manually": JobFiller fills every field itself. One press per page per tab; never in frames; never on a
   // page with several different Apply targets (a search-results list), and never sign-in-with-LinkedIn style buttons.
-  const APPLY=/^(?:apply|apply now|apply here|apply online|apply for (?:this|the) (?:job|position|role|opportunity|vacancy)|apply (?:to|for) (?:this )?(?:job|position|role)|apply for job|start (?:your |my )?application|i(?:'|’)?m interested)$/i;
+  const APPLY=/^(?:apply|apply now|apply here|apply online|apply for (?:this|the) (?:job|position|role|opportunity|vacancy)(?: online| now)?|apply (?:to|for) (?:this )?(?:job|position|role)|apply for job|start (?:your |my )?application|i(?:'|’)?m interested)$/i;
   const AUTO_APPLY='applykit:auto-apply:';
   // Job boards list other companies' jobs: their Apply opens the employer's site or the board's own apply flow
   // (LinkedIn Easy Apply). JobFiller never presses Apply there; the user chooses where to apply.
   const JOB_BOARD=/(^|\.)(?:linkedin|indeed|glassdoor|ziprecruiter|monster|simplyhired|careerbuilder|dice|seek|jobstreet|jora|wellfound|angel|handshake|joinhandshake|builtin|otta|welcometothejungle|adzuna|totaljobs|reed|stepstone|naukri|jobbank|workopolis|eluta|talent)\.[a-z.]+$/i;
   function applyTarget(){
-    if(window.top!==window||paused||JOB_BOARD.test(location.hostname)||/(^|\.)google\.[a-z.]+$/i.test(location.hostname))return null;
+    // A known ATS posting framed in the employer's site (iCIMS: careers-quest.icims.com/…?in_iframe=1) may press its Apply
+    // too, unless a job board frames it.
+    const framed=window.top!==window,host=(()=>{try{return new URL([...(location.ancestorOrigins||[])].pop()||document.referrer).hostname;}catch{return '';}})();
+    if(framed&&(ApplyKitAdapters.detect(location.hostname)==='Standard form'||innerWidth<420||JOB_BOARD.test(host)))return null;
+    if(paused||JOB_BOARD.test(location.hostname)||/(^|\.)google\.[a-z.]+$/i.test(location.hostname))return null;
     const shown=el=>el&&E.visible(el)&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&!el.closest('[data-applykit-ui],nav,footer,[role="dialog"][aria-hidden="true"]');
     if(/(^|\.)myworkday(?:jobs|site)\.com$/i.test(location.hostname)){
       // The chooser offers Autofill with Resume / Apply Manually / Use My Last Application.
@@ -939,8 +992,11 @@
   async function run(){
     if(running){pending=true;return;}
     if(!enabled||(state.cancelled&&!fillPaused))return;
+    shareTabJob();
     // After a popup fill this runner only keeps the Applications dashboard up to date.
     if(fillPaused){if(formDetected())track();return;}
+    // iCIMS' central sign-in (login.icims.com: email, then password) for returning candidates.
+    if(location.hostname==='login.icims.com'){await icimsLogin();return;}
     // Workday / SuccessFactors sign-in and create-account pages are handled before (and instead of) form filling.
     // SuccessFactors career sites have the same kind of sign-in / create-account step.
     const auth=[globalThis.ApplyKitWorkdayAuth,globalThis.ApplyKitSuccessFactorsAuth].find(a=>a?.active());
@@ -974,7 +1030,7 @@
       // or when automatic filling is off and this site wasn't accepted in this tab.
       if(!selection&&(next.ask||!next.auto&&!wasAccepted())){
         offerNext=next;activeProfile=next.profile.id;
-        context=context||{...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
+        context=context||withTabJob({...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences},next);
         const st=capsule().state,badge=choiceBadge();
         if(!paused&&!(offerPick&&st.kind==='offer'&&st.bestId===offerPick)&&(st.kind!=='offer'||st.version!==versionName(next.profile)||st.badge!==badge.badge))ui.set({kind:'offer',ask:Boolean(next.ask),who:firstName(next.profile),version:versionName(next.profile),jobTitle:context.jobTitle||'',company:context.company||'',...badge});
         suggestProfile();return;
@@ -986,7 +1042,7 @@
       const changed=prior&&(next.profile.id!==prior.profile.id||next.resume?.id!==prior.resume?.id);
       // Switching profiles replaces the attached resume too, including one attached before this page load.
       if(changed&&next.resume&&next.resume.id!==prior.resume?.id){state.forceUpload=true;state.uploadedResumeId=null;}
-      selection=next;context={...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences};
+      selection=next;context=withTabJob({...ApplyKitPageContext.fromDocument(document,location,document.referrer),preferences:next.preferences},next);
       track();
       if(!state.initialized){state.initialized=true;for(const el of fields()){const populated=['radio','checkbox'].includes(el.type)?el.checked:Boolean(E.displayValue(el))&&!/^\s*\+\d{1,4}\s*$/.test(E.displayValue(el));if(populated&&ApplyKitRules.classify(E.label(el),el.autocomplete||'')!=='country'){state.manual.add(el);state.manualKeys.add(E.identity(el));(state.siteKept||(state.siteKept=new Set())).add(E.identity(el));}}}
       // A text field kept only because the site pre-filled it (a saved candidate account) and that the site has since
@@ -996,13 +1052,23 @@
       if(changed){state.touched=new WeakSet();state.attempts=new WeakMap();upload=null;}
       if(selection.profile.id!==activeProfile){activeProfile=selection.profile.id;}
       for(const [el,value] of state.expected){
-        if(!el.isConnected){state.expected.delete(el);continue;}
+        // Workday re-draws a section (Address after Country) with new inputs: the replacement with the same identity is
+        // filled again once if it came back empty or different.
+        if(!el.isConnected){state.expected.delete(el);const key=E.identity(el),now=fields().find(f=>f.isConnected&&E.identity(f)===key);
+          if(now&&!state.corrected.has(key)&&!state.manualKeys.has(key)&&E.displayValue(now)!==value){state.corrected.add(key);state.machineParsed.add(now);state.touched.delete(now);}continue;}
         if(!state.manual.has(el)&&!state.manualKeys.has(E.identity(el))&&E.displayValue(el)!==value&&!state.corrected.has(E.identity(el))){state.corrected.add(E.identity(el));state.machineParsed.add(el);state.touched.delete(el);}
       }
-      if(!upload||state.forceUpload||upload.status==='manual-upload-required'&&next.resume&&ApplyKitUpload.candidates().length&&!state.uploadedResumeId){
+      // Sites that reload after reading the résumé (iCIMS "Parsing resume…" → ?resumeSubmitted=1) must not get it again and
+      // again: two automatic attaches per job in this tab, then only "Attach résumé again" in the menu.
+      const sentKey='applykit:resume-sent:'+(tracked()?.key||location.host+location.pathname),sent=(()=>{try{return JSON.parse(sessionStorage.getItem(sentKey)||'null');}catch{return null;}})();
+      const tooMany=!state.forceUpload&&next.resume&&sent?.id===next.resume.id&&sent.n>=2;
+      // iCIMS reloads with ?resumeSubmitted=1 once it has the file: it was sent; the empty upload box is expected.
+      if((tooMany||/[?&]resumeSubmitted=1\b/.test(location.search)&&sent?.id===next.resume?.id)&&!upload&&!state.forceUpload)upload={status:'attached-earlier'};
+      if(!tooMany&&upload?.status!=='attached-earlier'&&(!upload||state.forceUpload||upload.status==='manual-upload-required'&&next.resume&&ApplyKitUpload.candidates().length&&!state.uploadedResumeId)){
         const before=snapshot();status('UPLOADING_RESUME');
         upload=await ApplyKitUpload.attach(next.resume,state,{force:state.forceUpload,autoConsent:next.preferences?.automatic?.autoConsent===true,onStatus:value=>{upload=value;status(value.status==='uploading'?'WAITING_FOR_RESUME_PARSING':'UPLOADING_RESUME');}});state.forceUpload=false;
         status('WAITING_FOR_RESUME_PARSING');parsingChanges(before);if(['file-selected','attachment-confirmed','server-upload-completed'].includes(upload?.status))uploadAt=Date.now();
+        if(next.resume&&['file-selected','attachment-confirmed','server-upload-completed','uploading'].includes(upload?.status))try{sessionStorage.setItem(sentKey,JSON.stringify({id:next.resume.id,n:(sent?.id===next.resume.id?sent.n:0)+1}));}catch{}
       }
       if(state.cancelled||currentGeneration!==generation)return;
       // Only show filling progress when this page has fields not handled yet; otherwise the pass is a quiet check.
@@ -1092,7 +1158,7 @@
     if(!event.isTrusted||!el?.matches?.('input,textarea,select,[role="combobox"],[role="radio"],button[aria-pressed]'))return;
     // Events from JobFiller's own clicks (reported as trusted by Chrome) are not the user's answers.
     if(E.actedRecently?.(el)){schedule();return;}
-    state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);
+    state.manual.add(el);state.manualKeys.add(E.identity(el));state.touched.add(el);state.machineParsed.delete(el);if(event.type==='input'||event.type==='click'&&event.detail>0||event.type==='change'&&!['checkbox','radio'].includes(el.type))userTyped.add(E.identity(el));
     const choice=el.type==='radio'||el.getAttribute('role')==='radio'||el.hasAttribute('aria-pressed');
     let answer=choice?(el.tagName==='INPUT'?E.label(el):el.textContent.trim()):E.displayValue(el);
     if(el.type==='checkbox'){
@@ -1137,8 +1203,13 @@
   }
   function answeredItems(){
     const byId=new Map();for(const r of allResolutions())if(r.fillResult==='populated'||r.resolvedAnswer!=null)byId.set(r.fieldIdentity,r);
-    return fieldItems().filter(i=>i.status==='filled'||i.status==='yours').map(i=>{const r=byId.get(E.identity(i.el));
-      const source=i.status==='yours'?'Typed by you':r?(SOURCES[r.source]||'From your preferences'):i.el.type==='file'||/resume/i.test(i.label)?'Your resume':'From your profile';
+    // One row per question: iCIMS keeps a hidden select behind each visible dropdown link (same question, same answer).
+    const shown=new Set();
+    return fieldItems().filter(i=>i.status==='filled'||i.status==='yours').filter(i=>{const k=clean(i.label)+'|'+clean(String(i.value||''));if(shown.has(k)&&!['file'].includes(i.el.type))return false;shown.add(k);return true;}).map(i=>{const r=byId.get(E.identity(i.el));
+      // A value the site wrote itself (Lever re-reads the uploaded résumé into its fields) is not the user's typing.
+      // "Typed by you" only for a field the person actually typed in or picked; else the site wrote it (a restored draft,
+      // Lever re-reading the résumé, a location list shortening "San Jose, California" to "San Jose").
+      const source=i.status==='yours'&&i.el.closest?.('[data-applykit-filled]')?(i.el.closest('[data-applykit-filled]').getAttribute('data-applykit-filled')==='start'?'From your availability':'Today\'s date'):i.status==='yours'?(userTyped.has(E.identity(i.el))?'Typed by you':state.siteKept?.has(E.identity(i.el))?'Already on the page':'Filled in by the site'):r?(SOURCES[r.source]||'From your preferences'):i.el.type==='file'||/resume/i.test(i.label)?'Your resume':'From your profile';
       const ai=aiBy(i.el,i.status==='yours'?i.value:null);
       if(i.secret)return {el:i.el,label:i.label,value:'••••••••',source:'Your job-site password',ai:'',rememberable:false,question:i.label};
       return {el:i.el,label:String(i.label).replace(/^[\s*✱]+|[\s*✱]+$/g,''),value:i.value,source:ai?`Written by ${ai}`:source,ai,rememberable:Boolean(r&&r.source!=='confirmed-question-answer'&&!/Private|Auto-consent/.test(source))||i.status==='yours',question:r?.originalQuestion||E.questionFor(i.el)};});
@@ -1181,6 +1252,27 @@
   function stop(){state.cancelled=true;enabled=false;generation++;observer?.disconnect();clearTimeout(timer);}
   // Signed out: JobFiller fills nothing until you sign in. The dock offers Google sign-in right here; once it finishes,
   // the background asks every open page to start again (applykit:auto-refresh), this one included.
+  // login.icims.com (Auth0): the saved job-site email on the first page, the password on the second; one try per page,
+  // and an error on the page stops it with a notice, so an account is never locked.
+  async function icimsLogin(){
+    if(window.top!==window)return;
+    const KEY='applykit:icims-login:'+location.pathname;
+    // "Trust this device?" (passkey enrollment) is the person's security choice: one tap to skip it, never pressed for them.
+    if(/mfa-webauthn|passkey/i.test(location.pathname)){const later=[...document.querySelectorAll('button,a')].find(b=>E.visible(b)&&/^remind me later$/i.test(b.textContent.trim()));
+      capsule().set({kind:'notice',tone:'blue',text:'iCIMS offers sign-in with this device',sub:'Your choice. Skip it to go on to the application.',action:later?{label:'Remind me later',run:()=>later.click()}:null});return;}
+    const user=document.querySelector('input#username,input[name="username"]'),pass=document.querySelector('input#password,input[name="password"][type="password"]');
+    const err=[...document.querySelectorAll('[id^="error-element"],.ulp-input-error-message,.ulp-error-info')].find(e=>E.visible(e)&&e.textContent.trim());
+    if(err){capsule().set({kind:'notice',tone:'amber',text:'That sign-in didn\'t work',sub:'Sign in on the page (or reset the password); JobFiller fills the application after that.',action:{label:'Update login',quiet:true,run:()=>send({type:'application:open-preferences',section:'accounts'}).catch(()=>{})}});return;}
+    const field=pass||user;if(!field||!E.visible(field))return;
+    try{if(sessionStorage.getItem(KEY))return;}catch{}
+    const login=await send({type:'application:site-credentials'}).catch(()=>null);
+    if(!login?.email||!login?.password)return; // nothing saved: the person signs in themselves
+    try{sessionStorage.setItem(KEY,'1');}catch{}
+    capsule().set({kind:'notice',tone:'blue',text:'Signing you in…',sub:'With your saved job-site login'});
+    if(pass)setValue(pass,login.password);else setValue(user,login.email);
+    await new Promise(r=>setTimeout(r,300));
+    [...document.querySelectorAll('button[type="submit"],button[name="action"]')].find(b=>E.visible(b)&&/continue|log ?in|sign ?in|next/i.test(b.textContent))?.click();
+  }
   function needSignIn(note=''){
     stop();
     capsule().set({kind:'notice',tone:'blue',text:'Sign in to fill this application',sub:note||'Free account · one tap with Google',action:{label:'Sign in',run:()=>{

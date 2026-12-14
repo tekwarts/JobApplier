@@ -203,7 +203,7 @@ const tabJobKey=tabId=>`applykit:tabjob:${tabId}`,pickKey=tabId=>`applykit:pick:
 async function tabJob(sender,job){
   if(!chrome.storage.session||!sender.tab?.id)return job||null;
   const k=tabJobKey(sender.tab.id);
-  if(sender.frameId===0&&job?.key){const clean={key:String(job.key).slice(0,600),title:String(job.title||job.jobTitle||'').slice(0,300)};await chrome.storage.session.set({[k]:clean});return clean;}
+  if(sender.frameId===0&&job?.key){const clean={key:String(job.key).slice(0,600),title:String(job.title||job.jobTitle||'').slice(0,300),country:String(job.country||'').slice(0,80),company:String(job.company||'').slice(0,200)};await chrome.storage.session.set({[k]:clean});return clean;}
   return (await chrome.storage.session.get(k))[k]||null;
 }
 async function tabPick(sender,job){
@@ -277,7 +277,7 @@ async function automaticContext(sender,key,message={}) {
   // The bundled sample profile (Mock — Alex Morgan) doesn't count: one CV of your own fills without asking.
   const sample=new Set((globalThis.ApplyKitDefaultProfile?.profiles||[]).map(p=>p.id));
   const ask=!practice&&(saved.profiles||[]).filter(p=>!sample.has(p.id)).length>1&&choice.reason!=='picked';
-  return {enabled:true,auto:policy.auto,ask,policy,profile:selected,resume,preferences:effective,choice:{reason:choice.reason,detail:choice.detail,defaultId:saved.selectedProfile||''}};
+  return {enabled:true,auto:policy.auto,ask,policy,profile:selected,resume,preferences:effective,job:job?{title:job.title||'',country:job.country||'',company:job.company||''}:null,choice:{reason:choice.reason,detail:choice.detail,defaultId:saved.selectedProfile||''}};
 }
 // Each ATS platform (or, for company sites, each host) keeps a count of fills; filling itself is automatic everywhere.
 function trustKeyFor(sender,key){const k=String(key||'').trim().slice(0,120);return k||new URL(sender.url).hostname;}
@@ -312,7 +312,7 @@ async function resumeTextOf(resume){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   const trusted=sender.id===chrome.runtime.id&&['options.html','sidepanel.html','you.html','welcome.html','app/panel.html','app/window.html'].some(page=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL(page));
-  const allowed=['application:resume-text','application:sign-in','application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:classify','application:set-automatic'];
+  const allowed=['application:tab-job','application:resume-text','application:sign-in','application:close-tab','application:past-salary','application:fill-accepted','application:fill-trust','application:enable-site','application:capsule-detent','application:queue-answers','application:week','application:track','application:workday-credentials','application:site-credentials','application:auto-profile','application:save-answer','application:disable-site','application:open-preferences','application:profiles','application:select-profile','application:open-panel','application:ai-answers','application:classify','application:set-automatic'];
   // Toolbar badge for the sending tab: amber count of things that need you, a green check when ready. Top frame only.
   if(message.type==='application:badge'&&sender.tab&&sender.id===chrome.runtime.id){
     const tabId=sender.tab.id,text=String(message.text||'').slice(0,3);
@@ -330,6 +330,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     // Resuming a paused site has to work while the site is paused.
     // The dock's "Sign in" (shown on application pages while signed out): Google sign-in, then every open page re-checks.
     if(message.type==='application:sign-in'){const s=await ApplyKitAccount.signIn();ApplyKitSync.now().catch(()=>{});return {signedIn:Boolean(s?.account)};}
+    // The top page names the tab's job (key, title, country, company) for forms embedded in it. No profile data.
+    if(message.type==='application:tab-job'){const j=await tabJob(sender,message.job||null);return {job:j?{key:j.key}:null};}
     if(message.type==='application:enable-site'){const saved=await chrome.storage.local.get('applicationPreferences');const preferences=ApplyKitPolicy.effective(saved.applicationPreferences);const host=new URL(sender.url).hostname;
       preferences.automatic.disabledSites=(preferences.automatic.disabledSites||[]).filter(h=>h!==host);await chrome.storage.local.set({applicationPreferences:preferences});return {enabled:true};}
     // Where the Capsule sits on this site: left, centre or right of the bottom edge.

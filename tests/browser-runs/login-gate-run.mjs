@@ -12,7 +12,7 @@ let page;
 if (cfg.url) { for (const p of await task.pages()) if (p.label !== (cfg.ext || "p2")) await p.close().catch(() => {}); page = await task.newPage(); fs.writeFileSync(LABEL, page.label); }
 else page = task.page(fs.readFileSync(LABEL, "utf8").trim());
 // Final Submit stays blocked in the page; Workday's "Apply" on the posting is allowed (it only opens the application).
-if (cfg.url) { await page.cdp("Page.enable"); await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: L.BLOCK_SUBMIT.replace('(?:submit|apply|send|finish)', '(?:submit|send|finish)') }); await page.goto(cfg.url, { timeout: 45000 }); }
+if (cfg.url) { await page.cdp("Page.enable"); await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: L.BLOCK_SUBMIT.replace('(?:submit|apply|send|finish)', '(?:submit|send|finish)').replace('continue|next|save|review', 'continue|next|save|review|profile') }); await page.goto(cfg.url, { timeout: 45000 }); }
 const status = async () => ext.evaluate(async u => { const [t] = await chrome.tabs.query({ url: u.split('#')[0].replace(/\?.*$/, '') + '*' }); const tabs = t ? [t] : await chrome.tabs.query({ active: true });
   const all = await chrome.tabs.query({}); const tab = all.find(x => x.url === location.href) ? null : null;
   return null; }, cfg.url || '');

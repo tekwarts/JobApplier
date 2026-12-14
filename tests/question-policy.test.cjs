@@ -375,3 +375,50 @@ test('"at least N years" uses your stated years too',()=>{
   assert.equal(q.resolve('Do you have a minimum of 7 years of experience building software?',yesno,{},{preferences:{employment:{professionalYears:'8'}}}).matchingAvailableOption,'Yes');
   assert.equal(q.resolve('Do you have a minimum of 10 years of experience building software?',yesno,{},{preferences:{employment:{professionalYears:'8'}}}).matchingAvailableOption,'No');
 });
+test('Greenhouse live (Discord, GitLab): relocate-or-based, sponsorship "to remain in your current location"',()=>{
+  assert.equal(q.resolve('Are you currently based in or willing to relocate to the Bay Area for this position?',yesno,{country:'United States',city:'San Jose'},{}).matchingAvailableOption,'Yes');
+  assert.equal(q.resolve('Will you now or in the future require sponsorship for a visa to remain in your current location?',['No','Yes, Netherlands Highly Skilled Migrant Visa','Yes, but not one of the visas listed here'],{country:'United States'},{country:'United Kingdom'}).matchingAvailableOption,'No');
+});
+test('"country of residence" in a search box is answered with the country alone',()=>{
+  assert.equal(q.resolve('What is your current country of residence?*',[],{city:'San Jose',state:'California',country:'United States'},{inputType:'text',combo:true}).resolvedAnswer,'United States');
+});
+test('Datadog live: one list for authorization + sponsorship, any country; spoken languages default to English',()=>{
+  const t='Are you legally authorised to work full-time in the country where this job is based?',o=['Yes, no restriction.','Yes, but I will need sponsorship in the future.','No, I need sponsorship now.'];
+  assert.equal(q.resolve(t,o,{country:'United States'},{country:'Thailand'}).matchingAvailableOption,'No, I need sponsorship now.');
+  assert.equal(q.resolve(t,o,{country:'United States'},{country:'United States'}).matchingAvailableOption,'Yes, no restriction.');
+  assert.equal(q.resolve(t,o,{country:'United States'},{country:'United States',preferences:{countries:{'United States':{workAuthorized:true,requiresSponsorship:false,futureSponsorship:true}}}}).matchingAvailableOption,'Yes, but I will need sponsorship in the future.');
+  assert.equal(q.resolve('Please select all the languages you speak fluently.',['Arabic','English','French'],{},{}).matchingAvailableOption,'English');
+  assert.equal(q.jurisdiction('Are you a citizen of North Korea?'),null);
+});
+test('"LinkedIn" picks the job-posting variant when the list splits LinkedIn',()=>{
+  assert.equal(q.resolve('How did you hear about this opportunity?',['LinkedIn (Datadog Page)','LinkedIn (Job Posting)','Other'],{},{}).matchingAvailableOption,'LinkedIn (Job Posting)');
+});
+test('Ashby live (Cohere, Supabase, Replit): own-country authorization, typo "sponorship", essays, HQ days',()=>{
+  const p={country:'United States'};
+  assert.equal(q.resolve('Are you authorized to work in the country you currently reside in?',yesno,p,{country:'United Kingdom'}).matchingAvailableOption,'Yes');
+  assert.equal(q.resolve('Do you, now or in the future, require sponorship to work in the country you currently reside in?',yesno,p,{country:'United Kingdom'}).matchingAvailableOption,'No');
+  assert.equal(q.resolve('Tell us about your experience working in an async and/or remote environment',[],p,{inputType:'textarea'}).resolvedAnswer,null);
+  assert.equal(q.resolve('Are you able to work from our Foster City, CA HQ 3 days a week?',yesno,p,{}).matchingAvailableOption,'Yes');
+});
+test('Lever live (Ro, Lever demo): Yes/No sponsorship in a text box starts with the answer; a signature "Date" is today',()=>{
+  assert.match(q.resolve('Do you now or in the future require sponsorship to work in the United States?',[],{country:'United States'},{country:'United States',inputType:'textarea'}).resolvedAnswer,/^No\. I am authorized/);
+  assert.equal(q.resolve('Date',[],{},{inputType:'text',now:'2026-12-13T12:00:00'}).resolvedAnswer,'12/13/2026');
+  assert.equal(q.resolve('Date',[],{},{inputType:'date',now:'2026-12-13T12:00:00'}).resolvedAnswer,'2026-12-13');
+  assert.notEqual(q.classify('Start date'),'TODAY_DATE');
+});
+test('Workday Languages entry: English, at a fluent level unless the profile says native',()=>{
+  const o=['Advanced','Beginner','Classroom Study','Fluent','Intermediate'];
+  assert.equal(q.resolve('Language',['English','French'],{},{}).matchingAvailableOption,'English');
+  for(const t of ['Listening','Oral/Speaking','Reading','Overall'])assert.equal(q.resolve(t,o,{},{}).matchingAvailableOption,'Fluent');
+  assert.equal(q.resolve('Overall',['1 star','2 stars'],{},{}).matchingAvailableOption,null,'not a proficiency scale');
+});
+test('Workday live (RBC): "registered with a financial regulator (FINRA, IIROC)" uses the securities answer',()=>{
+  assert.equal(q.resolve('Are you currently, or have you ever been, registered with a financial regulator (FINRA, FCA certified person, IIROC, etc.)?',yesno,{},{}).matchingAvailableOption,'No');
+});
+test('iCIMS classic: "If yes, give the name…" stays empty after a No; "Amount (Numbers only)" is the salary',()=>{
+  assert.equal(q.classify('If yes, please give the name of your relative, their relationship to you and their department.'),'CONDITIONAL_DETAILS');
+  assert.equal(q.classify('Amount (Numbers only)'),'SALARY_EXPECTATION');
+});
+test('"Are you a U.S. Person?" (export control) is Yes for a US citizen',()=>{
+  assert.equal(q.resolve('Are you a U.S. Person? (https://gdms.jobs/3AfLayi)',yesno,{country:'United States'},{preferences:{eligibility:{citizenship:'United States'}}}).matchingAvailableOption,'Yes');
+});

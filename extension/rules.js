@@ -22,6 +22,8 @@
     ['address2',  /\b(address (line )?2|apartment|suite|unit number)\b/],
     ['address',   /(^address$|\b(street|address (line )?1|mailing address|home address)\b)/],
     ['city',      /\b(city|town)\b/],
+    // "Country/Region" (HP, Workday) is the country; "State/Region" and "Region" alone stay the state.
+    ['country',   /\bcountry[ \/-]*(?:or )?region\b/],
     ['state',     /\b(state|province|region)\b/],
     ['country',   /\bcountry\b/],
     ['location',  /^(?:current |home |candidate )?location(?: required)?$/],
