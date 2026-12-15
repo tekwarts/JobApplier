@@ -78,3 +78,18 @@ kbd{font:inherit;font-size:14px;border:.5px solid var(--hair);border-radius:6px;
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 @keyframes draw{to{stroke-dashoffset:0}}
 #ready .promises{margin:14px 0 6px}
+
+/* One login for job sites: email + password, and why it's asked */
+.login{width:100%;max-width:480px;margin-top:12px;display:grid;gap:10px;text-align:left}
+.lf{display:grid;gap:4px;background:var(--surface);border-radius:14px;padding:10px 16px 12px;box-shadow:0 0 0 .5px var(--hair)}
+.lf small{color:var(--fg-3);font-size:13px}
+.lf input{border:0;background:none;padding:2px 0;font:inherit;font-size:17px;color:inherit;width:100%;min-width:0;outline:none}
+.lf:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.pw{display:flex;align-items:center;gap:6px}
+.pw-btn{border:0;background:var(--fill-2);border-radius:980px;padding:4px 12px;color:var(--accent);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.why{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px;font-size:14.5px;line-height:1.4;color:var(--fg-2)}
+.login .actions{margin-top:6px}
+.login .error{text-align:center}
+.why li{display:grid;grid-template-columns:24px 1fr;gap:6px}
+.citizen{width:100%;max-width:480px;margin-top:14px;text-align:left}
+.hint{margin:-4px 0 0;max-width:480px;font-size:14px;line-height:1.4;color:var(--fg-3);text-wrap:balance}

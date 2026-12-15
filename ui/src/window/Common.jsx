@@ -24,6 +24,7 @@ export function topics(country) {
       [c + 'workAuthorized', `Are you legally authorized to work in ${country}?`, 'boolean'], [c + 'requiresSponsorship', 'Do you need visa sponsorship now?', 'boolean'],
       [c + 'futureSponsorship', 'Will you need sponsorship in the future?', 'boolean'], ['eligibility.legalAge', 'Are you at least 18 years old?', 'boolean'],
       ['eligibility.driversLicense', "Do you have a valid driver's license?", 'boolean'], ['eligibility.criminalConviction', 'Have you been convicted of a crime?', 'boolean'],
+      ['demographics.MILITARY_SERVICE', 'Have you served in the armed forces (incl. Reserves or National Guard)?', 'boolean'],
       ['eligibility.citizenship', 'Which countries are you a citizen of?', 'text', `Blank = ${country} if you need no sponsorship there`]]],
     ['pay', 'Pay', 'coin', 'amber', [
       ['compensation.expectedRange', 'What are your salary expectations?', 'salary', 'e.g. 120,000–140,000'], ['compensation.currency', 'Currency', 'currency'],

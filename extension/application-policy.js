@@ -10,8 +10,11 @@
       // Self-identification (gender, race, veteran, disability…) always defaults to "prefer not to say"; enter your own
       // answer to disclose.
       demographics: Object.fromEntries(['SEX', 'GENDER', 'GENDER_IDENTITY', 'SEXUAL_ORIENTATION', 'LGBTQ_IDENTIFICATION',
-        'VETERAN_STATUS', 'PROTECTED_VETERAN_STATUS', 'MILITARY_SERVICE', 'DISABILITY_STATUS', 'RACE_ETHNICITY', 'HISPANIC_LATINO',
-        'VISIBLE_MINORITY', 'INDIGENOUS_IDENTIFICATION', 'PRONOUNS', 'AGE_RANGE'].map(name => [name, 'non-disclosure'])),
+        'VETERAN_STATUS', 'PROTECTED_VETERAN_STATUS', 'DISABILITY_STATUS', 'RACE_ETHNICITY', 'HISPANIC_LATINO',
+        'VISIBLE_MINORITY', 'INDIGENOUS_IDENTIFICATION', 'PRONOUNS', 'AGE_RANGE'].map(name => [name, 'non-disclosure']).concat([
+        // "Are you serving, or have you ever served in the Armed Forces…?" is a plain Yes/No (no "prefer not to say"
+        // option), so it defaults to No and is edited as a Yes/No under Common Q&A → Right to work.
+        ['MILITARY_SERVICE', false]])),
       // Every common screening question has a default (Common Q&A); each can be changed. Salary, when unset, uses the
       // job-level default in the question engine (75k entry / 85k mid / 100k senior).
       compensation: { currency: 'USD', negotiable: true },
@@ -53,6 +56,8 @@
       if(Object.keys(facts).length)legacy.countries[profile.country]=facts;
     }
     const value = merge(merge(merge(defaults(), globalPreferences),legacy), profile.applicationPreferences);
+    // Older installs stored military service as "non-disclosure" (it was never editable) or as the text "No"/"Yes".
+    const served=value.demographics?.MILITARY_SERVICE;if(typeof served!=='boolean')value.demographics.MILITARY_SERVICE=boolean(served)===true;
     // Conflict-of-interest answers are edited with the profile's personal details; an explicit Yes/No there wins.
     for(const [field,section]of [['relativesAtEmployer','employment'],['knowsEmployee','employment'],['conflictOfInterest','employment'],['governmentOfficial','eligibility'],['seniorCommercialReferral','eligibility']]){const answer=boolean(profile[field]);if(answer!==undefined)value[section][field]=answer;}
     value.answers=[...(globalPreferences?.answers||[]),...(profile.applicationPreferences?.answers||[]).map(answer=>({...answer,profileId:profile.id}))];

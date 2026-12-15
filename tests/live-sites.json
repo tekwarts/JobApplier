@@ -149,6 +149,18 @@
     "ADP Workforce Now applicant flow (OTP login)"
    ],
    "added": "2026-12-07"
+  },
+  {
+   "platform": "Ashby",
+   "company": "Forward Financing",
+   "url": "https://jobs.ashbyhq.com/Forward%20Financing/5fc0f971-c386-434c-92ab-d5c0e0a3ca5c/application",
+   "covers": [
+    "Yes/No button groups",
+    "sponsorship now or in the future (Canada)",
+    "travel visa to the US",
+    "how did you hear (dropdown)"
+   ],
+   "added": "2026-12-14"
   }
  ]
 }

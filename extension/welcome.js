@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const OB = globalThis.ApplyKitOnboarding, CFG = globalThis.ApplyKitConfig || {};
 const COUNTRIES = [['United States', '🇺🇸'], ['Canada', '🇨🇦'], ['United Kingdom', '🇬🇧'], ['Australia', '🇦🇺'], ['Germany', '🇩🇪'], ['India', '🇮🇳'], ['Ireland', '🇮🇪'], ['Netherlands', '🇳🇱'], ['Singapore', '🇸🇬']];
 const ALIASES = { 'United States': /^(united states|usa?|u\.s\.a?\.?)$/i, 'United Kingdom': /^(united kingdom|uk|u\.k\.|great britain|england|scotland|wales)$/i };
-const SCREENS = ['yours', 'found-step', 'where', 'ready'];
+const SCREENS = ['yours', 'found-step', 'where', 'logins', 'ready'];
 let draft = null, step = '', signedIn = false;
 const picked = new Set();
 
@@ -102,12 +102,16 @@ async function renderCountries() {
   const country = String(draft?.country || '').trim();
   const home = COUNTRIES.find(([name]) => (ALIASES[name] || new RegExp(`^${name}$`, 'i')).test(country));
   if (home) picked.add(home[0]);
+  const saved = String(ApplyKitPolicy.effective(applicationPreferences).eligibility?.citizenship || '').trim();
+  $('citizenship').value = saved;
+  $('citizen-list').replaceChildren(...[...COUNTRIES.map(([n]) => n), 'China', 'Mexico', 'Brazil', 'France', 'Philippines', 'Pakistan', 'Nigeria', 'South Korea', 'Japan', 'Vietnam'].map(n => h('option', { value: n })));
   $('countries').replaceChildren(...[...COUNTRIES, ...Object.keys(existing).filter(n => !COUNTRIES.some(([c]) => c === n)).map(n => [n, '🌐'])].map(([name, flag]) => {
     const b = h('button', { type: 'button', 'aria-pressed': String(picked.has(name)), text: `${flag} ${name}` });
     b.onclick = () => { picked.has(name) ? picked.delete(name) : picked.add(name); b.setAttribute('aria-pressed', String(picked.has(name))); };
     return b;
   }));
 }
+$('citizenship').addEventListener('input', () => { $('where-error').hidden = true; });
 $('countries-next').onclick = async () => {
   const { applicationPreferences } = await chrome.storage.local.get('applicationPreferences');
   const global = JSON.parse(JSON.stringify(applicationPreferences || ApplyKitPolicy.defaults()));
@@ -117,9 +121,44 @@ $('countries-next').onclick = async () => {
     if (picked.has(name)) global.countries[name] = { ...before, workAuthorized: true, requiresSponsorship: false, futureSponsorship: false, workPermitRequired: false };
     else if (before && before.workAuthorized === true && before.requiresSponsorship !== true) delete global.countries[name];
   }
+  const citizenship = $('citizenship').value.split(/\s*[,;/]\s*|\s+and\s+/).map(v => v.trim()).filter(Boolean).join(', ');
+  if (!citizenship) { $('where-error').textContent = 'Add your citizenship. JobFiller needs it for visa questions.'; $('where-error').hidden = false; $('citizenship').focus(); return; }
+  global.eligibility = { ...(global.eligibility || {}), citizenship };
   await chrome.storage.local.set({ applicationPreferences: global });
-  go('ready');
+  await renderLogin(); go('logins');
 };
+
+// ── One login for job sites: Workday, SuccessFactors and iCIMS want an account per company. Saved as the same
+// workdayAccount the Job-site logins page edits; the email defaults to the résumé's. ──
+let savedLogin = null;
+function suggestPassword() {
+  const W = ['Maple', 'Harbor', 'Quartz', 'Ember', 'Willow', 'Cobalt', 'Juniper', 'Signal', 'Lantern', 'Copper', 'Meadow', 'Tidal'], r = new Uint32Array(4); crypto.getRandomValues(r);
+  return `${W[r[0] % W.length]}-${W[r[1] % W.length]}-${10 + r[2] % 89}-${W[r[3] % W.length]}!`;
+}
+function showPassword(on) { $('login-password').type = on ? 'text' : 'password'; $('login-show').textContent = on ? 'Hide' : 'Show'; $('login-show').setAttribute('aria-pressed', String(on)); }
+function passwordButtons() { const has = Boolean($('login-password').value); $('login-suggest').hidden = has; $('login-show').hidden = !has; }
+async function renderLogin() {
+  savedLogin = (await chrome.storage.local.get('workdayAccount')).workdayAccount || null;
+  $('login-email').value = savedLogin?.email || draft?.email || '';
+  $('login-password').value = '';
+  $('login-password').placeholder = savedLogin?.password ? 'Saved · type to change' : 'At least 8 characters';
+  $('login-pw-label').textContent = savedLogin?.password ? 'Password (saved)' : 'Password';
+  $('login-error').hidden = true; showPassword(false); passwordButtons();
+}
+for (const id of ['login-email', 'login-password']) $(id).addEventListener('input', () => { $('login-error').hidden = true; passwordButtons(); });
+$('login-suggest').onclick = () => { $('login-error').hidden = true; $('login-password').value = suggestPassword(); showPassword(true); passwordButtons(); $('login-password').focus(); };
+$('login-show').onclick = () => showPassword($('login-password').type === 'password');
+$('login-skip').onclick = () => go('ready');
+$('login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('login-email').value.trim(), password = $('login-password').value;
+  const fail = (text, el) => { $('login-error').textContent = text; $('login-error').hidden = false; el.focus(); };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Enter a valid email.', $('login-email'));
+  if (!password && !savedLogin?.password) return fail('Choose a password, or tap Suggest for a strong one.', $('login-password'));
+  if (password && password.length < 8) return fail('Use at least 8 characters. Most job sites require it.', $('login-password'));
+  await chrome.storage.local.set({ workdayAccount: { autoCreate: true, enabled: true, ...(savedLogin || {}), email, ...(password ? { password } : {}), updatedAt: Date.now() } });
+  go('ready');
+});
 
 // ── Ready: optional Google backup, one quiet line ──
 if (OB.accounts) {
@@ -135,4 +174,5 @@ if (OB.accounts) {
 }
 
 const start = location.hash.slice(1);
+if (start === 'logins') renderLogin();
 show(SCREENS.includes(start) ? start : 'yours');

@@ -704,7 +704,8 @@
   function employerBlock(el) {
     const named = (n, re) => [...n.querySelectorAll('input:not([type=hidden]),select,textarea')].some(f => f !== el && re.test(A.normalize(label(f))));
     for (let n = el.parentElement, i = 0; n && n !== document.body && i < 8; n = n.parentElement, i++) {
-      if (named(n, /\b(?:first name|last name|given name|surname)\b/)) return false;
+      // The candidate's own block: first/last name, or one "Name" / "Email" box (Ashby), seen before any employer field.
+      if (named(n, /\b(?:first name|last name|given name|surname)\b|^(?:(?:full |legal |your )?name|e ?mail(?: address)?|your e ?mail)$/)) return false;
       if (named(n, /\b(?:employer(?: name)?|name of (?:company|employer)|company(?: name)?|organization name)\b/)) return true;
     }
     return false;

@@ -30,7 +30,30 @@
     <h1 id="h-where">Where can you work?</h1>
     <p class="sub">Without needing sponsorship. JobFiller answers work-permit questions only for these.</p>
     <div class="cc" id="countries" role="group" aria-labelledby="h-where"></div>
+    <label class="lf citizen"><small>Which countries are you a citizen of?</small>
+      <input id="citizenship" type="text" list="citizen-list" autocomplete="off" placeholder="e.g. Canada, India"></label>
+    <p class="hint">Asked so JobFiller can answer citizenship and “do you need a visa to travel to…” questions. A permanent resident isn’t a citizen.</p>
+    <datalist id="citizen-list"></datalist>
+    <p class="error" id="where-error" role="alert" hidden></p>
     <div class="actions"><button type="button" class="cta" id="countries-next">Continue</button></div>
+  </section>
+
+  <section class="screen" id="logins" aria-labelledby="h-logins" hidden>
+    <h1 id="h-logins">One login for job sites.</h1>
+    <p class="sub">Workday, SuccessFactors and iCIMS make you create an account on every company’s site before you can apply. Pick one email and password now, and JobFiller creates those accounts and signs you in, so you never type them again.</p>
+    <form class="login" id="login-form" novalidate>
+      <label class="lf"><small>Email</small><input id="login-email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
+      <label class="lf"><small id="login-pw-label">Password</small>
+        <span class="pw"><input id="login-password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8">
+          <button type="button" class="pw-btn" id="login-suggest">Suggest</button><button type="button" class="pw-btn" id="login-show" aria-pressed="false" hidden>Show</button></span></label>
+      <ul class="why">
+        <li><span aria-hidden="true">🔁</span> Most job sites ask for this once per company. With it saved, you skip that step every time.</li>
+        <li><span aria-hidden="true">🔒</span>Kept only in this browser, never with your profile, and filled only on those job-site sign-in pages.</li>
+        <li><span aria-hidden="true">🛟</span> JobFiller tries each site once, so a wrong password never locks you out. Change it any time in Job-site logins.</li>
+      </ul>
+      <p class="error" id="login-error" role="alert" hidden></p>
+      <div class="actions"><button type="submit" class="cta" id="login-save">Save and continue</button><button type="button" class="link" id="login-skip">Skip for now</button></div>
+    </form>
   </section>
 
   <section class="screen" id="ready" aria-labelledby="h-ready" hidden>

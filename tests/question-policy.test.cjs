@@ -129,11 +129,12 @@ test('previous employment defaults to the configurable profile answer; work hist
  assert.equal(r('Have you ever been employed by Citi?',{...base,previouslyEmployed:''}),null);
  assert.equal(r('Have you ever been employed by Citi?',base,{company:'citi',preferences:{companies:{citi:{previouslyEmployed:true}}}}),'Yes');
 });
-test('military and veteran questions default to prefer not to say',()=>{
+test('military service defaults to No; veteran self-identification to prefer not to say',()=>{
  const p=require('../extension/default-profile.js').profile;
  const r=(question,options=['Yes','No'])=>q.resolve(question,options,p,{company:'citi'});
  const armed=r('Are you serving, or have you ever served in the Armed Forces of the United States of America (to include active duty, Reserves, or National Guard)?*');
- assert.equal(armed.intent,'MILITARY_SERVICE');assert.equal(armed.matchingAvailableOption,null);
+ assert.equal(armed.intent,'MILITARY_SERVICE');assert.equal(armed.matchingAvailableOption,'No');
+ assert.equal(q.resolve('Have you served in the military?',['Yes','No'],p,{preferences:{demographics:{MILITARY_SERVICE:true}}}).matchingAvailableOption,'Yes');
  assert.equal(r('Are you a veteran?',['Yes','No','I prefer not to answer']).matchingAvailableOption,'I prefer not to answer');
  assert.equal(r('Protected veteran status',['I identify as one or more of the classifications of protected veteran','I am not a protected veteran','I do not wish to self-identify']).matchingAvailableOption,'I do not wish to self-identify');
 });
@@ -421,4 +422,17 @@ test('iCIMS classic: "If yes, give the name…" stays empty after a No; "Amount 
 });
 test('"Are you a U.S. Person?" (export control) is Yes for a US citizen',()=>{
   assert.equal(q.resolve('Are you a U.S. Person? (https://gdms.jobs/3AfLayi)',yesno,{country:'United States'},{preferences:{eligibility:{citizenship:'United States'}}}).matchingAvailableOption,'Yes');
+});
+
+test('sponsorship now or later and travel visas are answered by rules',()=>{
+ const P={...require('../extension/default-profile.js').profile,country:'Canada',city:'Toronto'};
+ const r=(question,prefs)=>q.resolve(question,['Yes','No'],P,{country:'Canada',preferences:prefs}).matchingAvailableOption;
+ // Legacy profile facts (authorized, no sponsorship now) also answer "now or in the future".
+ assert.equal(r('Will you now or in the future require sponsorship to work in Canada?'),'No');
+ const V='Will you require a visa to travel to the US?';
+ assert.equal(r(V),'No');
+ assert.equal(r(V,{eligibility:{citizenship:'China',workCountries:['Canada']}}),'Yes');
+ assert.equal(r(V,{eligibility:{citizenship:'United Kingdom'}}),'No');
+ assert.equal(r(V,{countries:{'United States':{travelVisaRequired:true}}}),'Yes');
+ assert.equal(r('Do you need a visa to travel to Japan?',{eligibility:{citizenship:'China'}}),null);
 });

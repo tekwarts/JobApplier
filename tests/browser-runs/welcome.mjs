@@ -10,11 +10,17 @@ const { identifier } = await page.cdp("Page.addScriptToEvaluateOnNewDocument", {
 await page.goto("http://127.0.0.1:4173/welcome.html"); await page.waitForTimeout(600);
 await page.screenshot({ path: out + SCHEME + "-w1.png" });
 await page.setInputFiles("#file", ["/Users/lixiong/Desktop/JobApplyAssistant/tests/fixtures/mock-resume.pdf"]);
-await page.waitForFunction(() => !document.getElementById('s2').hidden || !document.getElementById('error').hidden, undefined, { timeout: 15000 }).catch(() => {});
+await page.waitForFunction(() => !document.getElementById('found-step').hidden || !document.getElementById('error').hidden, undefined, { timeout: 15000 }).catch(() => {});
 console.log(await page.evaluate(() => ({ error: document.getElementById('error').hidden ? '' : document.getElementById('error').textContent, found: document.getElementById('found').innerText })));
 await page.screenshot({ path: out + SCHEME + "-w2.png" });
 await page.click("#looks-right"); await page.waitForTimeout(500); await page.screenshot({ path: out + SCHEME + "-w3.png" });
 await page.click("text=United States"); await page.click("#countries-next"); await page.waitForTimeout(400); await page.screenshot({ path: out + SCHEME + "-w4.png" });
-await page.click("#finish"); await page.waitForTimeout(300); await page.screenshot({ path: out + SCHEME + "-w5.png" });
+// One login for job sites: the email comes from the résumé; Suggest fills a strong password; Save stores workdayAccount.
+console.log(await page.evaluate(() => ({ email: document.getElementById('login-email').value, why: document.querySelector('#logins .sub').textContent })));
+await page.click("#login-save"); await page.waitForTimeout(200);
+console.log(await page.evaluate(() => document.getElementById('login-error').textContent));
+await page.click("#login-suggest"); await page.screenshot({ path: out + SCHEME + "-w5.png" });
+await page.click("#login-save"); await page.waitForTimeout(500); await page.screenshot({ path: out + SCHEME + "-w6.png" });
+console.log(JSON.stringify(await page.evaluate(() => ({ screen: location.hash, login: __state.workdayAccount && { ...__state.workdayAccount, password: __state.workdayAccount.password ? 'set(' + __state.workdayAccount.password.length + ')' : '' } }))));
 console.log(JSON.stringify(await page.evaluate(() => ({ profiles: __state.profiles.map(p => ({ name: p.name, first: p.firstName, last: p.lastName, email: p.email, work: (p.workHistory || []).length, edu: (p.education || []).length, skills: p.technicalSkills })), selected: __state.selectedProfile ? 'set' : '', countries: __state.applicationPreferences?.countries }))));
 await page.cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier });

@@ -264,6 +264,9 @@
     const da = degreeLevel(a), dopt = degreeLevel(o);
     return Boolean(da && dopt && da === dopt);
   }
+  // Citizenships that visit without a visa (visa waiver / ETA / eTA), by destination.
+  const VWP = ['Andorra','Australia','Austria','Belgium','Brunei','Chile','Croatia','Czech Republic','Denmark','Estonia','Finland','France','Germany','Greece','Hungary','Iceland','Ireland','Israel','Italy','Japan','Latvia','Liechtenstein','Lithuania','Luxembourg','Malta','Monaco','Netherlands','New Zealand','Norway','Poland','Portugal','Qatar','Romania','San Marino','Singapore','Slovakia','Slovenia','South Korea','Korea','Spain','Sweden','Switzerland','Taiwan','United Kingdom','UK'];
+  const VISA_FREE = { 'United States': ['Canada','Bermuda',...VWP], Canada: ['United States',...VWP,'Mexico'], 'United Kingdom': ['United States','Canada',...VWP.filter(c => c !== 'United Kingdom' && c !== 'UK')] };
   const AUTHORIZATION = new Set(['WORK_AUTHORIZATION','VISA_SPONSORSHIP','FUTURE_SPONSORSHIP','IMMIGRATION_STATUS','CITIZENSHIP','WORK_PERMIT','TRAVEL_VISA']);
   const DEMOGRAPHIC = new Set(['VETERAN_STATUS','PROTECTED_VETERAN_STATUS','MILITARY_SERVICE','DISABILITY_STATUS','RACE_ETHNICITY','HISPANIC_LATINO','VISIBLE_MINORITY','INDIGENOUS_IDENTIFICATION','PRONOUNS','AGE_RANGE']);
   // Intents answered from one saved preference: [section, key, source, confidence].
@@ -367,7 +370,8 @@
     const rightsFor = c => {
       const saved = preferences.countries?.[c];
       // The built-in United States answers don't count once your list says where you can work.
-      if (saved && !(workCountries.length && !workCountries.includes(c) && JSON.stringify(saved) === JSON.stringify(defaultFacts[c]))) return saved;
+      // Older profiles say only "authorized, no sponsorship now": with no sponsorship now, none is needed later either.
+      if (saved && !(workCountries.length && !workCountries.includes(c) && JSON.stringify(saved) === JSON.stringify(defaultFacts[c]))) return saved.workAuthorized === true && saved.requiresSponsorship === false && typeof saved.futureSponsorship !== 'boolean' ? { ...saved, futureSponsorship: false } : saved;
       if (!freeIn.length) return null;
       if (freeIn.includes(c)) return { workAuthorized: true, requiresSponsorship: false, futureSponsorship: false, workPermitRequired: false };
       const sponsor = preferences.eligibility.sponsorshipElsewhere !== false;
@@ -399,6 +403,22 @@
     const identities = new Set(preferred.map(a => String(a.answer)));
     if (identities.size > 1) { result.reason = 'Conflicting confirmed answers require review.'; return result; }
     if (preferred.length) return done(preferred[0].answer,'confirmed-question-answer',1);
+    // "Will you require a visa to travel to the US?": not where you can work, nor where your citizenship travels visa-free.
+    if (intent === 'TRAVEL_VISA' && country) {
+      const saved = preferences.countries?.[country]?.travelVisaRequired;
+      if (typeof saved === 'boolean') return done(saved, 'country-preference', 1);
+      // Work rights you set count; the built-in United States answers (for everyone) don't say anything about travel.
+      const own = preferences.countries?.[country], set = own && JSON.stringify(own) !== JSON.stringify(defaultFacts[country]);
+      if (freeIn.includes(country) || set && own.workAuthorized === true && own.requiresSponsorship === false) return done(false, 'country-preference', 0.95);
+      const homeFacts = preferences.countries?.[home] || {};
+      const citizenOf = String(preferences.eligibility.citizenship || '').split(/\s*[,;/]\s*|\s+and\s+/).map(v => v.trim()).filter(Boolean);
+      const list = citizenOf.length ? citizenOf : home && homeFacts.workAuthorized !== false && homeFacts.requiresSponsorship !== true && homeFacts.futureSponsorship !== true ? [home] : [];
+      const same = (a, b) => normalize(a) === normalize(b) || [a, b].every(x => /^(?:us|usa|u s|united states(?: of america)?|america)$/.test(normalize(x)));
+      if (list.some(c => same(c, country))) return done(false, 'citizenship-preference', 0.95);
+      const free = VISA_FREE[Object.keys(VISA_FREE).find(k => same(k, country))];
+      if (free && list.length) return done(!list.some(c => free.some(f => same(f, c))), 'citizenship-preference', 0.9);
+      result.reason = 'Whether you need a travel visa depends on your citizenship; add it in Common Q&A.'; return result;
+    }
     if (authorizationIntent) {
       const facts = country ? rightsFor(country) : null;
       if (!facts) { result.reason = 'The job jurisdiction or country-specific answer is unknown.'; return result; }
@@ -408,7 +428,7 @@
       }
       if (['VISA_SPONSORSHIP','FUTURE_SPONSORSHIP'].includes(intent)) {
         let value=facts[key];
-        if (/\bnow\b/.test(q)&&/\bfuture\b/.test(q)) value=typeof facts.requiresSponsorship==='boolean'&&typeof facts.futureSponsorship==='boolean'?facts.requiresSponsorship||facts.futureSponsorship:null;
+        if (/\bnow\b/.test(q)&&/\bfuture\b/.test(q)) value=facts.requiresSponsorship===true||facts.futureSponsorship===true?true:facts.requiresSponsorship===false&&facts.futureSponsorship===false?false:null;
         if (/\b(?:not|never) require\b/.test(q)&&typeof value==='boolean')value=!value;
         return done(value,'country-preference');
       }
