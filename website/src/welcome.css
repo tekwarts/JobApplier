@@ -1,0 +1,80 @@
+/* Onboarding (src/pages/Welcome.jsx): one full screen, dark everywhere except the lit part (the spotlight), with a
+   light coach card beside it. The practice pieces (résumé, drop box, Ashby page, dock) keep their styles.css looks. */
+html.ob-html,html.ob-html body{height:100%;overflow:hidden;background:#07090D}
+.ob{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(1200px 700px at 50% 30%,#141A26,#07090D 70%);color:#fff}
+
+/* the top bar sits above the dark */
+.ob-top{position:relative;z-index:30;display:flex;align-items:center;gap:20px;height:60px;padding:0 20px;flex:none}
+.ob-brand{display:flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-weight:750;font-size:16px;flex:1 1 0}
+.ob-brand img{border-radius:7px}
+.ob-dots{list-style:none;margin:0;padding:0;display:flex;gap:6px;align-items:center}
+.ob-dots li{display:flex;align-items:center;gap:7px;padding:5px 11px 5px 8px;border-radius:999px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.42);transition:all .35s}
+.ob-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25);transition:all .35s}
+.ob-dots li.is-now{color:#fff;background:rgba(255,255,255,.1)}.ob-dots li.is-now i{background:#5B8BFF;box-shadow:0 0 0 4px rgba(91,139,255,.25)}
+.ob-dots li.is-done{color:rgba(255,255,255,.62)}.ob-dots li.is-done i{background:#3DD68C}
+.ob-skip,.ob-skip-gap{flex:1 1 0;text-align:right}
+.ob-skip{white-space:nowrap;border:0;background:none;color:rgba(255,255,255,.7);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;padding:8px 0}.ob-skip:hover{color:#fff}
+@media (max-width:900px){.ob-dots span{display:none}.ob-dots li{padding:6px}.ob-dots li.is-now span{display:inline}}
+@media (max-width:560px){.ob-brand{font-size:0}.ob-dots li.is-now span{display:none}.ob-top{gap:12px;padding:0 14px}}
+
+/* the stage under the dark */
+.ob-stage{position:relative;flex:1;min-height:0;display:flex;justify-content:center;padding:4px 20px 20px}
+.ob-center{flex:1;min-width:0;display:grid;place-items:center;align-content:center;gap:14px;overflow:auto;padding:12px 0}
+
+/* step 1: the résumé and JobFiller's drop box on a light desk */
+.ob-desk{display:flex;align-items:center;justify-content:center;gap:22px;padding:36px 40px;border-radius:30px;background:linear-gradient(180deg,#fff,#F3F6FF);color:var(--ink);animation:ob-in .5s ease-out}
+.ob-desk .tw-dialog{width:360px}
+@media (max-width:760px){.ob-desk{flex-direction:column;padding:22px 16px;gap:12px}.ob-desk .tw-arrow{transform:rotate(90deg)}.ob-desk .tw-paper{width:190px}.ob-desk .tw-dialog{width:min(340px,100%)}.ob-desk .tw-drop{min-height:170px;padding:22px 16px}}
+
+/* steps 2–4: the practice page fills the stage */
+.ob-browser{position:relative;flex:1;max-width:1080px;display:flex;flex-direction:column;color:var(--ink);animation:ob-in .5s ease-out}
+.ob-browser .tw-view{flex:1;height:auto;min-height:0}
+.ob-browser .ab{padding-bottom:340px}
+.ob-browser .tw-kd .dk-sheet{max-height:min(330px,calc(100vh - 330px))}
+
+/* the spotlight: its shadow is the dark, its hole the lit part */
+.ob-spot{position:fixed;z-index:20;pointer-events:none;border-radius:20px;box-shadow:0 0 0 2px rgba(120,160,255,.55),0 0 34px 6px rgba(91,139,255,.28),0 0 0 200vmax rgba(5,7,11,.8);
+  transition:left .45s cubic-bezier(.3,.8,.3,1),top .45s cubic-bezier(.3,.8,.3,1),width .45s cubic-bezier(.3,.8,.3,1),height .45s cubic-bezier(.3,.8,.3,1)}
+.ob-s-card .ob-spot{border-radius:28px}
+
+/* the coach card beside the lit part */
+.ob-coach{position:fixed;z-index:25;width:330px;box-sizing:border-box;background:#fff;color:var(--ink);border-radius:20px;padding:20px 22px;
+  box-shadow:0 30px 80px -20px rgba(0,0,0,.6);transition:left .45s cubic-bezier(.3,.8,.3,1),top .45s cubic-bezier(.3,.8,.3,1);animation:ob-in .35s ease-out}
+.ob-coach h2{font-size:19px;line-height:1.25;letter-spacing:-.015em;margin:6px 0 8px}
+.ob-coach p{margin:0;font-size:14.5px;line-height:1.5;color:var(--ink-2)}
+.ob-coach .ob-tip{margin-top:10px;font-size:13px;color:var(--ink-4)}
+.ob-step{font-size:11.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.ob-key{white-space:nowrap;color:var(--accent)}
+@media (max-width:759px){.ob-coach{width:auto;padding:16px 18px}.ob-coach h2{font-size:17px}}
+
+/* the first and last cards: lit, centred */
+.ob-card{width:min(560px,100%);box-sizing:border-box;background:#fff;color:var(--ink);border-radius:28px;padding:40px 40px 32px;text-align:center;animation:ob-in .5s ease-out}
+.ob-card h1{font-size:clamp(28px,4vw,38px);line-height:1.1;letter-spacing:-.03em;margin:0}
+.ob-card h2{font-size:clamp(24px,3.4vw,30px);line-height:1.15;letter-spacing:-.025em;margin:0}
+.ob-logo{border-radius:14px;margin-bottom:16px}
+.ob-eyebrow{margin:0 0 10px;font-size:12.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.ob-lede{margin:12px auto 0;max-width:440px;color:var(--ink-3);font-size:16px;line-height:1.55}
+.ob-cta{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 18px;margin-top:26px}
+.ob-cta .btn{font-family:inherit}
+.ob-go{height:52px;padding:0 26px;font-size:16.5px}.ob-go span{transition:transform .2s}.ob-go:hover span{transform:translateX(3px)}
+.ob-link{border:0;background:none;padding:6px 0;font:inherit;font-size:14px;color:var(--ink-3);text-decoration:underline;text-underline-offset:3px;cursor:pointer;margin-top:14px}.ob-link:hover{color:var(--ink)}
+.ob-cta .ob-link{margin-top:0}
+.ob-list{list-style:none;counter-reset:s;margin:24px 0 0;padding:0;display:grid;gap:10px;text-align:left}
+.ob-list li{counter-increment:s;display:grid;grid-template-columns:30px 1fr;column-gap:12px;align-items:start;padding:12px 14px;border-radius:16px;background:#F6F8FC}
+.ob-list li::before{content:counter(s);grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--accent-wash);color:var(--accent);font-weight:750;font-size:14px}
+.ob-list b{font-size:15px}.ob-list span{font-size:13.5px;color:var(--ink-3)}
+.ob-wait{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600;color:var(--ink-2)}
+.ob-wait i{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--accent-wash);border-top-color:var(--accent);animation:spin .9s linear infinite}
+.ob-check{width:60px;height:60px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--good-wash);color:var(--good);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.ob-check svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ob-hint{position:relative;z-index:25;margin:0;max-width:520px;text-align:center;font-size:14px;color:rgba(255,255,255,.85)}
+@media (max-width:560px){.ob-card{padding:28px 20px 22px;border-radius:22px}}
+
+/* "You're ready": an arrow up to Chrome's toolbar, where JobFiller's icon is pinned */
+.ob-pin{position:fixed;z-index:25;top:8px;right:18px;display:flex;align-items:flex-start;gap:6px;color:#fff;pointer-events:none;animation:ob-pin 1.8s ease-in-out infinite}
+.ob-pin svg{width:54px;height:54px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;order:2}
+.ob-pin span{margin-top:44px;font-size:14px;font-weight:650;white-space:nowrap}
+@keyframes ob-pin{50%{transform:translate(4px,-4px)}}
+@keyframes ob-in{from{opacity:0;transform:translateY(10px) scale(.985)}}
+
+@media (prefers-reduced-motion:reduce){.ob-spot,.ob-coach{transition:none}.ob *,.ob-pin{animation:none!important}}
